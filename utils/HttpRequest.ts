@@ -13,7 +13,6 @@ import HttpRequestOptions = DeclarativeRestApiSettings.HttpRequestOptions;
 type Context = IExecuteFunctions | ILoadOptionsFunctions | IHookFunctions;
 
 export default class HttpRequest {
-	private static instance: HttpRequest;
 	private readonly baseOptions: HttpRequestOptions;
 	private credentialsType: string = '';
 	private reqOptions: IHttpRequestOptions = {} as IHttpRequestOptions;
@@ -22,11 +21,9 @@ export default class HttpRequest {
 	}
 
 	static create(baseOptions?: HttpRequestOptions, credentialsType?: string): HttpRequest {
-		if (!HttpRequest.instance) {
-			HttpRequest.instance = new HttpRequest(baseOptions);
-			if (credentialsType) HttpRequest.instance.credentialsType = credentialsType;
-		}
-		return HttpRequest.instance;
+		const instance = new HttpRequest(baseOptions);
+		if (credentialsType) instance.credentialsType = credentialsType;
+		return instance;
 	}
 
 	async preAuthentication(

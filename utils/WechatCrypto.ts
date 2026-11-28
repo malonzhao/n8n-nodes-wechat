@@ -48,16 +48,7 @@ export default class {
 		return Buffer.concat([text, result]);
 	}
 
-	/**
-	 * 验证签名是否正确
-	 *
-	 * @param signature - 待验证的签名字符串
-	 * @param token - 用于签名的token
-	 * @param timestamp - 时间戳
-	 * @param nonce - 随机数
-	 * @param encrypt - 加密字符串，默认为空字符串
-	 * @returns 返回签名验证结果，true表示验证通过，false表示验证失败
-	 */
+	/** 以常量时间比较 signature 与按参数计算出的 sha1 签名，类型或长度不符时返回 false。 */
 	static checkSignature(
 		signature: string,
 		token: string,
@@ -65,12 +56,11 @@ export default class {
 		nonce: string,
 		encrypt: string = '',
 	) {
-		// 使用sha1算法对参数进行签名计算
-		const hash = crypto
-			.createHash('sha1')
-			.update([token, timestamp, nonce, encrypt].sort().join(''))
-			.digest('hex');
-		return hash === signature;
+		if (typeof signature !== 'string') return false;
+		const expected = Buffer.from(this.signature(token, timestamp, nonce, encrypt));
+		const actual = Buffer.from(signature);
+		if (actual.length !== expected.length) return false;
+		return crypto.timingSafeEqual(actual, expected);
 	}
 
 	/**
@@ -89,25 +79,49 @@ export default class {
 			.digest('hex');
 	}
 
-	/**
-	 * 解密函数，用于解密经过AES加密的文本数据
-	 * @param text 需要解密的密文字符串，采用base64编码
-	 * @param encodingAESKey 用于解密的AES密钥，需为base64编码格式
-	 * @returns 解密后的结果对象，包含XML中解析出的各个字段
-	 * @throws 当encodingAESKey长度不为32字节时抛出错误
-	 */
-	static decrypt(text: string, encodingAESKey: string) {
-		// 从encodingAESKey生成32字节的密钥，并验证长度
-		let key = Buffer.from(encodingAESKey + '=', 'base64');
-		if (key.length !== 32) throw new Error('encodingAESKey invalid');
-		// 提取前16字节作为初始化向量(IV)
+	/** 校验 EncodingAESKey 为 43 个字符且 base64 解码后为 32 字节，返回 AES 密钥。 */
+	static parseAesKey(encodingAESKey: string): Buffer {
+		if (typeof encodingAESKey !== 'string' || encodingAESKey.length !== 43) {
+			const length = typeof encodingAESKey === 'string' ? encodingAESKey.length : 0;
+			throw new Error(`EncodingAESKey 无效：应为 43 个字符，实际为 ${length} 个字符`);
+		}
+		if (!/^[A-Za-z0-9+/]{43}$/.test(encodingAESKey)) {
+			throw new Error('EncodingAESKey 无效：只能包含字母、数字、+ 与 /');
+		}
+		const key = Buffer.from(encodingAESKey + '=', 'base64');
+		if (key.length !== 32) {
+			throw new Error(`EncodingAESKey 无效：base64 解码后应为 32 字节，实际为 ${key.length} 字节`);
+		}
+		return key;
+	}
+
+	/** 解密 AES-256-CBC 密文，返回消息明文与末尾的 receiveId。 */
+	static decryptMessage(
+		text: string,
+		encodingAESKey: string,
+	): { message: string; receiveId: string } {
+		const key = this.parseAesKey(encodingAESKey);
 		const iv = key.subarray(0, 16);
-		// 创建AES-256-CBC解密器并解密数据
 		const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv).setAutoPadding(false);
-		let deciphered = Buffer.concat([decipher.update(text, 'base64'), decipher.final()]);
-		// 进行PKCS7解码并提取有效载荷内容
+		const deciphered = Buffer.concat([decipher.update(text, 'base64'), decipher.final()]);
 		const content = this.pkcs7Decode(deciphered).subarray(16);
-		// 从内容中读取消息长度和实际消息体
+		if (content.length < 4) throw new Error('解密失败：明文长度不足');
+		const length = content.subarray(0, 4).readUInt32BE(0);
+		if (length + 4 > content.length) throw new Error('解密失败：消息长度超出明文范围');
+		return {
+			message: content.subarray(4, length + 4).toString(),
+			receiveId: content.subarray(length + 4).toString(),
+		};
+	}
+
+	/** 解密 AES-256-CBC 密文并只返回消息明文，保持公众号沿用的宽松密钥解析。 */
+	static decrypt(text: string, encodingAESKey: string) {
+		const key = Buffer.from(encodingAESKey + '=', 'base64');
+		if (key.length !== 32) throw new Error('encodingAESKey invalid');
+		const iv = key.subarray(0, 16);
+		const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv).setAutoPadding(false);
+		const deciphered = Buffer.concat([decipher.update(text, 'base64'), decipher.final()]);
+		const content = this.pkcs7Decode(deciphered).subarray(16);
 		const length = content.subarray(0, 4).readUInt32BE(0);
 		return content.subarray(4, length + 4).toString();
 	}

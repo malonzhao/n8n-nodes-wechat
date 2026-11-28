@@ -1,0 +1,79 @@
+import {
+	Icon,
+	ICredentialDataDecryptedObject,
+	ICredentialType,
+	IHttpRequestHelper,
+	INodeProperties,
+	IAuthenticateGeneric,
+} from 'n8n-workflow';
+
+export class WechatWorkApi implements ICredentialType {
+	displayName = 'Wechat Work API';
+	name = 'wechatWorkApi';
+	icon: Icon = 'file:WechatWork.svg';
+	documentationUrl = 'https://developer.work.weixin.qq.com/document/path/91039';
+	properties: INodeProperties[] = [
+		{
+			displayName: '接口基础地址(BaseURL)',
+			name: 'baseURL',
+			type: 'hidden',
+			default: 'https://qyapi.weixin.qq.com',
+		},
+		{
+			displayName: '企业ID(CorpID)',
+			description: '企业的唯一标识，在企业微信管理后台「我的企业」-「企业信息」页面底部查看',
+			name: 'corpid',
+			type: 'string',
+			default: '',
+			required: true,
+		},
+		{
+			displayName: '应用Secret(CorpSecret)',
+			name: 'corpsecret',
+			description:
+				'自建应用的 Secret，在管理后台「应用管理」中打开自建应用详情页查看；调用客户联系接口时可填写「客户联系」的 Secret',
+			type: 'string',
+			typeOptions: { password: true },
+			default: '',
+			required: true,
+		},
+		{
+			displayName: '应用ID(AgentId)',
+			name: 'agentid',
+			description: '自建应用的 AgentId，在自建应用详情页查看；发送应用消息时必填，其他操作可留空',
+			type: 'string',
+			default: '',
+		},
+		{
+			displayName: 'SessionToken',
+			name: 'sessionToken',
+			type: 'hidden',
+			default: '',
+			typeOptions: { expirable: true, password: true },
+		},
+		{
+			displayName: 'expiresAt',
+			name: 'expiresAt',
+			type: 'hidden',
+			default: 0,
+		},
+	];
+	async preAuthentication(this: IHttpRequestHelper, credentials: ICredentialDataDecryptedObject) {
+		const { baseURL, corpid, corpsecret } = credentials as Record<string, string>;
+		const res = await this.helpers.httpRequest({
+			method: 'GET',
+			baseURL,
+			url: '/cgi-bin/gettoken',
+			qs: { corpid, corpsecret },
+		});
+		if (res.errcode !== undefined && Number(res.errcode) !== 0) {
+			throw new Error(`获取 access_token 失败：errcode=${res.errcode}，errmsg=${res.errmsg}`);
+		}
+		return { sessionToken: res.access_token, expiresAt: Date.now() + res.expires_in * 1000 };
+	}
+
+	authenticate: IAuthenticateGeneric = {
+		type: 'generic',
+		properties: { qs: { access_token: '={{$credentials.sessionToken}}' } },
+	};
+}
