@@ -1,0 +1,110 @@
+# Spec Delta
+
+## Purpose
+
+定义企业微信节点使用的两类凭证、access_token 的获取缓存与失效重试、与公众号节点之间的凭证隔离，以及企业微信节点调用接口时统一的逐项执行与报错约定。
+
+## ADDED Requirements
+
+### Requirement: 应用凭证字段
+系统 SHALL 提供 `Wechat Work API` 凭证，包含必填的企业 ID（corpid）、必填且以密文形式录入的应用 Secret（corpsecret），以及可选的应用 AgentId；凭证说明文字 MUST 准确描述企业微信概念，不得沿用公众号的描述。
+
+#### Scenario: 录入应用凭证
+- **WHEN** 用户新建 `Wechat Work API` 凭证
+- **THEN** 表单展示 corpid、corpsecret、AgentId 三个字段，其中 corpsecret 以密码框显示，AgentId 可留空
+
+#### Scenario: 缺少必填字段
+- **WHEN** 用户未填写 corpid 或 corpsecret 就保存凭证
+- **THEN** 表单阻止保存并提示该字段必填
+
+### Requirement: access_token 获取与缓存
+系统 SHALL 使用 corpid 与 corpsecret 调用 gettoken 获取 access_token，并将其与过期时间缓存在凭证中；缓存剩余有效期不少于 5 分钟时 MUST 直接复用，不得重复调用 gettoken。
+
+#### Scenario: 首次调用
+- **WHEN** 凭证中尚无 access_token，节点执行任一需要 access_token 的操作
+- **THEN** 系统先调用 gettoken，缓存返回的 access_token 与过期时间，再以该 token 调用业务接口
+
+#### Scenario: 缓存有效
+- **WHEN** 缓存的 access_token 距过期还有 1 小时，节点再次执行
+- **THEN** 系统直接使用缓存的 access_token，不调用 gettoken
+
+#### Scenario: 临近过期
+- **WHEN** 缓存的 access_token 距过期不足 5 分钟
+- **THEN** 系统先刷新 access_token 再调用业务接口
+
+#### Scenario: 获取失败
+- **WHEN** gettoken 返回的 errcode 不为 0（例如 corpsecret 错误）
+- **THEN** 节点执行失败，错误信息包含企业微信返回的 errcode 与 errmsg
+
+### Requirement: access_token 失效自动重试
+当业务接口返回 errcode 40014（access_token 不合法）或 42001（access_token 已过期）时，系统 SHALL 强制刷新 access_token 并对同一请求重试一次；重试仍失败时 MUST 按普通接口错误处理，不得无限重试。
+
+#### Scenario: token 被提前作废
+- **WHEN** 缓存的 access_token 未到期，但业务接口返回 errcode 42001
+- **THEN** 系统刷新 access_token 后重试该请求，重试成功时节点正常输出结果
+
+#### Scenario: 重试仍失败
+- **WHEN** 刷新后的重试请求仍返回 errcode 40014
+- **THEN** 节点按接口错误报错，且对该请求总共只发起两次业务调用
+
+### Requirement: 凭证测试
+系统 SHALL 为 `Wechat Work API` 凭证提供测试功能，以凭证换取的 access_token 调用一个只读接口，errcode 为 0 视为通过，否则 MUST 展示企业微信返回的错误信息。
+
+#### Scenario: 测试通过
+- **WHEN** 用户填写正确的 corpid 与 corpsecret 并点击测试
+- **THEN** 界面提示凭证可用
+
+#### Scenario: 未配置可信 IP
+- **WHEN** 企业微信因 n8n 服务器 IP 不在可信 IP 列表而返回 errcode 60020
+- **THEN** 界面提示测试失败，并展示 errcode 60020 及其 errmsg
+
+### Requirement: 群机器人凭证
+系统 SHALL 提供 `Wechat Work Webhook API` 凭证，仅包含以密文形式录入的群机器人 key；使用该凭证的请求 MUST 只以 key 鉴权，不得调用 gettoken，也不得要求 corpid 或 corpsecret。
+
+#### Scenario: 录入群机器人 key
+- **WHEN** 用户新建 `Wechat Work Webhook API` 凭证
+- **THEN** 表单只有 key 一个字段，以密码框显示
+
+#### Scenario: key 不落入工作流
+- **WHEN** 用户导出包含群机器人操作的工作流 JSON
+- **THEN** 导出内容中不包含 key 明文
+
+### Requirement: 按资源选择凭证
+Wechat Work 节点 SHALL 根据所选资源要求对应凭证：「消息推送（群机器人）」只要求 `Wechat Work Webhook API` 凭证，其余资源只要求 `Wechat Work API` 凭证；「被动回复」资源两者都不要求。
+
+#### Scenario: 选择群机器人资源
+- **WHEN** 用户在 Wechat Work 节点中选择「消息推送（群机器人）」
+- **THEN** 节点只显示并要求 `Wechat Work Webhook API` 凭证
+
+#### Scenario: 选择应用消息资源
+- **WHEN** 用户选择「应用消息」
+- **THEN** 节点只显示并要求 `Wechat Work API` 凭证
+
+### Requirement: 跨节点凭证隔离
+在同一 n8n 进程内，公众号节点与企业微信节点以任意顺序或并发执行时，每次请求 SHALL 只使用本节点的凭证类型、凭证实例与接口基础地址；公众号节点的对外行为 MUST 保持不变。
+
+#### Scenario: 先公众号后企业微信
+- **WHEN** 进程启动后先执行一次公众号节点，再执行企业微信节点
+- **THEN** 企业微信节点的请求发往 `https://qyapi.weixin.qq.com` 并使用企业微信凭证，执行成功
+
+#### Scenario: 两个企业微信凭证并发
+- **WHEN** 两个工作流分别使用不同企业的 `Wechat Work API` 凭证并发执行
+- **THEN** 每个请求携带的都是各自凭证换取的 access_token
+
+### Requirement: 逐项执行
+Wechat Work 节点的接口类操作 SHALL 对每个输入 item 分别解析参数并发起请求，按输入顺序输出结果，并让每个输出 item 关联到对应的输入 item。
+
+#### Scenario: 多个输入
+- **WHEN** 上游传入 3 个 item，节点执行「发送应用消息」
+- **THEN** 节点发起 3 次请求并输出 3 个 item，顺序与输入一致
+
+### Requirement: 接口错误判定
+企业微信接口响应中 errcode 存在且不为 0 时，系统 SHALL 视为该 item 执行失败，错误信息 MUST 包含 errcode 与 errmsg；节点开启「出错时继续」时 MUST 为该 item 输出错误信息并继续处理后续 item。
+
+#### Scenario: 默认报错
+- **WHEN** 某个 item 的请求返回 errcode 40003
+- **THEN** 节点执行失败，错误信息包含 40003 与企业微信返回的 errmsg
+
+#### Scenario: 出错时继续
+- **WHEN** 节点开启「出错时继续」，3 个 item 中第 2 个返回 errcode 不为 0
+- **THEN** 节点输出 3 个 item，第 2 个为错误信息，第 1、3 个为正常结果

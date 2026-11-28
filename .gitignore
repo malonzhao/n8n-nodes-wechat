@@ -1,9 +1,8 @@
-node_modules
-.DS_Store
-.tmp
-tmp
-dist
+node_modules/
+.idea/
+.vscode/
+.tmp/
+dist/
 npm-debug.log*
 yarn.lock
-.idea
-.vscode
+.DS_Store
