@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-wechat",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "This is an n8n-wechat-nodes Library",
   "keywords": [
     "n8n",
