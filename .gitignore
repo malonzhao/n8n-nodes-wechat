@@ -1,9 +1,12 @@
-node_modules
+.idea/
+.vscode/
+.tmp/
 .DS_Store
-.tmp
-tmp
-dist
+dist/
+node_modules/
 npm-debug.log*
 yarn.lock
-.idea
-.vscode
+
+# Coding Agent
+CLAUDE.local.md
+settings.local.json

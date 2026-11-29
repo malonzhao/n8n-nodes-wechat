@@ -25,13 +25,14 @@
   },
   "main": "index.js",
   "scripts": {
-    "build": "npx rimraf dist && tsc && tsc-alias && gulp build:icons",
-    "dev": "tsc --watch & tsc-alias --watch",
+    "build": "npx rimraf dist && tsc && gulp build:icons",
+    "dev": "tsc --watch",
     "serve": "n8n start",
     "format": "prettier nodes credentials --write",
     "lint": "eslint nodes credentials package.json",
     "lintfix": "eslint nodes credentials package.json --fix",
-    "prepublishOnly": "npm run build && npm run lint -c .eslintrc.prepublish.js nodes credentials package.json"
+    "prepublishOnly": "npm run build && npm run lint -c .eslintrc.prepublish.js nodes credentials package.json",
+    "test": "jest"
   },
   "files": [
     "dist"
@@ -39,11 +40,15 @@
   "n8n": {
     "n8nNodesApiVersion": 1,
     "credentials": [
-      "dist/credentials/WechatOfficialAccountApi.credentials.js"
+      "dist/credentials/WechatOfficialAccountApi.credentials.js",
+      "dist/credentials/WechatWorkApi.credentials.js",
+      "dist/credentials/WechatWorkMessagePushApi.credentials.js"
     ],
     "nodes": [
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccount.node.js",
-      "dist/nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node.js"
+      "dist/nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node.js",
+      "dist/nodes/WechatWork/WechatWork.node.js",
+      "dist/nodes/WechatWork/WechatWorkTrigger.node.js"
     ]
   },
   "devDependencies": {
@@ -55,9 +60,9 @@
     "eslint": "^8.57.0",
     "eslint-plugin-n8n-nodes-base": "^1.16.3",
     "gulp": "^5.0.0",
+    "jest": "^30.5.2",
     "prettier": "^3.5.3",
     "ts-jest": "^29.4.1",
-    "tsc-alias": "^1.8.16",
     "typescript": "^5.8.2"
   },
   "peerDependencies": {

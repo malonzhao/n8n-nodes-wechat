@@ -61,14 +61,14 @@ export const flattenSameKeyArrays = (obj: any): any => {
 	return obj;
 };
 
-export const getNodeParameters = (ctx: IExecuteFunctions): Record<string, any> => {
+export const getNodeParameters = (ctx: IExecuteFunctions, itemIndex = 0): Record<string, any> => {
 	const result = Object.keys(ctx.getNode().parameters)
 		.filter((k) => !['resource', 'operation'].includes(k))
-		.reduce((p, c) => ({ ...p, [c]: ctx.getNodeParameter(c, 0) }), {});
+		.reduce((p, c) => ({ ...p, [c]: ctx.getNodeParameter(c, itemIndex) }), {});
 	return flattenSameKeyArrays(result);
 };
 
-export const buildUploadOptions = async (ctx: IExecuteFunctions, reqOptions: IHttpRequestOptions) => {
+export const buildUploadOptions = async (ctx: IExecuteFunctions, reqOptions: IHttpRequestOptions, itemIndex = 0) => {
 	if (!reqOptions?.body || !Object.prototype.toString.call(reqOptions.body).includes('Object')) {
 		return reqOptions;
 	}
@@ -77,8 +77,8 @@ export const buildUploadOptions = async (ctx: IExecuteFunctions, reqOptions: IHt
 		let v = (reqOptions.body as Record<string, any>)[k];
 		if (k.endsWith('BINARY_PROPERTY_NAME')) {
 			const fileField = k.replace('BINARY_PROPERTY_NAME', '');
-			let { mimeType: contentType, fileName: filename, fileExtension } = ctx.helpers.assertBinaryData(0, v);
-			const binaryData: Buffer = await ctx.helpers.getBinaryDataBuffer(0, v)
+			let { mimeType: contentType, fileName: filename, fileExtension } = ctx.helpers.assertBinaryData(itemIndex, v);
+			const binaryData: Buffer = await ctx.helpers.getBinaryDataBuffer(itemIndex, v)
 			if (!fileExtension) fileExtension = mime.getExtension(contentType) || ''
 			if (fileExtension) filename = filename?.replace(`.${fileExtension}`, '') + `.${fileExtension}`
 			formData.append(fileField, binaryData, { contentType, filename });

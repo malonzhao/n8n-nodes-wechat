@@ -7,8 +7,8 @@ import {
 	NodeOperationError,
 	updateDisplayOptions,
 } from 'n8n-workflow';
-import { getNodeParameters } from '@utils/Helpers';
-import { createHttpClient } from '@nodes/WechatOfficialAccount/GenericFunctions';
+import { getNodeParameters } from '../../../../utils/Helpers';
+import { createHttpClient } from '../../GenericFunctions';
 
 export const option: INodePropertyOptions = {
 	name: '发送模板消息',

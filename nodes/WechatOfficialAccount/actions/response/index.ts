@@ -4,9 +4,9 @@ import {
 	INodeProperties,
 	NodeOperationError,
 } from 'n8n-workflow';
-import { getNodeParameters } from '@utils/Helpers';
-import { obj2xml } from '@utils/Helpers';
-import WechatCrypto from '@utils/WechatCrypto';
+import { getNodeParameters } from '../../../../utils/Helpers';
+import { obj2xml } from '../../../../utils/Helpers';
+import WechatCrypto from '../../../../utils/WechatCrypto';
 import * as respondText from './respondText.operation';
 import * as respondImage from './respondImage.operation';
 import * as respondVoice from './respondVoice.operation';
