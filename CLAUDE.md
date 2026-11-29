@@ -8,6 +8,7 @@
 
 - 交付前必须通过：`npm run lint`（0 个错误，只允许 `icon-prefer-themed-variants` 警告）、`npx tsc --noEmit`、`npm test`。
 - 改动 description、webhook 响应、凭证与 token 刷新、二进制上传下载时，还要用 `npm run dev` 在本地 n8n（`http://localhost:5678`）实测；改了 description 需要重启。
+- 改动 `dependencies`/`peerDependencies` 或新增第三方运行时 import 时，`npm run build` 后还要通过 `node scripts/verify-install.js`。
 - `npm run format` 只覆盖 `nodes`、`credentials`，其他文件用 `npx prettier --write`。
 
 ## lint 豁免
@@ -120,5 +121,5 @@ test/                               镜像源码目录
   - `n8n.strict: false`；
   - 多出 `test`、`format` 脚本和 jest 依赖；
   - 不含 `release-it`；
-  - peerDependencies 多一个 `form-data`；
+  - `form-data` 放在 `dependencies`，不得移回 `peerDependencies`（n8n 安装社区包时会剥离 peer 依赖）；
   - 保留 `engines` 和 `dependencies`。

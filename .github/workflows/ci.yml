@@ -41,6 +41,9 @@ jobs:
       - name: Run build
         run: npm run build
 
+      - name: Verify install
+        run: node scripts/verify-install.js
+
       - name: Pack
         run: npm pack
 

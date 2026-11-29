@@ -63,10 +63,10 @@
     "typescript": "5.9.2"
   },
   "peerDependencies": {
-    "form-data": "*",
     "n8n-workflow": "*"
   },
   "dependencies": {
+    "form-data": "^4.0.4",
     "mime": "^4.1.0",
     "xml-js": "^1.6.11"
   }

@@ -58,6 +58,10 @@ jobs:
         if: steps.bump.outputs.bump
         run: npm run build
 
+      - name: Verify install
+        if: steps.bump.outputs.bump
+        run: node scripts/verify-install.js
+
       - name: Update version
         if: steps.bump.outputs.bump
         env:
