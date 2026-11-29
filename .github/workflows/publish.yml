@@ -18,11 +18,11 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
@@ -101,17 +101,11 @@ jobs:
 
       - name: Create Release
         if: steps.bump.outputs.bump && env.DRY_RUN != 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: v${{ steps.version.outputs.version }}
-          body: |
-            ## What's Changed
-
-            ${{ github.event.head_commit.message }}
-
-            ### Commits
-
-            ${{ steps.changelog.outputs.changelogs }}
-          draft: false
-          prerelease: false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+          CHANGELOGS: ${{ steps.changelog.outputs.changelogs }}
+        run: |
+          printf "## What's Changed\n\n%s\n\n### Commits\n\n%s\n" "$HEAD_MESSAGE" "$CHANGELOGS" |
+            gh release create "v$VERSION" --title "v$VERSION" --notes-file - --verify-tag

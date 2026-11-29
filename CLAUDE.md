@@ -154,9 +154,11 @@ openspec/                                需求、设计与任务（见 §10）
   - `scripts/update-version.js` 根据上一个 tag 之后的提交主题决定版本号：主题含 `BREAKING CHANGE` 升 major，`feat` 开头升 minor，`fix` 开头升 patch，半角 `!` 不影响版本。没有需要升级的提交时跳过发布。
   - 依次执行 `npm ci --ignore-scripts`、lint、`tsc --noEmit`、测试、build，全部通过后才更新版本号。
   - 提交版本号并打 tag `v<version>`，用 `git push --atomic` 同时推送版本提交与 tag；main 在运行期间已前进时整体拒绝，本次不发布，下一次推送会包含这些提交。
-  - 执行 `npm run release`，即 `n8n-node release` 的 CI 模式：lint、build，再以 `RELEASE_MODE=true`、`NPM_CONFIG_PROVENANCE=true` 执行 `npm publish`。发布成功后才创建 GitHub Release。
+  - 执行 `npm run release`，即 `n8n-node release` 的 CI 模式：lint、build，再以 `RELEASE_MODE=true`、`NPM_CONFIG_PROVENANCE=true` 执行 `npm publish`。发布成功后才用 runner 预装的 `gh release create` 创建 GitHub Release。
+  - 发布 job 持有 `contents: write` 与 `id-token: write`，可推送 main、打 tag 并换取 npm 发布凭证，其中不使用第三方 action，只用 GitHub 官方的 `actions/*`。
 - 在 Actions 页面手动运行 Publish Package 即为预演：没有需要升级的提交时按 patch 计算，只执行检查与 `npm publish --dry-run`，不推送提交和 tag，也不发布。
-- PR 和 main 上的推送由 `.github/workflows/ci.yml` 执行 lint、`tsc --noEmit`、测试、build 和 `npm pack --dry-run`。
+- PR 和 main 上的推送由 `.github/workflows/ci.yml` 执行 lint、`tsc --noEmit`、测试和 build，再用 `npm pack` 生成 tgz 并作为 artifact 上传（保留 14 天），便于下载后在本地 n8n 安装实测。
+- Dependabot（`.github/dependabot.yml`）每周把 GitHub Actions 的版本更新合并成一个 PR，提交前缀为 `chore`，不触发发版。不开启 npm 依赖更新，因为它会提议升级被锁定的 `n8n-workflow`（见 §1）。
 - 推送之后的步骤失败时，Re-run 无法补救：`npm run release` 失败时，删除远端 tag `v<version>`，在 main 上 revert 版本号提交并推送，这次推送会重新触发发布；只有创建 Release 失败时，为该 tag 手工补建 Release。
 - 本地执行 `npm publish` 会被 `prepublishOnly`（`n8n-node prerelease`）拦截。
 - 版本号完全由 CI 根据提交主题决定，因此：

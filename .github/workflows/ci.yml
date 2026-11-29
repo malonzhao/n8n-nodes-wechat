@@ -18,10 +18,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -41,5 +41,13 @@ jobs:
       - name: Run build
         run: npm run build
 
-      - name: Pack dry run
-        run: npm pack --dry-run
+      - name: Pack
+        run: npm pack
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          path: '*.tgz'
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
