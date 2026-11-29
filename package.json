@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-wechat",
-  "version": "1.0.6",
+  "version": "1.2.0",
   "description": "This is an n8n-wechat-nodes Library",
   "license": "MIT",
   "homepage": "https://github.com/malonzhao/n8n-nodes-wechat",
@@ -24,9 +24,9 @@
     "node": ">=20.15"
   },
   "scripts": {
-    "build": "n8n-node build && tsc-alias",
-    "build:watch": "tsc-alias --watch & p=$!; trap 'kill $p 2>/dev/null' EXIT INT TERM; tsc --watch",
-    "dev": "npm run build && (tsc-alias --watch & p=$!; trap 'kill $p 2>/dev/null' EXIT INT TERM; n8n-node dev)",
+    "build": "n8n-node build",
+    "build:watch": "tsc --watch",
+    "dev": "n8n-node dev",
     "lint": "n8n-node lint",
     "lint:fix": "n8n-node lint --fix",
     "prepublishOnly": "npm run build && npm run lint",
@@ -42,7 +42,7 @@
     "credentials": [
       "dist/credentials/WechatOfficialAccountApi.credentials.js",
       "dist/credentials/WechatWorkApi.credentials.js",
-      "dist/credentials/WechatWorkWebhookApi.credentials.js"
+      "dist/credentials/WechatWorkMessagePushApi.credentials.js"
     ],
     "nodes": [
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccount.node.js",
@@ -59,7 +59,6 @@
     "jest": "^30.5.2",
     "prettier": "3.6.2",
     "ts-jest": "^29.4.1",
-    "tsc-alias": "^1.8.16",
     "typescript": "5.9.2"
   },
   "peerDependencies": {

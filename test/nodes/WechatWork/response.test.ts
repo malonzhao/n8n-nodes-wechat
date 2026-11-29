@@ -1,7 +1,7 @@
 import { IDataObject, INodeExecutionData, NodeTypeAndVersion } from 'n8n-workflow';
 import { xml2js } from 'xml-js';
-import { WechatWork } from '@nodes/WechatWork/WechatWork.node';
-import { cdata } from '@nodes/WechatWork/actions/response';
+import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
+import { cdata } from '../../../nodes/WechatWork/actions/response';
 import { createFakeContext } from '../../helpers/fakeExecuteFunctions';
 import { AES_KEY, wecomDecrypt, wecomSign } from '../../helpers/wecomCrypto';
 

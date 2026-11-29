@@ -1,10 +1,21 @@
-# Spec Delta
+# wechat-work/message-push Specification
 
 ## Purpose
 
-让工作流通过企业微信群机器人的 webhook key 向群聊推送文本、Markdown、图片、图文、文件、语音和模板卡片消息，无需企业应用的 corpid 与 secret。
+让工作流通过企业微信内部群聊中「消息推送」（原「群机器人」，企业微信 v4.1.41 起更名）的 Webhook key 向该群推送文本、Markdown、图片、图文、文件、语音和模板卡片消息，无需企业应用的 corpid 与 secret。智能机器人不在本能力范围内。
 
-## ADDED Requirements
+## Requirements
+
+### Requirement: 名称与参数说明
+消息推送相关的资源、操作、参数说明与错误信息 SHALL 统一使用「消息推送」：资源显示为「消息推送（原群机器人）」，操作显示为「推送群消息」；除「原群机器人」这一处说明外，用户可见文字 MUST 不再出现「群机器人」。参数说明 MUST 与企业微信「消息推送配置说明」一致，至少注明：markdown_v2 不支持 `<@userid>` 与字体颜色，语音只支持 AMR 格式、不超过 2MB 且播放长度不超过 60 秒，模板卡片只支持 text_notice 与 news_notice。
+
+#### Scenario: 选择资源
+- **WHEN** 用户在 Wechat Work 节点中打开资源列表
+- **THEN** 列表中显示「消息推送（原群机器人）」，选择后操作列表显示「推送群消息」
+
+#### Scenario: 查看参数说明
+- **WHEN** 用户选择 MarkdownV2 或模板卡片类型
+- **THEN** 参数说明分别注明 markdown_v2 不支持 `<@userid>` 与字体颜色、模板卡片只支持 text_notice 与 news_notice
 
 ### Requirement: 发送文本消息
 系统 SHALL 支持发送文本消息，用户可填写消息内容，并可选填需要 @ 的成员 UserID 列表与手机号列表；列表中填写 `@all` 时 MUST 提醒群内所有人。未填写的提醒列表 MUST 不出现在请求中。
@@ -59,7 +70,7 @@
 - **THEN** 节点报错说明最多 8 篇，且不调用企业微信接口
 
 ### Requirement: 发送文件与语音消息
-系统 SHALL 支持发送文件消息和语音消息，用户可以直接填写 media_id，也可以指定二进制字段；选择二进制字段时 MUST 先通过群机器人的上传接口上传文件，再用返回的 media_id 发送。
+系统 SHALL 支持发送文件消息和语音消息，用户可以直接填写 media_id，也可以指定二进制字段；选择二进制字段时 MUST 先通过消息推送的上传接口上传文件，再用返回的 media_id 发送。「媒体文件ID」的说明 MUST 注明只能使用同一个消息推送上传得到的 media_id，不能使用「素材管理」上传得到的 media_id。
 
 #### Scenario: 直接使用 media_id
 - **WHEN** 用户选择文件类型并填写已有的 media_id
@@ -84,8 +95,15 @@
 - **WHEN** 用户填写的内容无法解析为 JSON 对象
 - **THEN** 节点报错说明模板卡片内容不是合法 JSON，且不调用企业微信接口
 
+### Requirement: key 无效提示
+消息推送接口返回 errcode 93000 时，系统 SHALL 报错，错误信息 MUST 提示核对 key：应为内部群聊「消息推送」Webhook 地址中 `key=` 之后的 36 位字符，不是智能机器人的 BotID、Secret、Token 或 EncodingAESKey，且该消息推送未被移出群聊或停用。该提示 MUST 只在使用消息推送凭证的请求中出现。
+
+#### Scenario: key 错误
+- **WHEN** 凭证中的 key 不对应任何消息推送，发送接口返回 errcode 93000
+- **THEN** 节点报错，错误信息包含 93000 以及上述核对提示
+
 ### Requirement: 频率超限提示
-群机器人接口返回 errcode 45009 时，系统 SHALL 报错，错误信息 MUST 说明每个机器人每分钟最多发送 20 条消息；系统 MUST 不在节点内自动排队或延迟发送。
+消息推送接口返回 errcode 45009 时，系统 SHALL 报错，错误信息 MUST 说明每个消息推送每分钟最多发送 20 条消息；系统 MUST 不在节点内自动排队或延迟发送。
 
 #### Scenario: 超出频率
 - **WHEN** 一分钟内发送第 21 条消息，企业微信返回 errcode 45009

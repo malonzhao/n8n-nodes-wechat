@@ -7,8 +7,8 @@ import {
 	NodeConnectionTypes,
 } from 'n8n-workflow';
 
-import { executeWechatWork, testWechatWorkApiCredential } from '@nodes/WechatWork/GenericFunctions';
-import * as resources from '@nodes/WechatWork/actions';
+import { executeWechatWork } from './GenericFunctions';
+import * as resources from './actions';
 type ResourceKey = keyof typeof resources;
 const properties = Object.keys(resources).reduce(
 	(p, c) => p.concat(resources[c as ResourceKey].description as INodeProperties[]),
@@ -30,15 +30,14 @@ export class WechatWork implements INodeType {
 		outputs: [NodeConnectionTypes.Main],
 		credentials: [
 			{
-				name: 'wechatWorkWebhookApi',
+				name: 'wechatWorkMessagePushApi',
 				required: true,
-				displayOptions: { show: { resource: ['webhook'] } },
+				displayOptions: { show: { resource: ['messagePush'] } },
 			},
 			{
 				name: 'wechatWorkApi',
 				required: true,
-				testedBy: 'wechatWorkApiTest',
-				displayOptions: { show: { resource: ['message', 'media', 'customer'] } },
+				displayOptions: { show: { resource: ['message', 'media', 'customer', 'generic'] } },
 			},
 		],
 		properties: [
@@ -46,23 +45,20 @@ export class WechatWork implements INodeType {
 				displayName: '资源(Resource)',
 				name: 'resource',
 				type: 'options',
-				default: 'webhook',
+				default: 'messagePush',
 				noDataExpression: true,
 				// eslint-disable-next-line n8n-nodes-base/node-param-options-type-unsorted-items
 				options: [
-					{ name: '消息推送（群机器人）', value: 'webhook' },
+					{ name: '消息推送（原群机器人）', value: 'messagePush' },
 					{ name: '应用消息', value: 'message' },
 					{ name: '素材管理', value: 'media' },
 					{ name: '客户联系', value: 'customer' },
+					{ name: '通用接口', value: 'generic' },
 					{ name: '被动回复', value: 'response' },
 				],
 			},
 			...properties,
 		],
-	};
-
-	methods = {
-		credentialTest: { wechatWorkApiTest: testWechatWorkApiCredential },
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {

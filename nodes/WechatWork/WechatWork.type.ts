@@ -42,7 +42,7 @@ export interface Operation extends Resource {
 }
 
 type NodeMap = {
-	webhook: 'sendBotMessage';
+	messagePush: 'sendMessage';
 	message: 'sendAppMessage' | 'recallAppMessage';
 	media: 'uploadTempMedia' | 'uploadImage' | 'getTempMedia';
 	customer:
@@ -53,6 +53,7 @@ type NodeMap = {
 		| 'updateCustomerRemark'
 		| 'getGroupChatList'
 		| 'getGroupChatDetail';
+	generic: 'request';
 	response: 'respondText' | 'respondImage' | 'respondVoice' | 'respondVideo' | 'respondNews';
 };
 

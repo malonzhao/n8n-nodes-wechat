@@ -1,25 +1,17 @@
 import {
 	ICredentialDataDecryptedObject,
-	ICredentialTestFunctions,
-	ICredentialsDecrypted,
 	IDataObject,
 	IExecuteFunctions,
 	IHttpRequestOptions,
 	IN8nHttpFullResponse,
-	INodeCredentialTestResult,
 	INodeExecutionData,
 	JsonObject,
 	NodeApiError,
 	NodeOperationError,
 } from 'n8n-workflow';
-import HttpRequest from '@utils/HttpRequest';
-import { buildUploadOptions, getNodeParameters } from '@utils/Helpers';
-import {
-	Operation,
-	OperationResult,
-	Pagination,
-	Resource,
-} from '@nodes/WechatWork/WechatWork.type';
+import HttpRequest from '../../utils/HttpRequest';
+import { buildUploadOptions, getNodeParameters } from '../../utils/Helpers';
+import { Operation, OperationResult, Pagination, Resource } from './WechatWork.type';
 
 /** 企业微信服务端接口的基础地址。 */
 export const BASE_URL = 'https://qyapi.weixin.qq.com';
@@ -27,8 +19,8 @@ export const BASE_URL = 'https://qyapi.weixin.qq.com';
 /** 自建应用凭证类型名。 */
 export const API_CREDENTIAL = 'wechatWorkApi';
 
-/** 群机器人凭证类型名。 */
-export const WEBHOOK_CREDENTIAL = 'wechatWorkWebhookApi';
+/** 消息推送凭证类型名。 */
+export const MESSAGE_PUSH_CREDENTIAL = 'wechatWorkMessagePushApi';
 
 /** 触发强制刷新 access_token 并重放一次的 errcode。 */
 export const TOKEN_INVALID_ERRCODES = [40014, 42001];
@@ -44,21 +36,37 @@ export interface ErrcodeHint extends ErrcodeSource {
 	hint: string;
 }
 
-/** 常见 errcode 对应的排查提示，只在匹配的凭证类型与资源下生效。 */
-export const ERRCODE_HINTS: Record<number, ErrcodeHint> = {
+/** 常见 errcode 对应的排查提示，只在匹配的凭证类型与资源下生效，同一 errcode 可按来源给出多条。 */
+export const ERRCODE_HINTS: Record<number, ErrcodeHint | ErrcodeHint[]> = {
+	93000: {
+		credentialType: MESSAGE_PUSH_CREDENTIAL,
+		hint: 'key 无效：请填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID、Secret、Token 或 EncodingAESKey；如果 key 无误，请确认该消息推送没有被移出群聊或停用',
+	},
 	45009: {
-		credentialType: WEBHOOK_CREDENTIAL,
-		hint: '接口调用频率超过限制：每个群机器人每分钟最多发送 20 条消息，请降低发送频率后重试',
+		credentialType: MESSAGE_PUSH_CREDENTIAL,
+		hint: '接口调用频率超过限制：每个消息推送每分钟最多发送 20 条消息，请降低发送频率后重试',
 	},
-	48002: {
-		resource: 'customer',
-		hint: '接口无权限调用：客户联系接口需使用「客户联系」Secret，或在企业微信后台把该自建应用配置为客户联系的可调用应用',
-	},
+	48002: [
+		{
+			resource: 'customer',
+			hint: '接口无权限调用：客户联系接口需使用「客户联系」Secret，或在企业微信后台把该自建应用配置为客户联系的可调用应用',
+		},
+		{
+			resource: 'generic',
+			hint: '接口无权限调用：请确认凭证中的 Secret 有权调用该接口，例如通讯录接口需使用「通讯录同步」Secret，客户联系接口需使用「客户联系」Secret 或把自建应用设为可调用应用；部分接口还需要在管理后台为应用授权',
+		},
+	],
 	60020: {
 		credentialType: API_CREDENTIAL,
 		hint: '请求来源 IP 不在可信 IP 列表中：需在企业微信后台为应用配置可信 IP，把 n8n 服务器的出口 IP 加入其中',
 	},
 };
+
+/** n8n 自动注入的「Custom API Call」选项在资源与操作下拉中的取值。 */
+export const CUSTOM_API_CALL_KEY = '__CUSTOM_API_CALL__';
+
+/** 接口响应无法解析为 JSON 时的错误信息。 */
+export const NON_JSON_RESPONSE_MESSAGE = '企业微信接口返回的内容不是 JSON';
 
 /** 声明式请求体中表示上传二进制字段的键名后缀。 */
 export const BINARY_PROPERTY_SUFFIX = 'BINARY_PROPERTY_NAME';
@@ -70,10 +78,11 @@ export type RequestOptionsSource =
 
 /** 资源名到凭证类型的映射，未列出的资源不需要凭证。 */
 const RESOURCE_CREDENTIALS: Record<string, string> = {
-	webhook: WEBHOOK_CREDENTIAL,
+	messagePush: MESSAGE_PUSH_CREDENTIAL,
 	message: API_CREDENTIAL,
 	media: API_CREDENTIAL,
 	customer: API_CREDENTIAL,
+	generic: API_CREDENTIAL,
 };
 
 /** 请求选项中的 BaseURL 等通用设置。 */
@@ -117,11 +126,14 @@ export const getErrcodeHint = (
 	errcode: number,
 	{ credentialType, resource }: ErrcodeSource = {},
 ): string | undefined => {
-	const rule = ERRCODE_HINTS[errcode];
-	if (!rule) return undefined;
-	if (rule.credentialType !== undefined && rule.credentialType !== credentialType) return undefined;
-	if (rule.resource !== undefined && rule.resource !== resource) return undefined;
-	return rule.hint;
+	const entry = ERRCODE_HINTS[errcode];
+	if (!entry) return undefined;
+	const rules = Array.isArray(entry) ? entry : [entry];
+	return rules.find(
+		(rule) =>
+			(rule.credentialType === undefined || rule.credentialType === credentialType) &&
+			(rule.resource === undefined || rule.resource === resource),
+	)?.hint;
 };
 
 /** errcode 存在且不为 0 时抛出 NodeApiError，按来源附上适用的提示。 */
@@ -158,10 +170,32 @@ export const createHttpClient = async (ctx: IExecuteFunctions, credentialType: s
 	return { httpClient, credentials };
 };
 
+/** 解码 RFC 5987 形式的扩展文件名，编码非法时返回 undefined。 */
+const decodeExtendedFileName = (value: string): string | undefined => {
+	try {
+		return decodeURIComponent(value.trim().replace(/^"|"$/g, ''));
+	} catch {
+		return undefined;
+	}
+};
+
+/** 从 Content-Disposition 中解析文件名，兼容 filename* 扩展形式与被按 latin1 解码的 UTF-8 字节。 */
+export const parseDispositionFileName = (contentDisposition: string): string => {
+	const extended = /filename\*\s*=\s*utf-8''([^;]+)/i.exec(contentDisposition);
+	const decodedExtended = extended ? decodeExtendedFileName(extended[1]) : undefined;
+	if (decodedExtended !== undefined) return decodedExtended;
+	const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(contentDisposition);
+	const raw = (plain?.[1] ?? plain?.[2] ?? '').trim();
+	if (/[\u0100-\uffff]/.test(raw)) return raw;
+	const utf8 = Buffer.from(raw, 'latin1').toString('utf8');
+	return utf8.includes('�') ? raw : utf8;
+};
+
 /** 把完整响应转换为输出 item，附件响应输出为二进制。 */
 const parseFullResponse = async (
 	ctx: IExecuteFunctions,
 	response: IN8nHttpFullResponse,
+	itemIndex?: number,
 ): Promise<INodeExecutionData> => {
 	const headers = (response.headers ?? {}) as Record<string, string>;
 	const body = response.body as Buffer | string | IDataObject;
@@ -169,8 +203,7 @@ const parseFullResponse = async (
 	if (contentDisposition.includes('attachment')) {
 		const contentType = headers['content-type'];
 		const mimeType = contentType?.split(';').find((value) => value.includes('/'));
-		const match = /(?<=filename=").*\b/.exec(contentDisposition);
-		const fileName = match !== null ? match[0] : '';
+		const fileName = parseDispositionFileName(contentDisposition);
 		const data = await ctx.helpers.prepareBinaryData(
 			Buffer.from(body as Buffer),
 			fileName,
@@ -180,7 +213,15 @@ const parseFullResponse = async (
 	}
 	if (Buffer.isBuffer(body) || body instanceof ArrayBuffer || typeof body === 'string') {
 		const text = Buffer.from(body as Buffer).toString('utf8');
-		return { json: text ? JSON.parse(text) : {} };
+		if (!text) return { json: {} };
+		try {
+			return { json: JSON.parse(text) };
+		} catch {
+			throw new NodeOperationError(ctx.getNode(), NON_JSON_RESPONSE_MESSAGE, {
+				itemIndex,
+				description: `响应的 content-type 为 ${headers['content-type'] || '未知'}`,
+			});
+		}
 	}
 	return { json: (body ?? {}) as IDataObject };
 };
@@ -198,15 +239,23 @@ export const wechatWorkRequest = async (
 ): Promise<INodeExecutionData> => {
 	const buildOptions = async () => (typeof source === 'function' ? await source() : source);
 	let result: INodeExecutionData;
-	if (credentialType === WEBHOOK_CREDENTIAL) {
-		const body = await ctx.helpers.httpRequestWithAuthentication.call(ctx, WEBHOOK_CREDENTIAL, {
-			...BASE_REQUEST_OPTIONS,
-			...(await buildOptions()),
-		});
+	if (credentialType === MESSAGE_PUSH_CREDENTIAL) {
+		const body = await ctx.helpers.httpRequestWithAuthentication.call(
+			ctx,
+			MESSAGE_PUSH_CREDENTIAL,
+			{
+				...BASE_REQUEST_OPTIONS,
+				...(await buildOptions()),
+			},
+		);
 		result = { json: (body ?? {}) as IDataObject };
 	} else {
 		const { httpClient, credentials } = await createHttpClient(ctx, credentialType);
-		result = await parseFullResponse(ctx, await httpClient.request(ctx, await buildOptions()));
+		result = await parseFullResponse(
+			ctx,
+			await httpClient.request(ctx, await buildOptions()),
+			itemIndex,
+		);
 		const errcode = getErrcode(result.json);
 		if (errcode !== undefined && TOKEN_INVALID_ERRCODES.includes(errcode)) {
 			const replayed = await httpClient.preAuthentication(
@@ -214,7 +263,7 @@ export const wechatWorkRequest = async (
 				credentials as ICredentialDataDecryptedObject,
 				await buildOptions(),
 			);
-			result = await parseFullResponse(ctx, replayed);
+			result = await parseFullResponse(ctx, replayed, itemIndex);
 		}
 	}
 	assertErrcode(ctx, result.json, itemIndex, { credentialType, resource });
@@ -302,6 +351,43 @@ const toExecutionData = (result: OperationResult): INodeExecutionData[] => {
 	);
 };
 
+/** 「通用接口 - 调用接口」会自动附加并刷新 access_token 的说明。 */
+const GENERIC_API_GUIDE =
+	'「通用接口 - 调用接口」使用 Wechat Work API 凭证，会自动附加 access_token，并在过期时刷新后重放请求';
+
+/** 指向「通用接口 - 调用接口」的 Custom API Call 报错信息。 */
+const CUSTOM_API_CALL_MESSAGE =
+	'Wechat Work 节点不能执行 Custom API Call，请改用资源「通用接口」的操作「调用接口」';
+
+/** 按资源对应的凭证类型构造操作选中 Custom API Call 时的报错。 */
+const customApiCallOperationError = (
+	ctx: IExecuteFunctions,
+	resourceName: string,
+	itemIndex: number,
+): NodeOperationError => {
+	const credentialType = getCredentialType(resourceName);
+	if (credentialType === API_CREDENTIAL) {
+		return new NodeOperationError(ctx.getNode(), CUSTOM_API_CALL_MESSAGE, {
+			itemIndex,
+			description: `在 HTTP Request 节点中使用 Wechat Work API 凭证时，access_token 过期后不会自动刷新，约 2 小时后请求会持续失败；${GENERIC_API_GUIDE}`,
+		});
+	}
+	if (credentialType === MESSAGE_PUSH_CREDENTIAL) {
+		return new NodeOperationError(
+			ctx.getNode(),
+			'消息推送（原群机器人）不支持 Custom API Call，请改用 HTTP Request 节点并选择 Wechat Work Message Push API 凭证',
+			{
+				itemIndex,
+				description: 'Wechat Work Message Push API 凭证会自动在请求中附加 key',
+			},
+		);
+	}
+	return new NodeOperationError(ctx.getNode(), '被动回复不支持 Custom API Call', {
+		itemIndex,
+		description: '被动回复只能应答 Wechat Work Trigger 的回调，请选择具体的回复类型',
+	});
+};
+
 /** 企业微信节点的通用执行器，逐项执行并按 errcode 判定成败。 */
 export const executeWechatWork = async (
 	ctx: IExecuteFunctions,
@@ -312,7 +398,16 @@ export const executeWechatWork = async (
 	for (let i = 0; i < items.length; i++) {
 		try {
 			const resourceName = ctx.getNodeParameter('resource', i) as string;
-			const operationName = ctx.getNodeParameter('operation', i) as string;
+			if (resourceName === CUSTOM_API_CALL_KEY) {
+				throw new NodeOperationError(ctx.getNode(), CUSTOM_API_CALL_MESSAGE, {
+					itemIndex: i,
+					description: `${GENERIC_API_GUIDE}；消息推送（原群机器人）接口可在 HTTP Request 节点中选择 Wechat Work Message Push API 凭证调用`,
+				});
+			}
+			const operationName = ctx.getNodeParameter('operation', i, '') as string;
+			if (operationName === CUSTOM_API_CALL_KEY) {
+				throw customApiCallOperationError(ctx, resourceName, i);
+			}
 			const resource = resources[resourceName] as (Resource & Record<string, unknown>) | undefined;
 			const operation = resource?.[operationName] as Operation | undefined;
 			if (!resource || !operation) {
@@ -360,38 +455,3 @@ export const executeWechatWork = async (
 	}
 	return [returnData];
 };
-
-/** 用 corpid 与 corpsecret 换取 access_token 并调用只读接口，校验自建应用凭证。 */
-export async function testWechatWorkApiCredential(
-	this: ICredentialTestFunctions,
-	credential: ICredentialsDecrypted,
-): Promise<INodeCredentialTestResult> {
-	const {
-		baseURL = BASE_URL,
-		corpid,
-		corpsecret,
-	} = (credential.data ?? {}) as Record<string, string>;
-	const describe = (res: IDataObject) => `errcode=${res.errcode}，errmsg=${res.errmsg}`;
-	try {
-		// eslint-disable-next-line @n8n/community-nodes/no-deprecated-workflow-functions
-		const token = (await this.helpers.request({
-			method: 'GET',
-			uri: `${baseURL}/cgi-bin/gettoken`,
-			qs: { corpid, corpsecret },
-			json: true,
-		})) as IDataObject;
-		if (getErrcode(token))
-			return { status: 'Error', message: `获取 access_token 失败：${describe(token)}` };
-		// eslint-disable-next-line @n8n/community-nodes/no-deprecated-workflow-functions
-		const res = (await this.helpers.request({
-			method: 'GET',
-			uri: `${baseURL}/cgi-bin/get_api_domain_ip`,
-			qs: { access_token: token.access_token },
-			json: true,
-		})) as IDataObject;
-		if (getErrcode(res)) return { status: 'Error', message: `凭证测试失败：${describe(res)}` };
-		return { status: 'OK', message: '凭证可用' };
-	} catch (error) {
-		return { status: 'Error', message: `凭证测试失败：${error.message}` };
-	}
-}

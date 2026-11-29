@@ -10,10 +10,10 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 
-import { buildUploadOptions, getNodeParameters } from '@utils/Helpers';
+import { buildUploadOptions, getNodeParameters } from '../../utils/Helpers';
 import { createHttpClient } from './GenericFunctions';
 import { IWechatOfficialAccount, Resource, Operation } from './WechatOfficialAccount.type';
-import * as resources from '@nodes/WechatOfficialAccount/actions';
+import * as resources from './actions';
 type ResourceKey = keyof typeof resources;
 const properties = Object.keys(resources).reduce(
 	(p, c) => p.concat(resources[c as ResourceKey].description as INodeProperties[]),

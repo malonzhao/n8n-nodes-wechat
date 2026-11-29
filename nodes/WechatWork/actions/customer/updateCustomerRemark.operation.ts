@@ -5,8 +5,8 @@ import {
 	INodePropertyOptions,
 	updateDisplayOptions,
 } from 'n8n-workflow';
-import { pruneEmpty } from '@nodes/WechatWork/GenericFunctions';
-import { splitList } from '@nodes/WechatWork/actions/webhook/sendBotMessage.operation';
+import { pruneEmpty } from '../../GenericFunctions';
+import { splitList } from '../messagePush/sendMessage.operation';
 
 /** 原样传递的可选备注字段。 */
 const OPTIONAL_FIELDS = ['remark', 'description', 'remark_company', 'remark_pic_mediaid'];

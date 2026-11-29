@@ -1,11 +1,13 @@
 import FormData from 'form-data';
 import { IDataObject, NodeApiError, NodeOperationError } from 'n8n-workflow';
 import {
+	CUSTOM_API_CALL_KEY,
 	executeWechatWork,
 	getErrcodeHint,
+	NON_JSON_RESPONSE_MESSAGE,
 	pruneEmpty,
 	wechatWorkRequest,
-} from '@nodes/WechatWork/GenericFunctions';
+} from '../../../nodes/WechatWork/GenericFunctions';
 import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 const API_CRED = {
@@ -41,7 +43,7 @@ const resources = {
 			{ q: '', debug: '' },
 		),
 	},
-	webhook: {
+	messagePush: {
 		description: [],
 		send: declarative('/cgi-bin/webhook/send', { msgtype: '' }),
 		run: { option: { name: 'run', value: 'run' }, description: [], execute: customExecute },
@@ -178,7 +180,7 @@ describe('执行器：errcode 判定', () => {
 		expect(error.description).toContain(hint);
 	});
 
-	it('customer 资源返回 45009 时不给群机器人提示', async () => {
+	it('customer 资源返回 45009 时不给消息推送提示', async () => {
 		const { ctx, httpRequestWithAuthentication } = build();
 		httpRequestWithAuthentication.mockResolvedValue(
 			fullResponse({ errcode: 45009, errmsg: 'api freq out of limit' }),
@@ -186,22 +188,48 @@ describe('执行器：errcode 判定', () => {
 		const error = await executeWechatWork(ctx, resources).catch((e) => e);
 		expect(error).toBeInstanceOf(NodeApiError);
 		expect(error.message).toContain('45009');
-		expect(error.description ?? '').not.toContain('群机器人');
+		expect(error.description ?? '').not.toContain('消息推送');
 	});
 
-	it('webhook 资源声明式请求返回 45009 时给群机器人提示', async () => {
+	it('customer 资源返回 93000 时不给消息推送 key 提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = build();
+		httpRequestWithAuthentication.mockResolvedValue(
+			fullResponse({ errcode: 93000, errmsg: 'invalid webhook url' }),
+		);
+		const error = await executeWechatWork(ctx, resources).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toContain('93000');
+		expect(error.description ?? '').not.toContain('消息推送');
+	});
+
+	it('messagePush 资源声明式请求返回 45009 时给消息推送限频提示', async () => {
 		const { ctx, httpRequestWithAuthentication } = createFakeContext({
-			parameters: { resource: 'webhook', operation: 'send', msgtype: 'text' },
-			credentials: { wechatWorkWebhookApi: { key: 'K' } },
+			parameters: { resource: 'messagePush', operation: 'send', msgtype: 'text' },
+			credentials: { wechatWorkMessagePushApi: { key: 'K' } },
 		});
 		httpRequestWithAuthentication.mockResolvedValue({ errcode: 45009, errmsg: 'freq' });
 		const error = await executeWechatWork(ctx, resources).catch((e) => e);
-		expect(error.description).toContain('群机器人');
+		expect(error.description).toContain('每个消息推送');
 		expect(error.description).toContain('20 条');
 	});
 
+	it('messagePush 资源声明式请求返回 93000 时给 key 核对提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = createFakeContext({
+			parameters: { resource: 'messagePush', operation: 'send', msgtype: 'text' },
+			credentials: { wechatWorkMessagePushApi: { key: 'K' } },
+		});
+		httpRequestWithAuthentication.mockResolvedValue({
+			errcode: 93000,
+			errmsg: 'invalid webhook url',
+		});
+		const error = await executeWechatWork(ctx, resources).catch((e) => e);
+		expect(error.message).toMatch(/93000.*invalid webhook url/);
+		expect(error.description).toContain('36 位');
+		expect(error.description).toContain('智能机器人');
+	});
+
 	it.each([
-		['webhook', '群机器人'],
+		['messagePush', '消息推送'],
 		['custom', undefined],
 	])('自定义 execute 输出 45009 时按资源 %s 的来源取提示', async (resource, hint) => {
 		customExecute.mockReset();
@@ -210,7 +238,7 @@ describe('执行器：errcode 判定', () => {
 		const error = await executeWechatWork(ctx, resources).catch((e) => e);
 		expect(error).toBeInstanceOf(NodeApiError);
 		if (hint) expect(error.description).toContain(hint);
-		else expect(error.description ?? '').not.toContain('群机器人');
+		else expect(error.description ?? '').not.toContain('消息推送');
 	});
 
 	it('自定义 execute 返回的 errcode 也按失败处理', async () => {
@@ -398,28 +426,28 @@ describe('wechatWorkRequest：传入请求选项构造函数', () => {
 		).toBe('');
 	});
 
-	it('webhook 凭证下构造函数只调用一次', async () => {
+	it('消息推送凭证下构造函数只调用一次', async () => {
 		const { ctx, httpRequestWithAuthentication } = createFakeContext();
 		httpRequestWithAuthentication.mockResolvedValue({ errcode: 0, media_id: 'M' });
 		const factory = jest.fn(buildForm);
-		await wechatWorkRequest(ctx, factory, { credentialType: 'wechatWorkWebhookApi' });
+		await wechatWorkRequest(ctx, factory, { credentialType: 'wechatWorkMessagePushApi' });
 		expect(factory).toHaveBeenCalledTimes(1);
 		expect(httpRequestWithAuthentication.mock.calls[0][1].body).toBeInstanceOf(FormData);
 	});
 });
 
-describe('执行器：群机器人凭证', () => {
-	it('webhook 资源只用 wechatWorkWebhookApi，不读取 API 凭证、不刷新、不重试', async () => {
+describe('执行器：消息推送凭证', () => {
+	it('messagePush 资源只用 wechatWorkMessagePushApi，不读取 API 凭证、不刷新、不重试', async () => {
 		const { ctx, httpRequestWithAuthentication } = createFakeContext({
-			parameters: { resource: 'webhook', operation: 'send', msgtype: 'text' },
-			credentials: { wechatWorkWebhookApi: { key: 'K' } },
+			parameters: { resource: 'messagePush', operation: 'send', msgtype: 'text' },
+			credentials: { wechatWorkMessagePushApi: { key: 'K' } },
 		});
 		httpRequestWithAuthentication.mockResolvedValue({ errcode: 42001, errmsg: 'expired' });
 		await expect(executeWechatWork(ctx, resources)).rejects.toThrow(/42001/);
 		expect(ctx.getCredentials).not.toHaveBeenCalled();
 		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(1);
 		const [type, options, extra] = httpRequestWithAuthentication.mock.calls[0];
-		expect(type).toBe('wechatWorkWebhookApi');
+		expect(type).toBe('wechatWorkMessagePushApi');
 		expect(options).toMatchObject({
 			baseURL: 'https://qyapi.weixin.qq.com',
 			url: '/cgi-bin/webhook/send',
@@ -428,13 +456,13 @@ describe('执行器：群机器人凭证', () => {
 		expect(extra).toBeUndefined();
 	});
 
-	it('wechatWorkRequest 指定 webhook 凭证时成功返回 JSON', async () => {
+	it('wechatWorkRequest 指定消息推送凭证时成功返回 JSON', async () => {
 		const { ctx, httpRequestWithAuthentication } = createFakeContext();
 		httpRequestWithAuthentication.mockResolvedValue({ errcode: 0, errmsg: 'ok' });
 		const res = await wechatWorkRequest(
 			ctx,
 			{ method: 'POST', url: '/cgi-bin/webhook/send', body: {} },
-			{ credentialType: 'wechatWorkWebhookApi' },
+			{ credentialType: 'wechatWorkMessagePushApi' },
 		);
 		expect(res).toEqual({ json: { errcode: 0, errmsg: 'ok' } });
 	});
@@ -456,23 +484,154 @@ describe('执行器：附件响应', () => {
 		const res = await wechatWorkRequest(ctx, { method: 'GET', url: '/cgi-bin/media/get' });
 		expect(res.binary?.data).toMatchObject({ fileName: 'a.png', mimeType: 'image/png' });
 	});
+
+	it('响应不是 JSON 时抛 NodeOperationError，description 带上 content-type 与 itemIndex', async () => {
+		const { ctx, httpRequestWithAuthentication } = createFakeContext({
+			credentials: { wechatWorkApi: freshCred() },
+		});
+		httpRequestWithAuthentication.mockResolvedValue({
+			statusCode: 200,
+			headers: { 'content-type': 'text/html; charset=utf-8' },
+			body: Buffer.from('<html><body>502 Bad Gateway</body></html>'),
+		});
+		const error = await wechatWorkRequest(
+			ctx,
+			{ method: 'GET', url: '/cgi-bin/demo' },
+			{ itemIndex: 2 },
+		).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe(NON_JSON_RESPONSE_MESSAGE);
+		expect(error.description).toContain('text/html');
+		expect(error.context.itemIndex).toBe(2);
+	});
+
+	it('响应不是 JSON 且没有 content-type 时 description 写明未知', async () => {
+		const { ctx, httpRequestWithAuthentication } = createFakeContext({
+			credentials: { wechatWorkApi: freshCred() },
+		});
+		httpRequestWithAuthentication.mockResolvedValue({
+			statusCode: 200,
+			headers: {},
+			body: Buffer.from('not json'),
+		});
+		const error = await wechatWorkRequest(ctx, { method: 'GET', url: '/cgi-bin/demo' }).catch(
+			(e) => e,
+		);
+		expect(error.message).toBe(NON_JSON_RESPONSE_MESSAGE);
+		expect(error.description).toContain('未知');
+	});
+
+	it('正常 JSON 响应输出不变', async () => {
+		const { ctx, httpRequestWithAuthentication } = createFakeContext({
+			credentials: { wechatWorkApi: freshCred() },
+		});
+		httpRequestWithAuthentication.mockResolvedValue(
+			fullResponse({ errcode: 0, list: [1] }, { 'content-type': 'application/json' }),
+		);
+		const res = await wechatWorkRequest(ctx, { method: 'GET', url: '/cgi-bin/demo' });
+		expect(res).toEqual({ json: { errcode: 0, list: [1] } });
+	});
 });
 
 describe('getErrcodeHint：按来源选取提示', () => {
 	it.each([
-		[45009, { credentialType: 'wechatWorkWebhookApi', resource: 'webhook' }, '群机器人'],
+		[45009, { credentialType: 'wechatWorkMessagePushApi', resource: 'messagePush' }, '消息推送'],
 		[45009, { credentialType: 'wechatWorkApi', resource: 'message' }, undefined],
+		[93000, { credentialType: 'wechatWorkMessagePushApi', resource: 'messagePush' }, '36 位'],
+		[93000, { credentialType: 'wechatWorkMessagePushApi' }, '智能机器人'],
+		[93000, { credentialType: 'wechatWorkApi', resource: 'message' }, undefined],
+		[93000, { credentialType: 'wechatWorkApi', resource: 'customer' }, undefined],
+		[93000, {}, undefined],
 		[48002, { credentialType: 'wechatWorkApi', resource: 'customer' }, '客户联系'],
+		[48002, { credentialType: 'wechatWorkApi', resource: 'generic' }, '有权调用该接口'],
 		[48002, { credentialType: 'wechatWorkApi', resource: 'media' }, undefined],
 		[48002, { credentialType: 'wechatWorkApi', resource: 'message' }, undefined],
 		[60020, { credentialType: 'wechatWorkApi', resource: 'media' }, '可信 IP'],
 		[60020, { credentialType: 'wechatWorkApi' }, '可信 IP'],
-		[60020, { credentialType: 'wechatWorkWebhookApi', resource: 'webhook' }, undefined],
+		[60020, { credentialType: 'wechatWorkMessagePushApi', resource: 'messagePush' }, undefined],
 		[40003, { credentialType: 'wechatWorkApi', resource: 'customer' }, undefined],
 	])('errcode %d、来源 %j 时提示包含 %s', (errcode, source, hint) => {
 		const result = getErrcodeHint(errcode, source);
 		if (hint) expect(result).toContain(hint);
 		else expect(result).toBeUndefined();
+	});
+});
+
+describe('getErrcodeHint：48002 按资源区分', () => {
+	it('customer 与 generic 的提示互不包含对方的特征文字', () => {
+		const customer = getErrcodeHint(48002, {
+			credentialType: 'wechatWorkApi',
+			resource: 'customer',
+		});
+		const generic = getErrcodeHint(48002, { credentialType: 'wechatWorkApi', resource: 'generic' });
+		expect(customer).toContain('客户联系接口需使用「客户联系」Secret');
+		expect(customer).not.toContain('有权调用该接口');
+		expect(customer).not.toContain('通讯录');
+		expect(generic).toContain('有权调用该接口');
+		expect(generic).toContain('通讯录同步');
+		expect(generic).not.toContain('在企业微信后台把该自建应用配置为客户联系的可调用应用');
+	});
+});
+
+describe('执行器：Custom API Call', () => {
+	it('CUSTOM_API_CALL_KEY 与 n8n 注入的取值一致', () => {
+		expect(CUSTOM_API_CALL_KEY).toBe('__CUSTOM_API_CALL__');
+	});
+
+	it.each([
+		['资源选中', { resource: CUSTOM_API_CALL_KEY }, ['通用接口', '调用接口']],
+		[
+			'应用消息的操作选中',
+			{ resource: 'message', operation: CUSTOM_API_CALL_KEY },
+			['通用接口', '调用接口'],
+		],
+		[
+			'消息推送的操作选中',
+			{ resource: 'messagePush', operation: CUSTOM_API_CALL_KEY },
+			['HTTP Request', 'Wechat Work Message Push API'],
+		],
+		['被动回复的操作选中', { resource: 'response', operation: CUSTOM_API_CALL_KEY }, ['不支持']],
+	])('%s时报出明确的错误，且不发请求、不读凭证', async (_label, parameters, keywords) => {
+		const { ctx, httpRequestWithAuthentication } = createFakeContext({
+			parameters,
+			credentials: {
+				wechatWorkApi: freshCred(),
+				wechatWorkMessagePushApi: { key: 'K' },
+			},
+		});
+		const error = await executeWechatWork(ctx, resources).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		for (const keyword of keywords) expect(error.message).toContain(keyword);
+		expect(error.message).not.toContain('Could not get parameter');
+		expect(error.message).not.toContain('不支持的操作');
+		expect(error.message).not.toContain('未定义的参数');
+		expect(error.description).toBeTruthy();
+		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(ctx.getCredentials).not.toHaveBeenCalled();
+	});
+
+	it('API 凭证资源的操作选中时说明 HTTP Request 中 token 过期不会自动刷新', async () => {
+		const { ctx } = createFakeContext({
+			parameters: { resource: 'customer', operation: CUSTOM_API_CALL_KEY },
+		});
+		const error = await executeWechatWork(ctx, resources).catch((e) => e);
+		expect(error.description).toContain('HTTP Request');
+		expect(error.description).toContain('不会自动刷新');
+	});
+
+	it('开启 continueOnFail 时作为错误 item 输出 error 与 description', async () => {
+		const { ctx, httpRequestWithAuthentication } = createFakeContext({
+			parameters: { resource: CUSTOM_API_CALL_KEY },
+			items: [{ json: {} }, { json: {} }],
+			continueOnFail: true,
+		});
+		const [output] = await executeWechatWork(ctx, resources);
+		expect(output).toHaveLength(2);
+		expect(output.map((o) => o.pairedItem)).toEqual([{ item: 0 }, { item: 1 }]);
+		expect(Object.keys(output[0].json)).toEqual(['error', 'description']);
+		expect(output[0].json.error).toEqual(expect.stringContaining('通用接口'));
+		expect(output[0].json.description).toEqual(expect.stringContaining('Message Push API'));
+		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });
 

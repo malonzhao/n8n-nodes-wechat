@@ -1,5 +1,6 @@
 import {
 	IDataObject,
+	IHookFunctions,
 	INodeType,
 	INodeTypeDescription,
 	IWebhookFunctions,
@@ -7,9 +8,9 @@ import {
 	NodeConnectionTypes,
 	NodeOperationError,
 } from 'n8n-workflow';
-import WechatCrypto from '@utils/WechatCrypto';
-import { API_CREDENTIAL, testWechatWorkApiCredential } from '@nodes/WechatWork/GenericFunctions';
-import { parseCallbackXml } from '@nodes/WechatWork/CallbackParser';
+import WechatCrypto from '../../utils/WechatCrypto';
+import { API_CREDENTIAL } from './GenericFunctions';
+import { parseCallbackXml } from './CallbackParser';
 
 /** 回调 URL 中企业微信附带的签名参数。 */
 interface CallbackQuery {
@@ -60,6 +61,18 @@ const checkReceiveId = async (
 	return `receiveid ${receiveId} 与凭证中的 corpid ${corpid} 不一致`;
 };
 
+/** 校验 Token 与 EncodingAESKey 的格式，返回第一个不合规的原因，全部合规时返回 undefined。 */
+export const validateCallbackConfig = (token: unknown, aesKey: unknown): string | undefined => {
+	if (typeof token !== 'string' || !token) return 'Token 不能为空';
+	if (/\s/.test(token)) return 'Token 不能包含空格或换行';
+	try {
+		WechatCrypto.parseAesKey(aesKey as string);
+	} catch (error) {
+		return error.message;
+	}
+	return undefined;
+};
+
 export class WechatWorkTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Wechat Work Trigger',
@@ -68,13 +81,14 @@ export class WechatWorkTrigger implements INodeType {
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["responseMode"] === "passive" ? "被动回复" : "立即返回"}}',
-		description: '接收企业微信自建应用推送的消息与事件回调并触发工作流',
+		description:
+			'接收企业微信自建应用推送的消息与事件回调并触发工作流，不支持智能机器人 API 模式的回调',
 		activationMessage:
 			'把生产环境 Webhook URL 填写到企业微信后台自建应用「接收消息」的 URL 中，并填写与节点一致的 Token 与 EncodingAESKey。',
 		defaults: { name: 'Wechat Work Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
-		credentials: [{ name: 'wechatWorkApi', required: false, testedBy: 'wechatWorkApiTest' }],
+		credentials: [{ name: 'wechatWorkApi', required: false }],
 		properties: [
 			{
 				displayName: '令牌(Token)',
@@ -130,8 +144,28 @@ export class WechatWorkTrigger implements INodeType {
 		],
 	};
 
-	methods = {
-		credentialTest: { wechatWorkApiTest: testWechatWorkApiCredential },
+	webhookMethods = {
+		default: {
+			async checkExists(this: IHookFunctions): Promise<boolean> {
+				return false;
+			},
+			async create(this: IHookFunctions): Promise<boolean> {
+				const reason = validateCallbackConfig(
+					this.getNodeParameter('token'),
+					this.getNodeParameter('aesKey'),
+				);
+				if (reason) {
+					throw new NodeOperationError(this.getNode(), `Wechat Work Trigger 配置无效：${reason}`, {
+						description:
+							'请从企业微信后台自建应用「接收消息」-「设置API接收」中重新复制 Token 与 EncodingAESKey',
+					});
+				}
+				return true;
+			},
+			async delete(this: IHookFunctions): Promise<boolean> {
+				return true;
+			},
+		},
 	};
 
 	async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {

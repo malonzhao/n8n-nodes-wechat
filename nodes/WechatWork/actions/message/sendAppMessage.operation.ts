@@ -6,13 +6,13 @@ import {
 	NodeOperationError,
 	updateDisplayOptions,
 } from 'n8n-workflow';
-import { API_CREDENTIAL, pruneEmpty, wechatWorkRequest } from '@nodes/WechatWork/GenericFunctions';
+import { API_CREDENTIAL, pruneEmpty, wechatWorkRequest } from '../../GenericFunctions';
 import {
 	buildNews,
 	buildTemplateCard,
 	MessageBuilder,
 	splitList,
-} from '@nodes/WechatWork/actions/webhook/sendBotMessage.operation';
+} from '../messagePush/sendMessage.operation';
 
 /** 接收范围参数名与请求字段名。 */
 const RECEIVER_FIELDS = ['touser', 'toparty', 'totag'] as const;

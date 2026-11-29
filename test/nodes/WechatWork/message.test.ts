@@ -1,5 +1,5 @@
 import { IDataObject, NodeApiError, NodeOperationError } from 'n8n-workflow';
-import { WechatWork } from '@nodes/WechatWork/WechatWork.node';
+import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
 import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatWork();
@@ -309,7 +309,7 @@ describe('应用消息：响应处理', () => {
 		expect(error.message).toContain('81013');
 	});
 
-	it('返回 45009 时按接口错误报错，description 不含群机器人的限频提示', async () => {
+	it('返回 45009 时按接口错误报错，description 不含消息推送的限频提示', async () => {
 		const { httpRequestWithAuthentication, execute } = send({});
 		httpRequestWithAuthentication.mockReset();
 		httpRequestWithAuthentication.mockResolvedValue(
@@ -318,8 +318,21 @@ describe('应用消息：响应处理', () => {
 		const error = await execute().catch((e) => e);
 		expect(error).toBeInstanceOf(NodeApiError);
 		expect(error.message).toContain('45009');
-		expect(error.description ?? '').not.toContain('群机器人');
+		expect(error.description ?? '').not.toContain('消息推送');
 		expect(error.description ?? '').not.toContain('20 条');
+	});
+
+	it('返回 93000 时按接口错误报错，description 不含消息推送 key 的核对提示', async () => {
+		const { httpRequestWithAuthentication, execute } = send({});
+		httpRequestWithAuthentication.mockReset();
+		httpRequestWithAuthentication.mockResolvedValue(
+			fullResponse({ errcode: 93000, errmsg: 'invalid webhook url' }),
+		);
+		const error = await execute().catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toContain('93000');
+		expect(error.description ?? '').not.toContain('消息推送');
+		expect(error.description ?? '').not.toContain('36 位');
 	});
 
 	it('返回 48002 时 description 不含客户联系提示', async () => {

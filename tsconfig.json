@@ -1,6 +1,5 @@
 {
 	"compilerOptions": {
-		"baseUrl": "./",
 		"strict": true,
 		"module": "commonjs",
 		"moduleResolution": "node",
@@ -20,12 +19,7 @@
 		"declaration": true,
 		"sourceMap": true,
 		"skipLibCheck": true,
-		"outDir": "./dist/",
-		"paths": {
-			"@credentials/*": ["credentials/*"],
-			"@nodes/*": ["nodes/*"],
-			"@utils/*": ["utils/*"]
-		}
+		"outDir": "./dist/"
 	},
 	"include": [
 		"credentials/*",

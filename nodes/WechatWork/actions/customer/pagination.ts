@@ -1,5 +1,5 @@
 import { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
-import { Pagination } from '@nodes/WechatWork/WechatWork.type';
+import { Pagination } from '../../WechatWork.type';
 
 /** 返回「返回全部」、单页数量与分页游标三个参数，单页数量上限由接口决定。 */
 export const pageProperties = (maxLimit: number): INodeProperties[] => [

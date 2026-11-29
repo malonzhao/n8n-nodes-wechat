@@ -1,4 +1,4 @@
-import { parseCallbackXml } from '@nodes/WechatWork/CallbackParser';
+import { parseCallbackXml } from '../../../nodes/WechatWork/CallbackParser';
 
 describe('parseCallbackXml', () => {
 	it('普通文本消息：字段名转小写，去掉 xml 根节点，数字转为数值', () => {

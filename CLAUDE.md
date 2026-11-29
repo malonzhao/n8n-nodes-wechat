@@ -8,21 +8,20 @@ n8n 社区节点包，包含微信公众号（`WechatOfficialAccount` + Trigger�
 
 ## 1. 命令与验收
 
-构建、开发和 lint 使用官方 CLI `n8n-node`（devDependency `@n8n/node-cli`），统一通过 npm scripts 调用。不要直接运行 `n8n-node build` 或 `n8n-node dev`：它们只执行原生 `tsc`，不会替换 tsconfig 里的 `@nodes/*`、`@utils/*`、`@credentials/*` 别名，所以 scripts 里都接了 `tsc-alias`。
+构建、开发和 lint 使用官方 CLI `n8n-node`（devDependency `@n8n/node-cli`），统一通过 npm scripts 调用。
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm run build` | `n8n-node build && tsc-alias`：清空 `dist`、编译、拷贝 png/svg，再替换路径别名 |
-| `npm run build:watch` | `tsc --watch` 与 `tsc-alias --watch` 持续编译，不启动 n8n；退出时会一并结束后台的 `tsc-alias` |
-| `npm run dev` | 先构建，再执行 `n8n-node dev`，同时并行跑 `tsc-alias --watch`。它会把本包软链到 `~/.n8n-node-cli/.n8n/custom`，用 `npx n8n@latest` 在 `http://localhost:5678` 启动 n8n 并热重载（首次运行要下载 n8n） |
+| `npm run build` | `n8n-node build`：清空 `dist`、编译、拷贝 png/svg |
+| `npm run build:watch` | `tsc --watch` 持续编译，不启动 n8n |
+| `npm run dev` | `n8n-node dev`：编译并监听源码，把本包软链到 `~/.n8n-node-cli/.n8n/custom`，用 `npx n8n@latest` 在 `http://localhost:5678` 启动 n8n 并热重载（首次运行要下载 n8n） |
 | `npm run lint` / `npm run lint:fix` | `n8n-node lint [--fix]`，按 `eslint.config.mjs` 检查全部 TS 文件与 `package.json`（不含 `test/`） |
 | `npm test` | jest 单元测试 |
 | `npm run format` | 用 prettier 格式化 `nodes` 和 `credentials` |
 
 - `package.json` 按官方模板（`n8n-node new` 生成的结构）组织，只在以下几处有意偏离，调整时保持这些偏离：
-  - `build`、`build:watch`、`dev` 都接了 `tsc-alias`。
   - `n8n.strict` 为 `false`。
-  - 多出 `test`、`format` 两个脚本，以及 jest 系列和 `tsc-alias` 等 devDependencies。
+  - 多出 `test`、`format` 两个脚本，以及 jest 系列等 devDependencies。
   - 不含 `release` 和 `prerelease`，也不含 `release-it`。
   - peerDependencies 多一个 `form-data`，它是运行时引用的。
   - 保留 `engines` 和 `dependencies`。
@@ -41,8 +40,7 @@ n8n 社区节点包，包含微信公众号（`WechatOfficialAccount` + Trigger�
 - 逐行豁免（`// eslint-disable-next-line <rule>`，只写指令，不加说明文字）只允许用于以下场景：
   - `n8n-nodes-base/*-type-unsorted-items`：中文选项按业务顺序排列。
   - `n8n-nodes-base/node-param-default-wrong-for-limit`：默认值受接口取值约束。
-  - `@n8n/community-nodes/no-deprecated-workflow-functions`：`methods.credentialTest` 中的 `helpers.request`（见 §4）。
-  - `@n8n/community-nodes/credential-test-required` 与 `credential-unnecessary-password`：只用于 `WechatWorkWebhookApi`。企业微信没有只读的 key 校验接口，而群机器人 key 本身就是密钥。
+  - `@n8n/community-nodes/credential-unnecessary-password`：只用于 `WechatWorkMessagePushApi` 的 `key`，消息推送 key 本身就是密钥。
   - `@n8n/community-nodes/missing-paired-item`：只用于公众号节点的遗留实现（见 §9）。
 - 确需新增其他豁免时，同步更新本清单，并在提交信息里说明理由。
 - 允许保留的警告只有 `@n8n/community-nodes/icon-prefer-themed-variants`（见 §11）。
@@ -67,7 +65,7 @@ openspec/                                需求、设计与任务（见 §10）
 
 - 文件名、目录名、类名按 linter 约定命名，lint 会检查：节点文件为 `*.node.ts`，凭证文件为 `*.credentials.ts`，目录名与节点类名相同。
 - 新增节点或凭证时，必须同时在 `package.json` 的 `n8n.nodes` / `n8n.credentials` 里登记 `dist/...js` 路径，否则 n8n 不会加载。图标放在节点或凭证的同目录，`n8n-node build` 会拷贝到 `dist`。它会拷贝整个仓库里的 `**/*.{png,svg}`（只排除 `dist`、`node_modules` 和点目录），所以 png/svg 只能放在 `nodes/` 和 `credentials/` 下，否则会被一起打进发布包。
-- 跨目录 import 一律用 `@nodes/*`、`@utils/*`、`@credentials/*` 别名，编译时由 `tsc-alias` 替换，jest 的 `moduleNameMapper` 也已映射。同目录内可以用相对路径。同一个模块只写一条 import（`import-x/no-duplicates`）。
+- import 一律用相对路径，不使用 tsconfig `paths` 别名：`n8n-node build` 和 `n8n-node dev` 只执行原生 `tsc`，不会替换别名。同一个模块只写一条 import（`import-x/no-duplicates`）。
 - 每个操作单独一个文件，必须导出 `option` 和 `description`，再按需导出 `execute`、`buildRequest`、`pagination`（见 §3）：
   - `option`（`INodePropertyOptions`）：包含 `name`、`value`、`action`、`description`，可以带 `routing.request`。
   - `description`：用 `updateDisplayOptions({ show: { resource, operation } }, properties)` 绑定到所属的资源与操作。
@@ -91,7 +89,7 @@ openspec/                                需求、设计与任务（见 §10）
 - 每个输出 item 必须带 `pairedItem: { item: i }`。一个输入产生多条输出时，这些输出都配对到同一个 `i`。
 - 不得修改 `getInputData()` 返回的对象；需要改动时，复制一份再返回新对象。
 - 开启 `continueOnFail()` 时，失败项输出 `{ json: { error, description? }, pairedItem }`，然后继续处理下一项。
-- HTTP 请求只用 `this.helpers.httpRequest`、`httpRequestWithAuthentication`，或封装了它们的 `utils/HttpRequest`。禁止引入 axios 等第三方 HTTP 库。禁止使用已移除的 `helpers.request`；唯一例外是 `methods.credentialTest`，因为 `ICredentialTestFunctions` 只提供 `request`，此时逐行豁免 `no-deprecated-workflow-functions`。
+- HTTP 请求只用 `this.helpers.httpRequest`、`httpRequestWithAuthentication`，或封装了它们的 `utils/HttpRequest`。禁止引入 axios 等第三方 HTTP 库。禁止使用已移除的 `helpers.request`。
 - 类型：不用 `any`（`@typescript-eslint/no-explicit-any`），改用 `IDataObject`、`Record<string, unknown>` 或 `unknown` 再收窄；`case` 分支内声明变量时加 `{}` 块作用域（`no-case-declarations`）。
 - 不读写环境变量和文件系统。需要的数据都从节点参数或凭证里取。
 - 二进制数据用 `getBinaryDataBuffer` 读取、`prepareBinaryData` 输出。字段名参数默认值为 `data`。
@@ -112,7 +110,7 @@ openspec/                                需求、设计与任务（见 §10）
 - 凭证 `name` 必须与节点 `credentials[].name` 完全一致。
 - secret、key、token、EncodingAESKey 这类敏感字段必须加 `typeOptions: { password: true }`。
 - 认证信息的注入优先用 `authenticate: IAuthenticateGeneric`。需要先换取 token 的接口，用 `preAuthentication` 加 `typeOptions.expirable` 的隐藏字段缓存 token，可参照 `WechatWorkApi`。
-- 凭证测试优先用声明式 `test`。成败只能靠 errcode 判断时，改用节点 `credentials[].testedBy` 加 `methods.credentialTest`。这种情况下，所有引用该凭证的节点（包括 Trigger）都要声明 `testedBy` 并提供同名的 `credentialTest` 方法（`credential-test-required`），可参照 `WechatWork` 与 `WechatWorkTrigger`。
+- 凭证测试一律用凭证上的声明式 `test`，需要按 errcode 判定成败时用 `rules` 的 `responseSuccessBody`，可参照 `WechatWorkApi` 与 `WechatWorkMessagePushApi`。不要用节点 `credentials[].testedBy` 加 `methods.credentialTest`：`n8n-node dev` 等非 npm 包加载方式下找不到测试函数，凭证测试按钮会失效。
 - 节点按资源切换凭证时，用 `credentials[].displayOptions.show.resource`。新增资源要同步更新 `RESOURCE_CREDENTIALS`。
 
 ## 7. UI 与文案（中文等价规则）
@@ -172,7 +170,7 @@ openspec/                                需求、设计与任务（见 §10）
 | --- | --- |
 | UI、README、错误信息只用英文 | 中文（§7） |
 | 不含运行时依赖 | 依赖 `mime`、`xml-js` |
-| 用 `n8n-node` 完成构建、开发、lint 和发布，lint 用 strict 模式下的默认配置 | build、dev、lint 已接入，但 build 和 dev 额外接了 `tsc-alias`；lint 用 `configWithoutCloudSupport`、关闭 strict，并有 §1 列出的豁免；release 未接入（§9） |
+| 用 `n8n-node` 完成构建、开发、lint 和发布，lint 用 strict 模式下的默认配置 | build、dev、lint 已接入；lint 用 `configWithoutCloudSupport`、关闭 strict，并有 §1 列出的豁免；release 未接入（§9） |
 | 节点和凭证图标提供浅色、深色两套 | 只有单个 svg，lint 保留 7 条 `icon-prefer-themed-variants` 警告 |
 | 通过 GitHub Actions 发布并附带 provenance | `publish.yml` 已授予 `id-token: write`，但 `npm publish` 没有加 `--provenance` |
 | 一个包只集成一个服务 | 公众号与企业微信在同一个包里 |

@@ -1,15 +1,15 @@
 import FormData from 'form-data';
-import { IDataObject, INodeExecutionData } from 'n8n-workflow';
-import { WechatWork } from '@nodes/WechatWork/WechatWork.node';
+import { IDataObject, INodeExecutionData, INodeProperties } from 'n8n-workflow';
+import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
 import { binaryItem, createFakeContext } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatWork();
 
 const run = (parameters: IDataObject, items?: INodeExecutionData[]) => {
 	const fake = createFakeContext({
-		parameters: { resource: 'webhook', operation: 'sendBotMessage', ...parameters },
+		parameters: { resource: 'messagePush', operation: 'sendMessage', ...parameters },
 		items,
-		credentials: { wechatWorkWebhookApi: { key: 'K' } },
+		credentials: { wechatWorkMessagePushApi: { key: 'K' } },
 	});
 	return { ...fake, execute: () => node.execute.call(fake.ctx) };
 };
@@ -19,7 +19,7 @@ const OK = { errcode: 0, errmsg: 'ok' };
 const sendCalls = (mock: jest.Mock) =>
 	mock.mock.calls.filter(([, options]) => options.url === '/cgi-bin/webhook/send');
 
-describe('群机器人：文本与 Markdown', () => {
+describe('消息推送：文本与 Markdown', () => {
 	it('文本消息：提醒列表按逗号拆分、去空白、去空项', async () => {
 		const { httpRequestWithAuthentication, execute } = run({
 			msgtype: 'text',
@@ -30,7 +30,7 @@ describe('群机器人：文本与 Markdown', () => {
 		httpRequestWithAuthentication.mockResolvedValue(OK);
 		const [output] = await execute();
 		const [type, options] = httpRequestWithAuthentication.mock.calls[0];
-		expect(type).toBe('wechatWorkWebhookApi');
+		expect(type).toBe('wechatWorkMessagePushApi');
 		expect(options).toMatchObject({
 			method: 'POST',
 			url: '/cgi-bin/webhook/send',
@@ -89,7 +89,7 @@ describe('群机器人：文本与 Markdown', () => {
 	});
 });
 
-describe('群机器人：图片', () => {
+describe('消息推送：图片', () => {
 	it('固定图片 Buffer：image.base64 与 image.md5 正确', async () => {
 		const { httpRequestWithAuthentication, execute } = run(
 			{ msgtype: 'image', imageBinaryField: 'data' },
@@ -122,7 +122,7 @@ describe('群机器人：图片', () => {
 	});
 });
 
-describe('群机器人：图文与模板卡片', () => {
+describe('消息推送：图文与模板卡片', () => {
 	const article = (n: number) => ({
 		title: `标题${n}`,
 		url: `https://example.com/${n}`,
@@ -199,7 +199,7 @@ describe('群机器人：图文与模板卡片', () => {
 	});
 });
 
-describe('群机器人：文件与语音', () => {
+describe('消息推送：文件与语音', () => {
 	it('只填 media_id 时只调用一次发送接口', async () => {
 		const { httpRequestWithAuthentication, execute } = run({
 			msgtype: 'file',
@@ -228,7 +228,7 @@ describe('群机器人：文件与语音', () => {
 		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(2);
 
 		const [uploadType, upload] = httpRequestWithAuthentication.mock.calls[0];
-		expect(uploadType).toBe('wechatWorkWebhookApi');
+		expect(uploadType).toBe('wechatWorkMessagePushApi');
 		expect(upload).toMatchObject({
 			method: 'POST',
 			url: '/cgi-bin/webhook/upload_media',
@@ -263,6 +263,16 @@ describe('群机器人：文件与语音', () => {
 		expect(sendCalls(httpRequestWithAuthentication)).toHaveLength(0);
 	});
 
+	it('上传接口未返回 media_id 时报错说明消息推送上传失败，且不调用发送接口', async () => {
+		const { httpRequestWithAuthentication, execute } = run(
+			{ msgtype: 'file', mediaSource: 'binary', mediaBinaryField: 'data' },
+			[binaryItem('data', Buffer.from('abc'), { fileName: 'a.txt' })],
+		);
+		httpRequestWithAuthentication.mockResolvedValueOnce(OK);
+		await expect(execute()).rejects.toThrow('消息推送上传文件接口未返回 media_id');
+		expect(sendCalls(httpRequestWithAuthentication)).toHaveLength(0);
+	});
+
 	it('指定的二进制字段不存在时报错并指出字段名，且不上传也不发送', async () => {
 		const { httpRequestWithAuthentication, execute } = run({
 			msgtype: 'file',
@@ -274,7 +284,7 @@ describe('群机器人：文件与语音', () => {
 	});
 });
 
-describe('群机器人：频率超限', () => {
+describe('消息推送：频率超限', () => {
 	it('发送接口返回 45009 时报错，错误信息包含 45009 与每分钟 20 条的限制说明', async () => {
 		const { httpRequestWithAuthentication, execute } = run({
 			msgtype: 'text',
@@ -287,6 +297,64 @@ describe('群机器人：频率超限', () => {
 		const error = await execute().catch((e) => e);
 		expect(error.message).toContain('45009');
 		expect(`${error.message}\n${error.description}`).toContain('每分钟最多发送 20 条');
+		expect(error.description).toContain('每个消息推送每分钟最多发送 20 条消息');
+		expect(error.description ?? '').not.toContain('群机器人');
 		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('消息推送：key 无效', () => {
+	it('发送接口返回 93000 时报错，错误信息包含 93000 与 key 核对提示', async () => {
+		const { httpRequestWithAuthentication, execute } = run({ msgtype: 'text', content: 'hi' });
+		httpRequestWithAuthentication.mockResolvedValue({
+			errcode: 93000,
+			errmsg: 'invalid webhook url',
+		});
+		const error = await execute().catch((e) => e);
+		expect(error.message).toMatch(/93000.*invalid webhook url/);
+		expect(error.description).toBe(
+			'key 无效：请填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID、Secret、Token 或 EncodingAESKey；如果 key 无误，请确认该消息推送没有被移出群聊或停用',
+		);
+	});
+});
+
+describe('消息推送：参数说明', () => {
+	const hintOf = (name: string) =>
+		(
+			node.description.properties.find(
+				(p) =>
+					p.name === name &&
+					(p.displayOptions?.show?.resource as string[])?.includes('messagePush'),
+			) as INodeProperties
+		).hint;
+
+	it('消息内容说明注明 MarkdownV2 不支持 <@userid> 与字体颜色', () => {
+		expect(hintOf('content')).toContain('MarkdownV2 不支持 <@userid> 与字体颜色');
+	});
+
+	it('媒体二进制字段说明注明语音只支持 AMR、不超过 2MB 且不超过 60 秒', () => {
+		expect(hintOf('mediaBinaryField')).toContain(
+			'文件不超过 20MB；语音只支持 AMR 格式，不超过 2MB 且播放长度不超过 60 秒',
+		);
+	});
+
+	it('媒体文件ID 说明注明只能使用同一个消息推送上传得到的 media_id', () => {
+		expect(hintOf('media_id')).toBe(
+			'只能使用同一个消息推送上传得到的 media_id，3 天内有效；「素材管理」上传得到的 media_id 不能用于消息推送',
+		);
+	});
+
+	it('模板卡片说明注明只支持 text_notice 与 news_notice', () => {
+		expect(hintOf('template_card')).toContain(
+			'card_type 只支持 text_notice（文本通知）与 news_notice（图文展示）',
+		);
+	});
+
+	it('消息推送相关参数中除资源名外不再出现「群机器人」', () => {
+		const props = node.description.properties.filter((p) =>
+			(p.displayOptions?.show?.resource as string[])?.includes('messagePush'),
+		);
+		expect(props.length).toBeGreaterThan(0);
+		expect(JSON.stringify(props)).not.toContain('群机器人');
 	});
 });

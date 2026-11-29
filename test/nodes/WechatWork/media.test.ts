@@ -1,6 +1,7 @@
 import FormData from 'form-data';
 import { IDataObject, INodeExecutionData, NodeApiError } from 'n8n-workflow';
-import { WechatWork } from '@nodes/WechatWork/WechatWork.node';
+import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
+import { parseDispositionFileName } from '../../../nodes/WechatWork/GenericFunctions';
 import { binaryItem, createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatWork();
@@ -178,6 +179,44 @@ describe('素材管理：获取临时素材', () => {
 			data: Buffer.from('JPEG-BYTES').toString('base64'),
 		});
 		expect(output[0].pairedItem).toEqual({ item: 0 });
+	});
+
+	it('响应头中的中文文件名是 UTF-8 字节被按 latin1 解码时，还原为正确的中文文件名', async () => {
+		const { httpRequestWithAuthentication, execute } = get();
+		const latin1Name = Buffer.from('测试文件.txt', 'utf8').toString('latin1');
+		httpRequestWithAuthentication.mockResolvedValue({
+			statusCode: 200,
+			headers: {
+				'content-disposition': `attachment; filename="${latin1Name}"`,
+				'content-type': 'text/plain',
+			},
+			body: Buffer.from('hello'),
+		});
+		const [output] = await execute();
+		expect(output[0].binary?.data).toMatchObject({ fileName: '测试文件.txt' });
+	});
+
+	it.each([
+		['filename* 扩展形式', "attachment; filename*=UTF-8''%E6%B5%8B%E8%AF%95.txt", '测试.txt'],
+		[
+			'同时带 filename 与 filename*',
+			'attachment; filename="a.txt"; filename*=utf-8\'\'%E6%8A%A5%E5%91%8A.pdf',
+			'报告.pdf',
+		],
+		['不带引号的 ASCII 文件名', 'attachment; filename=report.pdf', 'report.pdf'],
+		['已正确解码的中文文件名', 'attachment; filename="报告.pdf"', '报告.pdf'],
+		[
+			'真实的 latin1 文件名',
+			`attachment; filename="caf${String.fromCharCode(0xe9)}.txt"`,
+			`caf${String.fromCharCode(0xe9)}.txt`,
+		],
+		[
+			'filename* 编码非法时回落到 filename',
+			'attachment; filename="b.txt"; filename*=UTF-8\'\'%E6%ZZ',
+			'b.txt',
+		],
+	])('文件名解析：%s', (_, header, expected) => {
+		expect(parseDispositionFileName(header)).toBe(expected);
 	});
 
 	it('media_id 已过期返回 errcode JSON 时按接口错误报错，不输出二进制文件', async () => {

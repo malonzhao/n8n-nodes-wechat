@@ -5,13 +5,9 @@ import {
 	INodePropertyOptions,
 	updateDisplayOptions,
 } from 'n8n-workflow';
-import { pruneEmpty } from '@nodes/WechatWork/GenericFunctions';
-import { splitList } from '@nodes/WechatWork/actions/webhook/sendBotMessage.operation';
-import {
-	cursorPagination,
-	pageProperties,
-	readPageParams,
-} from '@nodes/WechatWork/actions/customer/pagination';
+import { pruneEmpty } from '../../GenericFunctions';
+import { splitList } from '../messagePush/sendMessage.operation';
+import { cursorPagination, pageProperties, readPageParams } from './pagination';
 
 export const option: INodePropertyOptions = {
 	name: '获取客户群列表',
