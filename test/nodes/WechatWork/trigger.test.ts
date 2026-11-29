@@ -1,5 +1,8 @@
-import { IDataObject, INodeProperties, NodeOperationError } from 'n8n-workflow';
-import { WechatWorkTrigger } from '../../../nodes/WechatWork/WechatWorkTrigger.node';
+import { IDataObject, IHookFunctions, INodeProperties, NodeOperationError } from 'n8n-workflow';
+import {
+	validateCallbackConfig,
+	WechatWorkTrigger,
+} from '../../../nodes/WechatWork/WechatWorkTrigger.node';
 import { createFakeWebhookContext, FakeWebhookOptions } from '../../helpers/fakeWebhookFunctions';
 import { AES_KEY, wecomEncrypt, wecomSign } from '../../helpers/wecomCrypto';
 
@@ -252,5 +255,51 @@ describe('Wechat Work Trigger 响应方式', () => {
 		expect(response.status).not.toHaveBeenCalled();
 		expect(Object.keys(result)).toEqual(['workflowData']);
 		expect(result.workflowData?.[0][0].json.msgtype).toBe('text');
+	});
+});
+
+describe('Wechat Work Trigger 激活时校验配置', () => {
+	const hookContext = (parameters: IDataObject) =>
+		({
+			getNode: () => ({ name: 'Wechat Work Trigger', type: 'wechatWorkTrigger' }),
+			getNodeParameter: (name: string) => parameters[name],
+		}) as unknown as IHookFunctions;
+	const methods = new WechatWorkTrigger().webhookMethods.default;
+
+	it('只为 POST 的 default webhook 挂载校验，checkExists 恒为 false 以确保每次激活都执行 create', async () => {
+		expect(Object.keys(new WechatWorkTrigger().webhookMethods)).toEqual(['default']);
+		await expect(methods.checkExists.call(hookContext({}))).resolves.toBe(false);
+		await expect(methods.delete.call(hookContext({}))).resolves.toBe(true);
+	});
+
+	it('Token 与 EncodingAESKey 合规时激活成功', async () => {
+		await expect(
+			methods.create.call(hookContext({ token: 'QDG6eK', aesKey: AES_KEY })),
+		).resolves.toBe(true);
+	});
+
+	it.each([
+		[
+			'EncodingAESKey 只有 42 个字符',
+			{ token: 'QDG6eK', aesKey: AES_KEY.slice(0, 42) },
+			/应为 43 个字符，实际为 42 个字符/,
+		],
+		[
+			'EncodingAESKey 含非法字符',
+			{ token: 'QDG6eK', aesKey: `${AES_KEY.slice(0, 42)}-` },
+			/只能包含字母、数字/,
+		],
+		['Token 为空', { token: '', aesKey: AES_KEY }, /Token 不能为空/],
+		['Token 带首尾空格', { token: ' QDG6eK ', aesKey: AES_KEY }, /Token 不能包含空格或换行/],
+	])('%s 时激活失败并说明原因', async (_, parameters, reason) => {
+		const error = await methods.create.call(hookContext(parameters)).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toMatch(/^Wechat Work Trigger 配置无效：/);
+		expect(error.message).toMatch(reason);
+		expect(error.description).toContain('重新复制 Token 与 EncodingAESKey');
+	});
+
+	it('validateCallbackConfig 全部合规时返回 undefined', () => {
+		expect(validateCallbackConfig('QDG6eK', AES_KEY)).toBeUndefined();
 	});
 });

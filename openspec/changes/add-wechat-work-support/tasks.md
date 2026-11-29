@@ -3,18 +3,18 @@
 ## 1. 基础设施与测试环境
 
 - [x] 1.1 与用户确认后，把工作区中与本变更无关的 `package-lock.json`、`.github/workflows/publish.yml`、`.gitignore` 改动单独提交；验证：`git status` 中只剩企业微信相关文件
-- [x] 1.2 在 `devDependencies` 中显式加入 `jest`（30.x，与 `ts-jest` peer 范围匹配），新增 `"test": "jest"`；在 `jest.config.js` 中为 `@utils`、`@nodes`、`@credentials` 配置 `moduleNameMapper`，同步 `package-lock.json`；验证：`npm ci` 成功，`npm test` 能运行 `test/` 下的一个冒烟用例
+- [x] 1.2 在 `devDependencies` 中显式加入 `jest`（30.x，与 `ts-jest` peer 范围匹配），新增 `"test": "jest"`；同步 `package-lock.json`（源码改为相对路径导入后不再需要 `moduleNameMapper`，见 design D12）；验证：`npm ci` 成功，`npm test` 能运行 `test/` 下的一个冒烟用例
 - [x] 1.3 按 design D1 去掉 `utils/HttpRequest` 的单例，`create()` 每次返回新实例；验证：单元测试断言两次 `create()` 得到的实例互不相同，且各自保留自己的 baseOptions 与 credentialsType，`npx tsc --noEmit --incremental false` 通过
 - [x] 1.4 `utils/Helpers.getNodeParameters` 增加可选参数 `itemIndex = 0`；验证：单元测试覆盖不传参时读取第 0 个 item、传参时读取指定 item，公众号调用处无需改动
 
 ## 2. 凭证与通用执行器（spec: wechat-work/credentials）
 
-- [ ] 2.1 `credentials/WechatWorkApi.credentials.ts`：增加可选的 AgentId 字段，修正 corpid、corpsecret 的说明文字与 documentationUrl；验证：`npm run build` 通过，在本地 n8n 新建凭证时能看到三个字段，测试按钮对正确的凭证提示通过
-- [ ] 2.2 新增 `credentials/WechatWorkWebhookApi.credentials.ts`（只有 key 字段，generic 方式把 key 注入 qs），在 `package.json` 的 `n8n.credentials` 中登记；验证：`npm run build` 后 `dist/credentials/` 中有该文件，本地 n8n 中可以新建该凭证
+- [x] 2.1 `credentials/WechatWorkApi.credentials.ts`：增加可选的 AgentId 字段，修正 corpid、corpsecret 的说明文字与 documentationUrl；验证：`npm run build` 通过，在本地 n8n 新建凭证时能看到三个字段，测试按钮对正确的凭证提示通过
+- [x] 2.2 新增 `credentials/WechatWorkWebhookApi.credentials.ts`（只有 key 字段，generic 方式把 key 注入 qs），在 `package.json` 的 `n8n.credentials` 中登记；验证：`npm run build` 后 `dist/credentials/` 中有该文件，本地 n8n 中可以新建该凭证
 - [x] 2.3 更新 `nodes/WechatWork/WechatWork.type.ts`：`Operation.execute(ctx, itemIndex)` 新签名、分页声明类型、完整的 NodeMap；验证：`npx tsc --noEmit --incremental false` 通过
 - [x] 2.4 按 design D2 在 `nodes/WechatWork/GenericFunctions.ts` 中实现执行器：逐项执行、按 routing 构造请求并剔除空值、errcode 不为 0 时抛 `NodeApiError`（附带 D11 的提示表）、支持 continueOnFail、设置 pairedItem；验证：`test/` 下单元测试覆盖 3 个 item 逐项请求、errcode 报错信息包含 errcode 与 errmsg、continueOnFail 时输出错误 item 并继续、空值字段不进入请求体
 - [x] 2.5 按 design D3 实现 40014/42001 时强制刷新 token 并重放一次；验证：单元测试覆盖首次 42001 后重试成功、重试仍为 40014 时报错且业务请求总共只发出 2 次
-- [ ] 2.6 重写 `WechatWork.node.ts`：execute 改为调用执行器；资源改为 `webhook`、`message`、`media`、`customer`、`response`；`credentials` 按资源用 displayOptions 切换（D4）；验证：`npm run build`、`npm run lint` 通过，在本地 n8n 中切换资源时凭证选择框随之变化，`response` 资源不要求凭证
+- [x] 2.6 重写 `WechatWork.node.ts`：execute 改为调用执行器；资源改为 `webhook`、`message`、`media`、`customer`、`response`；`credentials` 按资源用 displayOptions 切换（D4）；验证：`npm run build`、`npm run lint` 通过，在本地 n8n 中切换资源时凭证选择框随之变化，`response` 资源不要求凭证
 - [x] 2.7 README 增加「企业微信」章节的凭证部分：corpid、Secret、AgentId 的获取位置，可信 IP 配置与 60020 说明，客户联系 Secret 的说明，群机器人 key 的获取；验证：README 中出现以上内容，且字段名与凭证表单一致
 
 ## 3. 消息推送（群机器人）（spec: wechat-work/webhook-message）
@@ -29,14 +29,15 @@
 ## 4. 接收消息与事件、被动回复（spec: wechat-work/callback）
 
 - [x] 4.1 按 design D8 扩展 `utils/WechatCrypto`：新增 `decryptMessage` 返回 `{ message, receiveId }`，新增 aesKey 校验，原有 `decrypt` 行为不变；验证：单元测试用测试中独立拼装的密文覆盖解密与 receiveId 提取、43 位以外的 aesKey 报错、`decrypt` 返回值与改动前一致
-- [ ] 4.2 重写 `WechatWorkTrigger.node.ts` 的参数：Token 与 EncodingAESKey 必填、新增「响应方式」（默认立即返回）、API 凭证改为可选、修正 description 与 activationMessage、webhook path 改为 `wechat-work`；验证：`npm run build` 通过，本地 n8n 中节点默认值符合 spec
+- [x] 4.2 重写 `WechatWorkTrigger.node.ts` 的参数：Token 与 EncodingAESKey 必填、新增「响应方式」（默认立即返回）、API 凭证改为可选、修正 description 与 activationMessage、webhook path 改为 `wechat-work`；验证：`npm run build` 通过，本地 n8n 中节点默认值符合 spec
 - [x] 4.3 修复验签流程：GET 请求对 echostr 验签、解密后原样返回明文；POST 请求对 Encrypt 验签；缺少参数、签名错误、解密失败时拒绝请求且不触发工作流；验证：单元测试用伪造的 `IWebhookFunctions` 覆盖 GET 验证通过、GET 签名错误、POST 正常、POST 伪造签名、缺少参数五种情况
 - [x] 4.4 实现 receiveid 校验：选择了凭证时比对 corpid，未选择时跳过；验证：单元测试覆盖 receiveid 一致、不一致、未配置凭证三种情况
 - [x] 4.5 按 design D7 实现递归 XML 解析；验证：单元测试覆盖普通文本消息的字段小写化、SendPicsInfo 多 item 解析为数组、MsgId `7225616052734251018` 保留为字符串、CDATA 中的数字保持字符串
 - [x] 4.6 按 design D5 实现两种响应方式；验证：单元测试断言立即返回模式下调用了 `send('')` 并返回 `noWebhookResponse` 与 `workflowData`，被动回复模式下不调用 send、只返回 `workflowData`
 - [x] 4.7 新增「被动回复」资源（文本、图片、语音、视频、图文）：按节点类型查找上游 Trigger，校验其响应方式为被动回复，只为第一个 item 应答，并按 design D6 用 tousername 作为 receiveid 生成加密 XML；验证：单元测试把生成的 XML 解密回明文，断言 MsgType、内容与 ArticleCount 正确，并覆盖「没有上游 Trigger」「Trigger 为立即返回」两种报错
-- [ ] 4.8 在本地 n8n 中实测：用企业微信后台保存回调 URL 完成 GET 验证；向应用发送一条消息，确认立即返回模式只触发一次工作流；切换为被动回复模式后确认成员收到回复。如果 D5 的方案行为不符，改用 design 中的后备方案并复测；验证：记录三项实测结果
+- [x] 4.8 在本地 n8n 中实测：用企业微信后台保存回调 URL 完成 GET 验证；向应用发送一条消息，确认立即返回模式只触发一次工作流；切换为被动回复模式后确认成员收到回复。如果 D5 的方案行为不符，改用 design 中的后备方案并复测；验证：记录三项实测结果
 - [x] 4.9 README 增加 Trigger 与被动回复的用法：配置项、两种响应方式的区别、5 秒限制与重试、被动回复模式下每个分支都必须以「被动回复」结束；验证：README 中出现对应小节
+- [x] 4.10 按用户确认新增激活时校验：Trigger 通过 `webhookMethods.default` 在激活时校验 Token 与 EncodingAESKey，不合规时激活失败并说明原因；验证：单元测试覆盖合规、42 位密钥、非法字符、空 Token、带空格 Token；在本地 n8n 中用 42 位密钥激活失败且显示原因，用正确配置激活成功
 
 ## 5. 应用消息与素材（spec: wechat-work/app-message）
 
@@ -44,7 +45,7 @@
 - [x] 5.2 实现文本、Markdown、图片、语音、视频、文件、文本卡片、图文（1 到 8 篇）、模板卡片（JSON）消息类型；验证：单元测试断言文本卡片、视频、图文的请求体，以及模板卡片 JSON 非法时报错
 - [x] 5.3 实现保密消息、ID 转译、重复消息检查及其间隔选项，未设置的选项不出现在请求中；验证：单元测试断言开启保密消息时 safe 为 1、开启重复检查时两个字段正确、全部未设置时请求体中没有这些字段
 - [ ] 5.4 新增「撤回应用消息」，按 msgid 撤回；验证：单元测试断言请求体为 `{ msgid }`；在本地 n8n 中撤回一条刚发送的消息成功
-- [ ] 5.5 新增「素材管理」资源：「上传临时素材」（image、voice、video、file）与「上传图片」，复用 `buildUploadOptions` 补全扩展名；验证：单元测试断言 multipart 字段名为 `media`、无扩展名文件按 MIME 补全扩展名；在本地 n8n 中上传一个文件并拿到 media_id
+- [x] 5.5 新增「素材管理」资源：「上传临时素材」（image、voice、video、file）与「上传图片」，复用 `buildUploadOptions` 补全扩展名；验证：单元测试断言 multipart 字段名为 `media`、无扩展名文件按 MIME 补全扩展名；在本地 n8n 中上传一个文件并拿到 media_id
 - [x] 5.6 新增「获取临时素材」：附件响应输出二进制并保留文件名与 MIME；JSON 响应按 errcode 报错；验证：单元测试覆盖附件响应和 errcode JSON 响应两种情况
 - [x] 5.7 README 增加应用消息与素材的用法：AgentId 要求、接收范围、invaliduser 的含义、media_id 3 天有效期；验证：README 中出现对应小节
 

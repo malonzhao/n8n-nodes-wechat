@@ -51,6 +51,23 @@ describe('Wechat Work API 凭证', () => {
 		).rejects.toThrow(/40001.*invalid credential/);
 	});
 
+	it('凭证自带声明式 test：以换取的 access_token 调用 get_api_domain_ip', () => {
+		expect(cred.test.request).toEqual({
+			url: '={{$credentials.baseURL}}/cgi-bin/get_api_domain_ip',
+		});
+	});
+
+	it('测试接口返回 60020 时判为失败并提示配置可信 IP，其他 errcode 不会误判', () => {
+		expect(cred.test.rules).toEqual([
+			{
+				type: 'responseSuccessBody',
+				properties: expect.objectContaining({ key: 'errcode', value: 60020 }),
+			},
+		]);
+		const [rule] = cred.test.rules ?? [];
+		expect((rule.properties as { message: string }).message).toMatch(/60020.*可信 IP/);
+	});
+
 	it('以 qs.access_token 注入 sessionToken', () => {
 		expect(cred.authenticate.properties.qs).toEqual({
 			access_token: '={{$credentials.sessionToken}}',

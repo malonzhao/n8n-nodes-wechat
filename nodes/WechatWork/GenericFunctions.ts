@@ -1,12 +1,9 @@
 import {
 	ICredentialDataDecryptedObject,
-	ICredentialTestFunctions,
-	ICredentialsDecrypted,
 	IDataObject,
 	IExecuteFunctions,
 	IHttpRequestOptions,
 	IN8nHttpFullResponse,
-	INodeCredentialTestResult,
 	INodeExecutionData,
 	JsonObject,
 	NodeApiError,
@@ -152,6 +149,27 @@ export const createHttpClient = async (ctx: IExecuteFunctions, credentialType: s
 	return { httpClient, credentials };
 };
 
+/** 解码 RFC 5987 形式的扩展文件名，编码非法时返回 undefined。 */
+const decodeExtendedFileName = (value: string): string | undefined => {
+	try {
+		return decodeURIComponent(value.trim().replace(/^"|"$/g, ''));
+	} catch {
+		return undefined;
+	}
+};
+
+/** 从 Content-Disposition 中解析文件名，兼容 filename* 扩展形式与被按 latin1 解码的 UTF-8 字节。 */
+export const parseDispositionFileName = (contentDisposition: string): string => {
+	const extended = /filename\*\s*=\s*utf-8''([^;]+)/i.exec(contentDisposition);
+	const decodedExtended = extended ? decodeExtendedFileName(extended[1]) : undefined;
+	if (decodedExtended !== undefined) return decodedExtended;
+	const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(contentDisposition);
+	const raw = (plain?.[1] ?? plain?.[2] ?? '').trim();
+	if (!/^[\x00-\xff]*$/.test(raw)) return raw;
+	const utf8 = Buffer.from(raw, 'latin1').toString('utf8');
+	return utf8.includes('�') ? raw : utf8;
+};
+
 /** 把完整响应转换为输出 item，附件响应输出为二进制。 */
 const parseFullResponse = async (
 	ctx: IExecuteFunctions,
@@ -163,8 +181,7 @@ const parseFullResponse = async (
 	if (contentDisposition.includes('attachment')) {
 		const contentType = headers['content-type'];
 		const mimeType = contentType?.split(';').find((value) => value.includes('/'));
-		const match = /(?<=filename=").*\b/.exec(contentDisposition);
-		const fileName = match !== null ? match[0] : '';
+		const fileName = parseDispositionFileName(contentDisposition);
 		const data = await ctx.helpers.prepareBinaryData(
 			Buffer.from(body as Buffer),
 			fileName,
@@ -353,36 +370,3 @@ export const executeWechatWork = async (
 	}
 	return [returnData];
 };
-
-/** 用 corpid 与 corpsecret 换取 access_token 并调用只读接口，校验自建应用凭证。 */
-export async function testWechatWorkApiCredential(
-	this: ICredentialTestFunctions,
-	credential: ICredentialsDecrypted,
-): Promise<INodeCredentialTestResult> {
-	const {
-		baseURL = BASE_URL,
-		corpid,
-		corpsecret,
-	} = (credential.data ?? {}) as Record<string, string>;
-	const describe = (res: IDataObject) => `errcode=${res.errcode}，errmsg=${res.errmsg}`;
-	try {
-		const token = (await this.helpers.request({
-			method: 'GET',
-			uri: `${baseURL}/cgi-bin/gettoken`,
-			qs: { corpid, corpsecret },
-			json: true,
-		})) as IDataObject;
-		if (getErrcode(token))
-			return { status: 'Error', message: `获取 access_token 失败：${describe(token)}` };
-		const res = (await this.helpers.request({
-			method: 'GET',
-			uri: `${baseURL}/cgi-bin/get_api_domain_ip`,
-			qs: { access_token: token.access_token },
-			json: true,
-		})) as IDataObject;
-		if (getErrcode(res)) return { status: 'Error', message: `凭证测试失败：${describe(res)}` };
-		return { status: 'OK', message: '凭证可用' };
-	} catch (error) {
-		return { status: 'Error', message: `凭证测试失败：${error.message}` };
-	}
-}

@@ -48,15 +48,23 @@
 - **THEN** 节点按接口错误报错，且对该请求总共只发起两次业务调用
 
 ### Requirement: 凭证测试
-系统 SHALL 为 `Wechat Work API` 凭证提供测试功能，以凭证换取的 access_token 调用一个只读接口，errcode 为 0 视为通过，否则 MUST 展示企业微信返回的错误信息。
+系统 SHALL 为 `Wechat Work API` 凭证提供测试功能：先用 corpid 与 corpsecret 换取 access_token，换取失败时 MUST 展示企业微信返回的 errcode 与 errmsg；再以该 token 调用一个受可信 IP 约束的只读接口，返回 60020 时 MUST 提示配置可信 IP。测试功能 MUST 在以 npm 包安装和以本地开发方式加载节点时都可用。
 
 #### Scenario: 测试通过
 - **WHEN** 用户填写正确的 corpid 与 corpsecret 并点击测试
 - **THEN** 界面提示凭证可用
 
+#### Scenario: Secret 错误
+- **WHEN** 用户填写的 corpsecret 错误，gettoken 返回 errcode 40001
+- **THEN** 界面提示测试失败，并展示 errcode 40001 及企业微信返回的 errmsg
+
 #### Scenario: 未配置可信 IP
-- **WHEN** 企业微信因 n8n 服务器 IP 不在可信 IP 列表而返回 errcode 60020
-- **THEN** 界面提示测试失败，并展示 errcode 60020 及其 errmsg
+- **WHEN** 企业微信因 n8n 服务器 IP 不在可信 IP 列表而对测试接口返回 errcode 60020
+- **THEN** 界面提示测试失败，说明 errcode 60020 并提示在企业微信后台配置可信 IP
+
+#### Scenario: 本地开发方式加载
+- **WHEN** 节点以 n8n-node dev 等本地开发方式加载，用户对正确的凭证点击测试
+- **THEN** 界面提示凭证可用，而不是提示找不到测试函数
 
 ### Requirement: 群机器人凭证
 系统 SHALL 提供 `Wechat Work Webhook API` 凭证，仅包含以密文形式录入的群机器人 key；使用该凭证的请求 MUST 只以 key 鉴权，不得调用 gettoken，也不得要求 corpid 或 corpsecret。

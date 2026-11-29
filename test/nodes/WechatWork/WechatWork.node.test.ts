@@ -1,6 +1,5 @@
-import { ICredentialTestFunctions, ICredentialsDecrypted, INodeProperties } from 'n8n-workflow';
+import { INodeProperties } from 'n8n-workflow';
 import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
-import { testWechatWorkApiCredential } from '../../../nodes/WechatWork/GenericFunctions';
 import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatWork();
@@ -137,58 +136,11 @@ describe('群机器人 key 只来自凭证', () => {
 	});
 });
 
-describe('Wechat Work API 凭证测试', () => {
-	const credential = {
-		id: '1',
-		name: 'c',
-		type: 'wechatWorkApi',
-		data: { baseURL: 'https://qyapi.weixin.qq.com', corpid: 'ww1', corpsecret: 's1' },
-	} as ICredentialsDecrypted;
-	const build = (request: jest.Mock) =>
-		({ helpers: { request } }) as unknown as ICredentialTestFunctions;
-
-	it('节点为 wechatWorkApi 声明了 testedBy，并注册对应函数', () => {
+describe('Wechat Work API 凭证测试的挂载位置', () => {
+	it('节点不再为 wechatWorkApi 声明 testedBy，也不注册 credentialTest，测试由凭证自身的 test 完成', () => {
 		const api = description.credentials?.find((c) => c.name === 'wechatWorkApi');
-		expect(api?.testedBy).toBe('wechatWorkApiTest');
-		expect(node.methods.credentialTest.wechatWorkApiTest).toBe(testWechatWorkApiCredential);
-	});
-
-	it('gettoken 与只读接口都返回 errcode 0 时提示通过', async () => {
-		const request = jest
-			.fn()
-			.mockResolvedValueOnce({ errcode: 0, access_token: 'T' })
-			.mockResolvedValueOnce({ errcode: 0, ip_list: [] });
-		const res = await testWechatWorkApiCredential.call(build(request), credential);
-		expect(res.status).toBe('OK');
-		expect(request.mock.calls[0][0]).toMatchObject({
-			uri: 'https://qyapi.weixin.qq.com/cgi-bin/gettoken',
-			qs: { corpid: 'ww1', corpsecret: 's1' },
-		});
-		expect(request.mock.calls[1][0]).toMatchObject({
-			uri: 'https://qyapi.weixin.qq.com/cgi-bin/get_api_domain_ip',
-			qs: { access_token: 'T' },
-		});
-	});
-
-	it('只读接口返回 60020 时提示失败，并展示 errcode 与 errmsg', async () => {
-		const request = jest
-			.fn()
-			.mockResolvedValueOnce({ errcode: 0, access_token: 'T' })
-			.mockResolvedValueOnce({ errcode: 60020, errmsg: 'not allow to access from your ip' });
-		const res = await testWechatWorkApiCredential.call(build(request), credential);
-		expect(res.status).toBe('Error');
-		expect(res.message).toContain('60020');
-		expect(res.message).toContain('not allow to access from your ip');
-	});
-
-	it('gettoken 失败时提示失败，且不再调用只读接口', async () => {
-		const request = jest
-			.fn()
-			.mockResolvedValueOnce({ errcode: 40001, errmsg: 'invalid credential' });
-		const res = await testWechatWorkApiCredential.call(build(request), credential);
-		expect(res.status).toBe('Error');
-		expect(res.message).toContain('40001');
-		expect(res.message).toContain('invalid credential');
-		expect(request).toHaveBeenCalledTimes(1);
+		expect(api).toBeDefined();
+		expect(api?.testedBy).toBeUndefined();
+		expect((node as unknown as { methods?: unknown }).methods).toBeUndefined();
 	});
 });

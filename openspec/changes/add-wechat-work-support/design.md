@@ -55,8 +55,10 @@ for i in items:
 - 群机器人请求不经过这条路径（D4）。
 
 ### D4 两类凭证与按资源切换
-- `wechatWorkApi`：增加可选的 `agentid` 字段，修正字段说明文字，保留 `preAuthentication` 与 `authenticate`；去掉声明式 `test`，改由节点 credentials 上的 `testedBy` 指向 `methods.credentialTest`：先调 gettoken，再调只读接口，失败时返回 errcode 与 errmsg。
-  - 备选：声明式 `test` 加 `responseSuccessBody` 规则。否决原因：该规则在字段值等于 value 时判为失败，只能做相等判断。企业微信成功和失败的响应都带 errcode，无法用等值规则表达"不为 0"，也无法展示 errmsg。
+- `wechatWorkApi`：增加可选的 `agentid` 字段，修正字段说明文字，保留 `preAuthentication` 与 `authenticate`；凭证测试使用凭证自身的声明式 `test`：n8n 测试时会强制执行 `preAuthentication` 换取 token（gettoken 失败时抛出的 errcode 与 errmsg 原样作为测试结果），再请求 `get_api_domain_ip`，用一条 `responseSuccessBody` 规则把 errcode 60020 判为失败并提示配置可信 IP。
+  - 备选一：节点 credentials 上的 `testedBy` 加 `methods.credentialTest`，能展示任意 errmsg。否决原因：n8n 只为以 npm 包安装（PackageDirectoryLoader）的节点建立凭证到节点的 supportedNodes 映射，以 `n8n-node dev` 等方式加载的 `CUSTOM.*` 节点没有该映射，测试会提示 "No testing function found"（已在 n8n 2.49.8 源码与本地实测中确认）。
+  - 备选二：凭证上的函数式 `test`。否决原因：只有 n8n 2.x 支持，而 peerDependencies 声明的是 n8n-workflow ^1.105.0。
+  - 规则只覆盖 60020，不覆盖 48002 等错误码：使用「客户联系」等专用 Secret 时测试接口可能返回无权限，判为失败会把可用的凭证误报为不可用。
 - `wechatWorkWebhookApi`（显示名 `Wechat Work Webhook API`，符合 n8n lint 规范）：只有一个 `key`（password）字段，`authenticate` 为 generic，把 `key` 注入 qs；没有 `preAuthentication`。节点上不再保留 `key` 参数。
 - 节点的 `credentials` 用 `displayOptions.show.resource` 切换：`webhook` 资源对应 webhook 凭证；`message`、`media`、`customer` 资源对应 API 凭证；`response` 资源不需要凭证。
 - 群机器人的请求直接调用 `httpRequestWithAuthentication('wechatWorkWebhookApi', ...)`，不走 `createHttpClient` 的 token 逻辑。
@@ -65,6 +67,8 @@ for i in items:
 - 新增节点参数 `responseMode`，取值为 `immediate`（默认）或 `passive`。POST webhook 的 `responseMode` 使用表达式：`passive` 映射到 `responseNode`，其余映射到 `onReceived`。
 - `immediate`：`webhook()` 验签解密成功后，自行 `res.status(200).send('')`，并返回 `{ noWebhookResponse: true, workflowData }`，避免 n8n 默认返回 `{"message":"Workflow was started"}`。
 - `passive`：`webhook()` 只返回 `workflowData`，由「被动回复」操作调用 `sendResponse` 应答。
+- 激活时校验：Trigger 声明 `webhookMethods.default`，`checkExists` 恒为 false，使 n8n 每次激活都调用 `create`；`create` 校验 Token 与 EncodingAESKey，不合规时抛出 NodeOperationError 让激活失败。只挂在 POST 的 `default` webhook 上，每次激活只校验一次。原因：配置错误若只在收到回调时暴露，n8n 只会向请求方返回笼统的 500 且不生成执行记录，用户看不到原因。
+  - n8n 2.x 默认启用异步发布（`useWorkflowPublicationService`）：激活接口先返回 200，后台注册触发器时调用 `create`；校验失败后发布状态变为 `failed`，错误原因记入激活错误并显示在界面上，webhook 不会注册（已在 n8n 2.49.8 实测）。
 - GET 验证请求始终是 `onReceived`，自行 send 明文后返回 `noWebhookResponse`。
 - webhook path 从 `work` 改为 `wechat-work`，这时节点尚未发布，不存在兼容问题。
 - 备选：POST 固定为 `responseNode`，immediate 模式也用 `noWebhookResponse` 提前应答。作为 D5 在真实 n8n 中验证失败时的后备方案。
@@ -106,7 +110,7 @@ for i in items:
 
 ### D12 测试
 - 在 `devDependencies` 中显式加入 `jest`（与现有 `ts-jest` 的 peer 范围匹配，使用 30.x），并新增 `"test": "jest"`。
-- `jest.config.js` 增加 `moduleNameMapper`，映射 `@utils`、`@nodes`、`@credentials` 三个别名。
+- 源码统一使用相对路径导入，不再使用 `@utils`、`@nodes`、`@credentials` 路径别名，也不依赖 `tsc-alias`，以兼容 `n8n-node dev` 只运行 `tsc` 的构建方式；因此 `jest.config.js` 不需要 `moduleNameMapper`。
 - 测试放在仓库根目录的 `test/`，不在 tsconfig 的 include 中，也不在 lint 范围内，因此不影响构建与发布。
 - 加解密测试的密文，由测试内按企业微信方案独立拼装生成（random 16 + len 4 + msg + receiveid，PKCS#7 32 字节填充，AES-256-CBC，iv 取 key 前 16 字节），不调用被测代码的 `encrypt`，避免循环验证。
 - 执行器测试使用最小化的伪造 `IExecuteFunctions`，覆盖逐项执行、errcode 报错、continueOnFail、40014/42001 重放一次、分页。

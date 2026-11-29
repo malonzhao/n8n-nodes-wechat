@@ -17,6 +17,17 @@ Wechat Work Trigger SHALL 提供必填的 Token、必填的 EncodingAESKey、「
 - **WHEN** 用户填写的 EncodingAESKey 不是 43 个字符
 - **THEN** 回调请求到达时 Trigger 拒绝该请求并报错说明密钥无效，不触发工作流
 
+### Requirement: 激活时校验回调配置
+Wechat Work Trigger SHALL 在工作流激活时校验 Token 非空且不含空白字符、EncodingAESKey 为 43 个字符且 base64 解码后为 32 字节；不合规时 MUST 让激活失败，并在错误信息中说明具体原因与修正方法。
+
+#### Scenario: EncodingAESKey 少一位
+- **WHEN** 用户把 42 个字符的 EncodingAESKey 填入 Trigger 后激活工作流
+- **THEN** 激活失败，错误信息说明 EncodingAESKey 应为 43 个字符、实际为 42 个字符，并提示从企业微信后台重新复制
+
+#### Scenario: 配置合规
+- **WHEN** Token 与 EncodingAESKey 都符合格式要求时激活工作流
+- **THEN** 工作流激活成功
+
 ### Requirement: 回调 URL 验证
 Trigger 收到 GET 请求时 SHALL 用 Token、timestamp、nonce 与 echostr 校验 msg_signature，校验通过后解密 echostr，并以纯文本原样返回明文；返回内容 MUST 不带引号、BOM 或换行，且不触发工作流。
 

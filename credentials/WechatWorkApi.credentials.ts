@@ -1,6 +1,7 @@
 import {
 	Icon,
 	ICredentialDataDecryptedObject,
+	ICredentialTestRequest,
 	ICredentialType,
 	IHttpRequestHelper,
 	INodeProperties,
@@ -75,5 +76,20 @@ export class WechatWorkApi implements ICredentialType {
 	authenticate: IAuthenticateGeneric = {
 		type: 'generic',
 		properties: { qs: { access_token: '={{$credentials.sessionToken}}' } },
+	};
+
+	test: ICredentialTestRequest = {
+		request: { url: '={{$credentials.baseURL}}/cgi-bin/get_api_domain_ip' },
+		rules: [
+			{
+				type: 'responseSuccessBody',
+				properties: {
+					key: 'errcode',
+					value: 60020,
+					message:
+						'凭证测试失败：errcode=60020，n8n 服务器的出口 IP 不在可信 IP 列表中，请在企业微信后台为该应用配置可信 IP',
+				},
+			},
+		],
 	};
 }

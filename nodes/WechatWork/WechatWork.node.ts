@@ -7,7 +7,7 @@ import {
 	NodeConnectionTypes,
 } from 'n8n-workflow';
 
-import { executeWechatWork, testWechatWorkApiCredential } from './GenericFunctions';
+import { executeWechatWork } from './GenericFunctions';
 import * as resources from './actions';
 type ResourceKey = keyof typeof resources;
 const properties = Object.keys(resources).reduce(
@@ -37,7 +37,6 @@ export class WechatWork implements INodeType {
 			{
 				name: 'wechatWorkApi',
 				required: true,
-				testedBy: 'wechatWorkApiTest',
 				displayOptions: { show: { resource: ['message', 'media', 'customer'] } },
 			},
 		],
@@ -59,10 +58,6 @@ export class WechatWork implements INodeType {
 			},
 			...properties,
 		],
-	};
-
-	methods = {
-		credentialTest: { wechatWorkApiTest: testWechatWorkApiCredential },
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
