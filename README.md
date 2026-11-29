@@ -31,6 +31,10 @@
 
 凭证将自动处理令牌管理并在令牌过期时刷新令牌。
 
+**稳定版 access_token**：凭证通过稳定版接口 `/cgi-bin/stable_token` 以普通模式（不使用强制刷新）获取 access_token。同一 AppID 的其他系统以普通模式获取 token（无论使用普通版接口还是稳定版接口）不会让 n8n 持有的 token 失效；只有其他系统以强制刷新模式（`force_refresh=true`）获取稳定版 token 时，旧 token 约 5 分钟后失效，此时 v2 节点收到 40001 会自动刷新 access_token 并重放一次请求，v1 节点不会。
+
+**IP 白名单（40164）**：IP 白名单在换取 access_token 时校验。n8n 服务器的出口 IP 不在白名单中时，凭证测试和节点执行都会报 `获取 access_token 失败：errcode=40164…`，并提示把 n8n 服务器的出口 IP 加入公众号的 IP 白名单；AppSecret 错误时展示公众号返回的 errcode 与 errmsg。
+
 ## 节点说明
 
 ### Wechat OfficialAccount Trigger
@@ -43,6 +47,20 @@ Webhook 触发器节点，用于接收来自微信公众号的事件。
 
 ### Wechat OfficialAccount
 主节点，提供管理微信公众号的各种操作。
+
+**节点版本：**
+
+节点同时提供 v1 与 v2。新拖入画布的节点使用 v2；已有工作流中的节点保持 v1，执行方式不变。要使用 v2，请删除原节点后重新添加，并重新填写参数。v2 与 v1 的行为差异如下：
+- 逐项执行：每个输入 item 各发一次请求，按输入顺序输出，每个输出都关联到对应的输入 item（pairedItem）；v1 只按第 0 个 item 发一次请求。
+- 错误判定：接口返回的 errcode 不为 0 时该 item 执行失败，错误信息包含 errcode 与 errmsg，40164、48001、43004、45015、45009 等常见错误附带排查提示；v1 不判定 errcode，把错误 JSON 当作正常输出。
+- 出错时继续：开启节点的「出错时继续」后，失败的 item 输出 `{ error, description }`，其余 item 继续执行。
+- 空的可选字段不发送：未填写的可选字段（空字符串、空数组、空对象）不会出现在请求中，值为 0 或 false 的字段照常发送。
+- access_token 失效重放：接口返回 40001、40014 或 42001 时，自动刷新 access_token 并重放一次请求。
+- 模板内容：「发送模板消息」的「模板内容」除 JSON 文本外，也接受表达式直接返回的对象；内容不是 JSON 对象时在本地报错，不发出请求。
+- Custom API Call：在资源或操作中选中 Custom API Call 时给出明确的中文报错，引导改用「通用接口 - 调用接口」；被动回复不支持 Custom API Call。
+- 输出结构：v2 直接把接口返回的 JSON 作为 item 的 json；v1 的接口类操作输出都带空的 `binary: {}`，「发送模板消息」和「被动回复」的输出还多包了一层，形如 `json: [{ json: … }]`。改用 v2 后，下游引用这些输出的表达式可能需要调整。
+
+注意：回退到不含 v2 的旧版本 npm 包后，已保存的 v2 节点会因版本不存在而无法加载，需要重新添加为 v1 节点。
 
 ## 功能模块
 
@@ -89,6 +107,37 @@ Webhook 触发器节点，用于接收来自微信公众号的事件。
 ### 发布管理操作
 - 发布草稿和获取发布信息
 - 删除发布内容
+
+### 通用接口
+
+只在 v2 节点中提供，v1 节点的资源列表中没有该资源。资源选择「通用接口」、操作选择「调用接口」，使用 **Wechat OfficialAccount API** 凭证调用节点尚未覆盖的公众号服务端接口。节点自动附加 access_token，与其他资源一样缓存 token，并在接口返回 40001、40014 或 42001 时刷新 token 后重放一次。接口返回的 JSON 原样作为输出；errcode 存在且不为 0 时按接口错误报错，展示 errcode 与 errmsg。
+
+| 配置项 | 说明 |
+| --- | --- |
+| 请求方法 | GET 或 POST，默认 GET，不支持表达式 |
+| 接口路径 | 必填，以 `/` 开头，例如 `/cgi-bin/ticket/getticket`，节点会把它拼接到凭证的「接口基础地址(BaseURL)」之后（默认 `https://api.weixin.qq.com`）；路径中可以带查询串，例如 `/cgi-bin/ticket/getticket?type=jsapi` |
+| 查询参数 | 可选，逐项填写「名称」与「值」。与路径查询串中的参数同名时以这里为准；名称为空的项会被跳过，值原样发送，包括空字符串 |
+| JSON 请求体 | 只在请求方法为 POST 时显示，填写一个 JSON 对象，以 JSON 原样发送，空值字段不会被剔除 |
+
+例如：
+
+- 获取 JS-SDK 的 jsapi_ticket：请求方法选 GET，接口路径填 `/cgi-bin/ticket/getticket`，查询参数添加名称 `type`、值 `jsapi`（等同于请求 `/cgi-bin/ticket/getticket?type=jsapi`）。
+- 生成带参数的临时二维码：请求方法选 POST，接口路径填 `/cgi-bin/qrcode/create`，JSON 请求体填 `{"expire_seconds":604800,"action_name":"QR_SCENE","action_info":{"scene":{"scene_id":123}}}`。
+
+使用限制：
+
+- **接口路径不能是完整地址**：填写 `https://...`、以 `//` 开头的地址，或者缺少开头的 `/` 时，节点在本地报错，不发起请求，确保 access_token 只会发往凭证中的接口基础地址。
+- **不要自行填写 access_token**：接口路径的查询串或查询参数中出现 `access_token`（不区分大小写）时，节点在本地报错，不发起请求。
+- **请求体必须是 JSON 对象**：请求体无法解析为 JSON，或者解析结果不是对象（例如数组）时，节点在本地报错，不发起请求。
+- **只支持 JSON 响应**：接口返回文件附件或非 JSON 内容时，节点报错，不输出二进制数据。下载文件请改用「素材管理」中的获取素材操作（获取临时素材、获取永久素材）。
+- **不提供「返回全部」**：需要翻页的接口，请在工作流中自行传入游标或偏移量。
+- **POST 接口会真实生效**：创建、修改、删除类接口会直接修改公众号数据，请先用测试号验证，再用于正式公众号。
+
+#### Custom API Call 与 HTTP Request
+
+n8n 会自动在 Wechat OfficialAccount 节点（v1、v2 都会）的资源下拉和每个操作下拉的末尾加上「Custom API Call」选项，这个选项无法隐藏。v2 节点中选中它并执行时，节点会报错并给出引导：资源选中 Custom API Call，或者在被动回复以外的资源中把操作选为 Custom API Call，提示改用「通用接口 - 调用接口」；在「被动回复」中把操作选为 Custom API Call，提示不支持。v1 节点中选中它并执行时会出现运行时错误（v1 的执行方式保持不变），请改用 v2 节点。
+
+不建议在 HTTP Request 节点中使用 **Wechat OfficialAccount API** 凭证：HTTP Request 只在 HTTP 401 时刷新凭证，而公众号的 access_token 失效时返回的是 HTTP 200 加 errcode 40001 或 42001。因此 access_token 失效后（约 2 小时过期，或同一 AppID 的其他系统以强制刷新模式获取稳定版 token，旧 token 约 5 分钟后失效）不会自动刷新，请求会持续失败。请改用「通用接口 - 调用接口」。
 
 ## 企业微信
 

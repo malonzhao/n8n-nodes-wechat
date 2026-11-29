@@ -24,7 +24,6 @@
   - `n8n-nodes-base/*-type-unsorted-items`：中文选项按业务顺序排列。
   - `n8n-nodes-base/node-param-default-wrong-for-limit`：默认值受接口约束。
   - `@n8n/community-nodes/credential-unnecessary-password`：仅 `WechatWorkMessagePushApi` 的 `key`。
-  - `@n8n/community-nodes/missing-paired-item`：仅公众号节点。
 - 确需新增豁免时，同步更新本清单，并在提交信息说明理由。
 
 ## 结构
@@ -38,6 +37,7 @@ nodes/<NodeName>/
   actions/<resource>/index.ts       操作选项与 description 汇总
   actions/<resource>/<operation>.operation.ts
 utils/                              两组节点共用代码
+utils/WechatExecutor.ts             两组节点共用的执行器与通用接口校验
 test/                               镜像源码目录
 ```
 
@@ -50,7 +50,7 @@ test/                               镜像源码目录
 
 新代码一律按企业微信的模式写。
 
-- `option.routing.request` 只声明 method、url 和 qs/body 的键名。取参、发请求、errcode 判定和 token 重放（40014/42001）交给执行器 `executeWechatWork`，不要改成纯 declarative。
+- `option.routing.request` 只声明 method、url 和 qs/body 的键名。取参、发请求、errcode 判定和 token 重放（企业微信 40014/42001，公众号另含 40001）交给共用执行器（企业微信 `executeWechatWork`、公众号 v2 `executeOfficialAccount`），不要改成纯 declarative。
 - 分发优先级为 `execute` > `buildRequest` > routing：
   - 简单请求只写 routing，参数 `name` 与接口字段同名；
   - 需要拆分列表、本地校验或组装嵌套 body 时，写 `buildRequest(ctx, itemIndex)`；
@@ -121,7 +121,7 @@ test/                               镜像源码目录
 
 - 不得更改：节点 `name`、凭证 `name`、参数 `name`、选项 `value`、webhook path。
 - `utils/*` 只做向后兼容的扩展，不改已有方法的签名和语义。
-- 公众号节点未经立项不得改变行为（包括只处理第 0 个 item），也不要迁到企业微信的执行器上。
+- 公众号节点 v1 执行路径冻结（包括只处理第 0 个 item），v2 与企业微信共用 `utils/WechatExecutor.ts`。
 - 新增依赖前先问，优先用 `n8n-workflow` 自带的工具和 Node 内置模块。
 - `package.json` 相对官方模板的以下偏离要保留：
   - `n8n.strict: false`；

@@ -1,18 +1,27 @@
+import { AllEntities, IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import {
-	AllEntities,
-	IExecuteFunctions,
-	INodeExecutionData,
-	INodeProperties,
-	INodePropertyOptions,
-} from 'n8n-workflow';
+	Operation as SharedOperation,
+	Resource as SharedResource,
+} from '../../utils/WechatExecutor';
 
-export interface Resource {
-	description: INodeProperties[];
-	execute?: (ctx: IExecuteFunctions) => Promise<INodeExecutionData[][]>;
+export type {
+	OperationExecute,
+	OperationResult,
+	Pagination,
+	RequestBuilder,
+} from '../../utils/WechatExecutor';
+
+/** v1 执行路径使用的执行函数，只处理第 0 个输入 item。 */
+export type LegacyExecute = (ctx: IExecuteFunctions) => Promise<INodeExecutionData[][]>;
+
+/** 公众号资源模块的导出，可带 v1 执行路径使用的 legacyExecute。 */
+export interface Resource extends SharedResource {
+	legacyExecute?: LegacyExecute;
 }
 
-export interface Operation extends Resource {
-	option: INodePropertyOptions;
+/** 公众号操作模块的导出，可带 v1 执行路径使用的 legacyExecute。 */
+export interface Operation extends SharedOperation {
+	legacyExecute?: LegacyExecute;
 }
 
 type NodeMap = {
@@ -26,6 +35,22 @@ type NodeMap = {
 		| 'replyComment'
 		| 'deleteReplyComment';
 
+	customerService:
+		| 'createSession'
+		| 'closeSession'
+		| 'getSession'
+		| 'getSessionList'
+		| 'getWaitingList'
+		| 'setSessionTyping'
+		| 'sendMessage'
+		| 'getMessageList'
+		| 'createAccount'
+		| 'updateAccount'
+		| 'deleteAccount'
+		| 'getAccounts'
+		| 'getOnlineAccounts'
+		| 'bindAccount';
+
 	draft:
 		| 'switchDraft'
 		| 'createDraft'
@@ -35,6 +60,8 @@ type NodeMap = {
 		| 'batchGetDraft'
 		| 'countDraft'
 		| 'getProductionDom';
+
+	generic: 'request';
 
 	material:
 		| 'createMaterial'
@@ -64,12 +91,12 @@ type NodeMap = {
 		| 'deletePublish';
 
 	response:
-		| 'textResponse'
-		| 'imageResponse'
-		| 'voiceResponse'
-		| 'videoResponse'
-		| 'musicResponse'
-		| 'newsResponse';
+		| 'respondText'
+		| 'respondImage'
+		| 'respondVoice'
+		| 'respondVideo'
+		| 'respondMusic'
+		| 'respondNews';
 
 	template:
 		| 'createTemplate'

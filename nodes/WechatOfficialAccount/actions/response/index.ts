@@ -7,6 +7,7 @@ import {
 } from 'n8n-workflow';
 import { getNodeParameters, obj2xml } from '../../../../utils/Helpers';
 import WechatCrypto from '../../../../utils/WechatCrypto';
+import { OperationResult } from '../../WechatOfficialAccount.type';
 import * as respondText from './respondText.operation';
 import * as respondImage from './respondImage.operation';
 import * as respondVoice from './respondVoice.operation';
@@ -71,7 +72,8 @@ const patchNodeParameters = (data: IDataObject): IDataObject => {
 	}
 };
 
-export const execute = async (ctx: IExecuteFunctions): Promise<INodeExecutionData[][]> => {
+/** v1 执行路径的被动回复：按第 0 个输入 item 应答 Trigger 回调并输出回复参数。 */
+export const legacyExecute = async (ctx: IExecuteFunctions): Promise<INodeExecutionData[][]> => {
 	const node = ctx.getNode();
 	const triggerNodeName = 'Wechat OfficialAccount Trigger';
 	const triggerNode = ctx
@@ -89,4 +91,14 @@ export const execute = async (ctx: IExecuteFunctions): Promise<INodeExecutionDat
 	}
 	ctx.sendResponse({ headers: { 'Content-Type': 'application/xml' }, statusCode: 200, body });
 	return [ctx.helpers.returnJsonArray({ ...nodeParameters, success: true })];
+};
+
+/** v2 执行路径的被动回复过渡实现：只为第 0 个输入 item 应答，其余 item 不产生输出。 */
+export const execute = async (
+	ctx: IExecuteFunctions,
+	itemIndex: number,
+): Promise<OperationResult> => {
+	if (itemIndex !== 0) return [];
+	const [[first]] = await legacyExecute(ctx);
+	return first.json;
 };
