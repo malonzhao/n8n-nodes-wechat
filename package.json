@@ -42,7 +42,7 @@
     "credentials": [
       "dist/credentials/WechatOfficialAccountApi.credentials.js",
       "dist/credentials/WechatWorkApi.credentials.js",
-      "dist/credentials/WechatWorkWebhookApi.credentials.js"
+      "dist/credentials/WechatWorkMessagePushApi.credentials.js"
     ],
     "nodes": [
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccount.node.js",

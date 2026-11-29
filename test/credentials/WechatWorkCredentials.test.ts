@@ -1,6 +1,9 @@
-import { IHttpRequestHelper } from 'n8n-workflow';
+import { IHttpRequestHelper, IHttpRequestOptions } from 'n8n-workflow';
 import { WechatWorkApi } from '../../credentials/WechatWorkApi.credentials';
-import { WechatWorkWebhookApi } from '../../credentials/WechatWorkWebhookApi.credentials';
+import {
+	normalizeMessagePushKey,
+	WechatWorkMessagePushApi,
+} from '../../credentials/WechatWorkMessagePushApi.credentials';
 
 const visible = (props: { type: string; name: string }[]) =>
 	props.filter((p) => p.type !== 'hidden').map((p) => p.name);
@@ -75,22 +78,109 @@ describe('Wechat Work API 凭证', () => {
 	});
 });
 
-describe('Wechat Work Webhook API 凭证', () => {
-	const cred = new WechatWorkWebhookApi();
+describe('Wechat Work Message Push API 凭证', () => {
+	const cred = new WechatWorkMessagePushApi();
+	const key = '693a91f6-7xxx-4bc4-97a0-0ec2sifa5aaa';
 
-	it('只有 key 一个字段，以密码框显示', () => {
-		expect(cred.displayName).toBe('Wechat Work Webhook API');
-		expect(cred.name).toBe('wechatWorkWebhookApi');
+	it('只有 key 一个字段，以密码框显示，说明写明获取入口、36 位格式与智能机器人区别', () => {
+		expect(cred.displayName).toBe('Wechat Work Message Push API');
+		expect(cred.name).toBe('wechatWorkMessagePushApi');
+		expect(cred.documentationUrl).toContain('99110');
 		expect(cred.properties.map((p) => p.name)).toEqual(['key']);
-		expect(cred.properties[0].typeOptions?.password).toBe(true);
-		expect(cred.properties[0].required).toBe(true);
+		const [prop] = cred.properties;
+		expect(prop.displayName).toBe('消息推送Key(Webhook Key)');
+		expect(prop.typeOptions?.password).toBe(true);
+		expect(prop.required).toBe(true);
+		expect(prop.description).toContain('「消息推送」');
+		expect(prop.description).toContain('36 位');
+		expect(prop.description).toContain('完整地址');
+		expect(prop.description).toContain('不是智能机器人的 BotID 或 Secret');
+		expect(JSON.stringify(cred.properties)).not.toContain('群机器人');
 	});
 
-	it('generic 鉴权把 key 注入 qs，且没有 preAuthentication', () => {
-		expect(cred.authenticate).toEqual({
-			type: 'generic',
-			properties: { qs: { key: '={{$credentials.key}}' } },
+	it.each([
+		['纯 key', key, key],
+		['完整 Webhook 地址', `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=${key}`, key],
+		[
+			'地址后还有其他参数',
+			`https://qyapi.weixin.qq.com/cgi-bin/webhook/send?debug=1&key=${key}&type=text#top`,
+			key,
+		],
+		['首尾空白与换行', `  \n${key}\t\n `, key],
+		['参数名以 key 结尾的其他参数', `https://example.com/send?appkey=wrong&key=${key}`, key],
+		['带引号的完整地址', `"https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=${key}"`, key],
+		['带引号的纯 key', `'${key}'`, key],
+		[
+			'整行 curl 命令',
+			`curl 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=${key}' -H 'Content-Type: application/json'`,
+			key,
+		],
+		[
+			'HTML 转义过的地址',
+			`https://qyapi.weixin.qq.com/cgi-bin/webhook/send?debug=1&amp;key=${key}`,
+			key,
+		],
+		[
+			'key= 后为空的地址',
+			'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=',
+			'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=',
+		],
+	])('normalizeMessagePushKey 处理%s', (_, input, expected) => {
+		expect(normalizeMessagePushKey(input)).toBe(expected);
+	});
+
+	it('normalizeMessagePushKey 对空值返回空字符串', () => {
+		expect(normalizeMessagePushKey(undefined)).toBe('');
+	});
+
+	it('authenticate 把提取出的 key 写入 qs，保留原有 qs 且不修改传入对象', async () => {
+		const requestOptions: IHttpRequestOptions = {
+			method: 'POST',
+			url: '/cgi-bin/webhook/upload_media',
+			qs: { type: 'file' },
+		};
+		const snapshot = JSON.parse(JSON.stringify(requestOptions));
+		const result = await cred.authenticate(
+			{ key: ` https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=${key}\n` },
+			requestOptions,
+		);
+		expect(result).toEqual({
+			method: 'POST',
+			url: '/cgi-bin/webhook/upload_media',
+			qs: { type: 'file', key },
 		});
+		expect(result).not.toBe(requestOptions);
+		expect(requestOptions).toEqual(snapshot);
+	});
+
+	it('authenticate 在原请求没有 qs 时也写入 key', async () => {
+		const result = await cred.authenticate({ key }, { url: '/cgi-bin/webhook/send' });
+		expect(result.qs).toEqual({ key });
+	});
+
+	it('没有 preAuthentication', () => {
 		expect((cred as unknown as Record<string, unknown>).preAuthentication).toBeUndefined();
+	});
+
+	it('凭证自带声明式 test：以空内容的文本消息调用发送接口', () => {
+		expect(cred.test.request).toEqual({
+			method: 'POST',
+			url: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send',
+			body: { msgtype: 'text', text: {} },
+		});
+	});
+
+	it('测试接口返回 93000 时判为失败并提示 key 来源，不覆盖其他 errcode', () => {
+		expect(cred.test.rules).toEqual([
+			{
+				type: 'responseSuccessBody',
+				properties: {
+					key: 'errcode',
+					value: 93000,
+					message:
+						'凭证测试失败：errcode=93000，key 无效。请填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID 或 Secret',
+				},
+			},
+		]);
 	});
 });

@@ -80,7 +80,8 @@ export class WechatWorkTrigger implements INodeType {
 		icon: 'file:WechatWork.svg',
 		group: ['trigger'],
 		version: 1,
-		description: '接收企业微信自建应用推送的消息与事件回调并触发工作流',
+		description:
+			'接收企业微信自建应用推送的消息与事件回调并触发工作流，不支持智能机器人 API 模式的回调',
 		activationMessage:
 			'把生产环境 Webhook URL 填写到企业微信后台自建应用「接收消息」的 URL 中，并填写与节点一致的 Token 与 EncodingAESKey。',
 		defaults: { name: 'Wechat Work Trigger' },

@@ -79,7 +79,9 @@ describe('Wechat Work Trigger 描述', () => {
 	});
 
 	it('说明文字描述企业微信回调，webhook path 为 wechat-work', () => {
-		expect(description.description).toContain('企业微信');
+		expect(description.description).toBe(
+			'接收企业微信自建应用推送的消息与事件回调并触发工作流，不支持智能机器人 API 模式的回调',
+		);
 		expect(description.activationMessage).toContain('企业微信');
 		expect(description.description).not.toMatch(/Server-Sent Events/);
 		expect(description.webhooks?.map((w) => [w.httpMethod, w.path, w.responseMode])).toEqual([

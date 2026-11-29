@@ -7,7 +7,7 @@
 ## ADDED Requirements
 
 ### Requirement: Trigger 配置项
-Wechat Work Trigger SHALL 提供必填的 Token、必填的 EncodingAESKey、「响应方式」选项（立即返回 / 被动回复，默认立即返回），以及可选的 `Wechat Work API` 凭证；节点说明文字 MUST 描述企业微信回调，不得沿用无关描述。
+Wechat Work Trigger SHALL 提供必填的 Token、必填的 EncodingAESKey、「响应方式」选项（立即返回 / 被动回复，默认立即返回），以及可选的 `Wechat Work API` 凭证；节点说明文字 MUST 描述企业微信自建应用回调，并注明不支持智能机器人 API 模式的回调，不得沿用无关描述。
 
 #### Scenario: 默认配置
 - **WHEN** 用户把 Wechat Work Trigger 拖入画布

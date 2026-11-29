@@ -12,7 +12,7 @@ import {
 import {
 	isPlainObject,
 	pruneEmpty,
-	WEBHOOK_CREDENTIAL,
+	MESSAGE_PUSH_CREDENTIAL,
 	wechatWorkRequest,
 } from '../../GenericFunctions';
 
@@ -36,10 +36,10 @@ export type MessageBuilder = (
 ) => Promise<BuiltMessage>;
 
 export const option: INodePropertyOptions = {
-	name: '发送消息',
-	value: 'sendBotMessage',
-	action: '发送群机器人消息',
-	description: '通过群机器人向群聊推送消息，每个机器人每分钟最多发送 20 条',
+	name: '推送群消息',
+	value: 'sendMessage',
+	action: '推送群消息',
+	description: '通过内部群聊中的「消息推送」向该群发送消息，每个消息推送每分钟最多发送 20 条',
 };
 
 const properties: INodeProperties[] = [
@@ -68,7 +68,7 @@ const properties: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: { show: { msgtype: ['text', 'markdown', 'markdown_v2'] } },
-		hint: '文本最长 2048 字节，Markdown 与 MarkdownV2 最长 4096 字节，必须是 UTF-8 编码',
+		hint: '文本最长 2048 字节，Markdown 与 MarkdownV2 最长 4096 字节，必须是 UTF-8 编码；MarkdownV2 不支持 <@userid> 与字体颜色',
 	},
 	{
 		displayName: '@ 成员 UserID 列表',
@@ -163,7 +163,7 @@ const properties: INodeProperties[] = [
 		default: 'data',
 		required: true,
 		displayOptions: { show: { msgtype: ['file', 'voice'], mediaSource: ['binary'] } },
-		hint: '填写左侧输入面板中文件所在的二进制字段名，默认为 "data"；执行时先上传再发送，文件不超过 20MB，语音不超过 2MB 且只支持 AMR 格式',
+		hint: '填写左侧输入面板中文件所在的二进制字段名，默认为 "data"；执行时先上传再发送，文件不超过 20MB；语音只支持 AMR 格式，不超过 2MB 且播放长度不超过 60 秒',
 	},
 	{
 		displayName: '媒体文件ID',
@@ -172,7 +172,7 @@ const properties: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: { show: { msgtype: ['file', 'voice'], mediaSource: ['mediaId'] } },
-		hint: '通过群机器人上传文件接口获得的 media_id，有效期 3 天',
+		hint: '只能使用同一个消息推送上传得到的 media_id，3 天内有效；「素材管理」上传得到的 media_id 不能用于消息推送',
 	},
 	{
 		displayName: '模板卡片内容',
@@ -181,12 +181,12 @@ const properties: INodeProperties[] = [
 		default: '{}',
 		required: true,
 		displayOptions: { show: { msgtype: ['template_card'] } },
-		hint: '填写 template_card 对象的 JSON，需包含 card_type 等字段，原样发送，格式见企业微信群机器人文档',
+		hint: '填写 template_card 对象的 JSON，原样发送；card_type 只支持 text_notice（文本通知）与 news_notice（图文展示），格式见企业微信「消息推送配置说明」',
 	},
 ];
 
 export const description: INodeProperties[] = updateDisplayOptions(
-	{ show: { resource: ['webhook'], operation: ['sendBotMessage'] } },
+	{ show: { resource: ['messagePush'], operation: ['sendMessage'] } },
 	properties,
 );
 
@@ -210,7 +210,7 @@ const readBinary = async (ctx: IExecuteFunctions, itemIndex: number, field: stri
 	return { metadata, buffer };
 };
 
-/** 把二进制字段上传到群机器人文件接口并返回 media_id。 */
+/** 把二进制字段上传到消息推送文件接口并返回 media_id。 */
 const uploadMedia = async (
 	ctx: IExecuteFunctions,
 	itemIndex: number,
@@ -233,10 +233,10 @@ const uploadMedia = async (
 			headers: form.getHeaders(),
 			body: form,
 		},
-		{ credentialType: WEBHOOK_CREDENTIAL, itemIndex },
+		{ credentialType: MESSAGE_PUSH_CREDENTIAL, itemIndex },
 	);
 	if (!json.media_id) {
-		throw new NodeOperationError(ctx.getNode(), '群机器人上传文件接口未返回 media_id', {
+		throw new NodeOperationError(ctx.getNode(), '消息推送上传文件接口未返回 media_id', {
 			itemIndex,
 		});
 	}
@@ -352,7 +352,7 @@ const BUILDERS: Record<string, MessageBuilder> = {
 	template_card: buildTemplateCard,
 };
 
-/** 按消息类型构造请求体并调用群机器人发送接口。 */
+/** 按消息类型构造请求体并调用消息推送发送接口。 */
 export const execute = async (ctx: IExecuteFunctions, itemIndex: number): Promise<IDataObject> => {
 	const msgtype = ctx.getNodeParameter('msgtype', itemIndex) as string;
 	const build = BUILDERS[msgtype];
@@ -363,7 +363,7 @@ export const execute = async (ctx: IExecuteFunctions, itemIndex: number): Promis
 	const { json } = await wechatWorkRequest(
 		ctx,
 		{ method: 'POST', url: '/cgi-bin/webhook/send', body: { msgtype, [msgtype]: payload } },
-		{ credentialType: WEBHOOK_CREDENTIAL, itemIndex },
+		{ credentialType: MESSAGE_PUSH_CREDENTIAL, itemIndex },
 	);
 	return { ...json, ...output };
 };

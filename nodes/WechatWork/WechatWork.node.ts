@@ -30,9 +30,9 @@ export class WechatWork implements INodeType {
 		outputs: [NodeConnectionTypes.Main],
 		credentials: [
 			{
-				name: 'wechatWorkWebhookApi',
+				name: 'wechatWorkMessagePushApi',
 				required: true,
-				displayOptions: { show: { resource: ['webhook'] } },
+				displayOptions: { show: { resource: ['messagePush'] } },
 			},
 			{
 				name: 'wechatWorkApi',
@@ -45,11 +45,11 @@ export class WechatWork implements INodeType {
 				displayName: '资源(Resource)',
 				name: 'resource',
 				type: 'options',
-				default: 'webhook',
+				default: 'messagePush',
 				noDataExpression: true,
 				// eslint-disable-next-line n8n-nodes-base/node-param-options-type-unsorted-items
 				options: [
-					{ name: '消息推送（群机器人）', value: 'webhook' },
+					{ name: '消息推送（原群机器人）', value: 'messagePush' },
 					{ name: '应用消息', value: 'message' },
 					{ name: '素材管理', value: 'media' },
 					{ name: '客户联系', value: 'customer' },

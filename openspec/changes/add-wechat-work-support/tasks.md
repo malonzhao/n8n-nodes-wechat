@@ -17,7 +17,9 @@
 - [x] 2.6 重写 `WechatWork.node.ts`：execute 改为调用执行器；资源改为 `webhook`、`message`、`media`、`customer`、`response`；`credentials` 按资源用 displayOptions 切换（D4）；验证：`npm run build`、`npm run lint` 通过，在本地 n8n 中切换资源时凭证选择框随之变化，`response` 资源不要求凭证
 - [x] 2.7 README 增加「企业微信」章节的凭证部分：corpid、Secret、AgentId 的获取位置，可信 IP 配置与 60020 说明，客户联系 Secret 的说明，群机器人 key 的获取；验证：README 中出现以上内容，且字段名与凭证表单一致
 
-## 3. 消息推送（群机器人）（spec: wechat-work/webhook-message）
+## 3. 消息推送（原群机器人）（spec: wechat-work/message-push）
+
+本节的文件名、资源值与操作值已由第 8 节更名，以第 8 节为准。
 
 - [x] 3.1 把 `actions/message/sendBotMessage.operation.ts` 迁移到 `actions/webhook/`，资源值改为 `webhook`；实现文本消息（含 mentioned_list、mentioned_mobile_list，未填写时不出现）以及 Markdown、MarkdownV2；修正错误的说明文字；验证：单元测试断言三种类型的请求体，以及未填写提醒列表时请求体中没有这两个字段
 - [x] 3.2 实现图片消息：读取二进制字段，计算 base64 与 md5，超过 2MB 或字段不存在时在本地报错；验证：单元测试用固定图片 Buffer 断言 md5/base64 正确，3MB Buffer 与缺失字段两种情况都报错且不发请求
@@ -63,6 +65,18 @@
 - [x] 7.1 全量检查：`npm run build`、`npm run lint`、`npx eslint -c .eslintrc.prepublish.js nodes credentials package.json`、`npm test` 全部通过；验证：记录各命令的退出码
 - [x] 7.2 在本地 n8n 中回归公众号：执行一个公众号接口操作，然后在同一进程中执行一个企业微信接口操作，再执行一次公众号操作，三次都成功；验证：记录三次执行结果，证明 D1 已消除串用
 - [x] 7.3 不手动修改版本号（由 CI 按 `feat` 提交自动升到 1.1.0，见 design Migration Plan）；README 的「下一步」去掉"新增企业微信支持"，并在简介中注明支持企业微信；验证：`npm pack --dry-run` 输出中包含两个企业微信凭证与两个企业微信节点
+
+## 8. 消息推送更名与配置引导（spec: wechat-work/message-push、wechat-work/credentials、wechat-work/callback）
+
+- [x] 8.1 按 design D4 重命名内部标识：凭证改为 `credentials/WechatWorkMessagePushApi.credentials.ts`（类 `WechatWorkMessagePushApi`，name `wechatWorkMessagePushApi`，displayName `Wechat Work Message Push API`），更新 `package.json` 的 `n8n.credentials`；`actions/webhook/` 改为 `actions/messagePush/`，资源值 `messagePush`，操作值 `sendMessage`；常量 `WEBHOOK_CREDENTIAL` 改为 `MESSAGE_PUSH_CREDENTIAL`；测试同步改名；删除 `dist/` 中旧的凭证与 actions 产物；验证：`npm run build`、`npm run lint`、`npm test` 通过，`grep -rn "wechatWorkWebhookApi\|WechatWorkWebhookApi\|sendBotMessage\|WEBHOOK_CREDENTIAL\|'webhook'" nodes credentials test package.json` 无结果
+- [x] 8.2 统一用户可见文字：资源显示「消息推送（原群机器人）」，操作 action「推送群消息」，操作说明与错误信息改用「消息推送」；凭证字段显示「消息推送Key(Webhook Key)」，说明写明获取入口、36 位格式、不是智能机器人的 BotID 或 Secret；验证：`grep -rn "群机器人" nodes credentials` 只剩「原群机器人」
+- [x] 8.3 实现 `normalizeMessagePushKey` 与函数式 `authenticate`（design D4）；验证：单元测试覆盖纯 key、完整 Webhook 地址、地址后还有其他参数、首尾空白与换行四种输入，并断言 `authenticate` 把提取结果写入 qs 的 `key`
+- [x] 8.4 为消息推送凭证增加声明式 `test`（design D4）；验证：单元测试断言请求方法、地址、body 与 93000 规则；本地 n8n 中正确 key 测试通过且群里没有新消息，错误 key 测试失败并显示 93000 的说明
+- [x] 8.5 errcode 提示表新增 93000（仅消息推送凭证），45009 改用「消息推送」措辞（design D11）；验证：单元测试断言 93000 提示只在消息推送凭证下出现，用应用凭证请求返回 93000 时不带该提示
+- [x] 8.6 补充参数说明：markdown_v2 不支持 `<@userid>` 与字体颜色，语音不超过 60 秒，模板卡片只支持 text_notice 与 news_notice，媒体文件ID 只能使用同一个消息推送上传得到的 media_id；Trigger 说明注明不支持智能机器人 API 模式；验证：单元测试断言这些说明文字出现在对应参数中
+- [x] 8.7 README 更新凭证与消息推送章节：新名称、获取入口、36 位格式、可粘贴完整地址、凭证测试、93000 排查、media_id 来源限制、不支持智能机器人；验证：README 中不再出现「添加群机器人」，出现新的获取入口
+- [x] 8.8 本地 n8n 实测：把本地已有的消息推送凭证迁移到新类型，以新资源值发送一条文本消息，在 key 字段粘贴完整 Webhook 地址后再发送一条，凭证测试的通过与失败两种情况；验证：记录各项结果
+- [ ] 8.9 根据用户在群里对 @ 成员提醒的实测结果，更新 @ 成员两个字段的说明文字（design Open Questions）；验证：说明文字与实测结果一致
 
 ## Workflow follow-up
 

@@ -12,7 +12,7 @@ import {
 	buildTemplateCard,
 	MessageBuilder,
 	splitList,
-} from '../webhook/sendBotMessage.operation';
+} from '../messagePush/sendMessage.operation';
 
 /** 接收范围参数名与请求字段名。 */
 const RECEIVER_FIELDS = ['touser', 'toparty', 'totag'] as const;

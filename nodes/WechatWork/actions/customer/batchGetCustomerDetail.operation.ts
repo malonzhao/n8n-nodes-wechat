@@ -7,7 +7,7 @@ import {
 	updateDisplayOptions,
 } from 'n8n-workflow';
 import { pruneEmpty } from '../../GenericFunctions';
-import { splitList } from '../webhook/sendBotMessage.operation';
+import { splitList } from '../messagePush/sendMessage.operation';
 import { cursorPagination, pageProperties, readPageParams } from './pagination';
 
 /** 单次请求允许的成员 UserID 数量上限。 */

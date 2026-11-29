@@ -12,19 +12,21 @@ const credentialsFor = (resource: string) =>
 		.map((c) => c.name);
 
 describe('Wechat Work 节点描述', () => {
-	it('资源下拉包含 webhook、message、media、customer 与 response', () => {
+	it('资源下拉包含 messagePush、message、media、customer 与 response', () => {
+		expect(resourceProp.default).toBe('messagePush');
 		expect((resourceProp.options as { value: string; name: string }[]).map((o) => o.value)).toEqual(
-			['webhook', 'message', 'media', 'customer', 'response'],
+			['messagePush', 'message', 'media', 'customer', 'response'],
 		);
 		const names = Object.fromEntries(
 			(resourceProp.options as { value: string; name: string }[]).map((o) => [o.value, o.name]),
 		);
+		expect(names.messagePush).toBe('消息推送（原群机器人）');
 		expect(names.message).toBe('应用消息');
 		expect(names.media).toBe('素材管理');
 	});
 
-	it('按资源切换凭证：webhook 用群机器人凭证，message/media/customer 用 API 凭证，response 不需要凭证', () => {
-		expect(credentialsFor('webhook')).toEqual(['wechatWorkWebhookApi']);
+	it('按资源切换凭证：messagePush 用消息推送凭证，message/media/customer 用 API 凭证，response 不需要凭证', () => {
+		expect(credentialsFor('messagePush')).toEqual(['wechatWorkMessagePushApi']);
 		expect(credentialsFor('message')).toEqual(['wechatWorkApi']);
 		expect(credentialsFor('media')).toEqual(['wechatWorkApi']);
 		expect(credentialsFor('customer')).toEqual(['wechatWorkApi']);
@@ -45,14 +47,20 @@ describe('Wechat Work 节点描述', () => {
 		},
 	);
 
-	it('群机器人操作已迁到 webhook 资源', () => {
+	it('消息推送资源只有「推送群消息」一个操作', () => {
 		const operation = description.properties.find(
 			(p) =>
 				p.name === 'operation' &&
-				(p.displayOptions?.show?.resource as string[])?.includes('webhook'),
+				(p.displayOptions?.show?.resource as string[])?.includes('messagePush'),
 		);
-		expect((operation?.options as { value: string }[]).map((o) => o.value)).toEqual([
-			'sendBotMessage',
+		expect(operation?.default).toBe('sendMessage');
+		expect(operation?.options).toEqual([
+			{
+				name: '推送群消息',
+				value: 'sendMessage',
+				action: '推送群消息',
+				description: '通过内部群聊中的「消息推送」向该群发送消息，每个消息推送每分钟最多发送 20 条',
+			},
 		]);
 	});
 
@@ -109,27 +117,27 @@ describe('Wechat Work 节点执行', () => {
 	});
 });
 
-describe('群机器人 key 只来自凭证', () => {
-	it('群机器人操作没有 key 节点参数，请求参数中也没有来自节点参数的 key', async () => {
-		const webhookProps = description.properties.filter((p) =>
-			(p.displayOptions?.show?.resource as string[])?.includes('webhook'),
+describe('消息推送 key 只来自凭证', () => {
+	it('消息推送操作没有 key 节点参数，请求参数中也没有来自节点参数的 key', async () => {
+		const messagePushProps = description.properties.filter((p) =>
+			(p.displayOptions?.show?.resource as string[])?.includes('messagePush'),
 		);
-		expect(webhookProps.map((p) => p.name)).not.toContain('key');
+		expect(messagePushProps.map((p) => p.name)).not.toContain('key');
 
 		const { ctx, httpRequestWithAuthentication } = createFakeContext({
 			parameters: {
-				resource: 'webhook',
-				operation: 'sendBotMessage',
+				resource: 'messagePush',
+				operation: 'sendMessage',
 				key: 'LEAKED-KEY',
 				msgtype: 'text',
 				content: 'hi',
 			},
-			credentials: { wechatWorkWebhookApi: { key: 'K' } },
+			credentials: { wechatWorkMessagePushApi: { key: 'K' } },
 		});
 		httpRequestWithAuthentication.mockResolvedValue({ errcode: 0, errmsg: 'ok' });
 		await node.execute.call(ctx);
 		const [type, options] = httpRequestWithAuthentication.mock.calls[0];
-		expect(type).toBe('wechatWorkWebhookApi');
+		expect(type).toBe('wechatWorkMessagePushApi');
 		expect(options.qs ?? {}).not.toHaveProperty('key');
 		expect(JSON.stringify(options)).not.toContain('LEAKED-KEY');
 		expect(options.body).toEqual({ msgtype: 'text', text: { content: 'hi' } });

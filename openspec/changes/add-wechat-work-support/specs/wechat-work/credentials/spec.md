@@ -66,23 +66,38 @@
 - **WHEN** 节点以 n8n-node dev 等本地开发方式加载，用户对正确的凭证点击测试
 - **THEN** 界面提示凭证可用，而不是提示找不到测试函数
 
-### Requirement: 群机器人凭证
-系统 SHALL 提供 `Wechat Work Webhook API` 凭证，仅包含以密文形式录入的群机器人 key；使用该凭证的请求 MUST 只以 key 鉴权，不得调用 gettoken，也不得要求 corpid 或 corpsecret。
+### Requirement: 消息推送凭证
+系统 SHALL 提供 `Wechat Work Message Push API` 凭证，仅包含以密文形式录入的消息推送 key；字段说明 MUST 写明获取入口（内部群聊 → 右上角 ··· → 消息推送 → 点击对应消息推送 → Webhook 地址）与 36 位格式，并注明不是智能机器人的 BotID 或 Secret。用户填入完整 Webhook 地址或带首尾空白的 key 时，系统 MUST 自动提取 `key=` 之后的部分并去掉空白。使用该凭证的请求 MUST 只以 key 鉴权，不得调用 gettoken，也不得要求 corpid 或 corpsecret。
 
-#### Scenario: 录入群机器人 key
-- **WHEN** 用户新建 `Wechat Work Webhook API` 凭证
-- **THEN** 表单只有 key 一个字段，以密码框显示
+#### Scenario: 录入消息推送 key
+- **WHEN** 用户新建 `Wechat Work Message Push API` 凭证
+- **THEN** 表单只有「消息推送Key(Webhook Key)」一个字段，以密码框显示，说明中包含获取入口与 36 位格式
+
+#### Scenario: 粘贴完整 Webhook 地址
+- **WHEN** 用户在 key 字段中填入 `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=693a91f6-7xxx-4bc4-97a0-0ec2sifa5aaa`
+- **THEN** 请求中的 key 参数为 `693a91f6-7xxx-4bc4-97a0-0ec2sifa5aaa`
 
 #### Scenario: key 不落入工作流
-- **WHEN** 用户导出包含群机器人操作的工作流 JSON
+- **WHEN** 用户导出包含消息推送操作的工作流 JSON
 - **THEN** 导出内容中不包含 key 明文
 
-### Requirement: 按资源选择凭证
-Wechat Work 节点 SHALL 根据所选资源要求对应凭证：「消息推送（群机器人）」只要求 `Wechat Work Webhook API` 凭证，其余资源只要求 `Wechat Work API` 凭证；「被动回复」资源两者都不要求。
+### Requirement: 消息推送凭证测试
+系统 SHALL 为 `Wechat Work Message Push API` 凭证提供测试功能：以内容为空的文本消息调用消息推送发送接口，企业微信因内容为空拒绝（errcode 44004）时视为凭证可用；返回 errcode 93000 时 MUST 判为失败并说明 key 无效的常见原因。测试 MUST 不向群聊发出任何消息，并且在以 npm 包安装和以本地开发方式加载节点时都可用。
 
-#### Scenario: 选择群机器人资源
-- **WHEN** 用户在 Wechat Work 节点中选择「消息推送（群机器人）」
-- **THEN** 节点只显示并要求 `Wechat Work Webhook API` 凭证
+#### Scenario: 测试通过
+- **WHEN** 用户填写正确的 key 并点击测试
+- **THEN** 界面提示凭证可用，群聊中没有出现新消息
+
+#### Scenario: key 无效
+- **WHEN** 用户填写了智能机器人的 Secret 等无效值并点击测试，接口返回 errcode 93000
+- **THEN** 界面提示测试失败，说明 errcode 93000 并提示应填写消息推送 Webhook 地址中 `key=` 之后的 36 位字符
+
+### Requirement: 按资源选择凭证
+Wechat Work 节点 SHALL 根据所选资源要求对应凭证：「消息推送（原群机器人）」只要求 `Wechat Work Message Push API` 凭证，其余资源只要求 `Wechat Work API` 凭证；「被动回复」资源两者都不要求。
+
+#### Scenario: 选择消息推送资源
+- **WHEN** 用户在 Wechat Work 节点中选择「消息推送（原群机器人）」
+- **THEN** 节点只显示并要求 `Wechat Work Message Push API` 凭证
 
 #### Scenario: 选择应用消息资源
 - **WHEN** 用户选择「应用消息」

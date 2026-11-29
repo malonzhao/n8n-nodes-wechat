@@ -19,8 +19,8 @@ export const BASE_URL = 'https://qyapi.weixin.qq.com';
 /** 自建应用凭证类型名。 */
 export const API_CREDENTIAL = 'wechatWorkApi';
 
-/** 群机器人凭证类型名。 */
-export const WEBHOOK_CREDENTIAL = 'wechatWorkWebhookApi';
+/** 消息推送凭证类型名。 */
+export const MESSAGE_PUSH_CREDENTIAL = 'wechatWorkMessagePushApi';
 
 /** 触发强制刷新 access_token 并重放一次的 errcode。 */
 export const TOKEN_INVALID_ERRCODES = [40014, 42001];
@@ -38,9 +38,13 @@ export interface ErrcodeHint extends ErrcodeSource {
 
 /** 常见 errcode 对应的排查提示，只在匹配的凭证类型与资源下生效。 */
 export const ERRCODE_HINTS: Record<number, ErrcodeHint> = {
+	93000: {
+		credentialType: MESSAGE_PUSH_CREDENTIAL,
+		hint: 'key 无效：请填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID、Secret、Token 或 EncodingAESKey；如果 key 无误，请确认该消息推送没有被移出群聊或停用',
+	},
 	45009: {
-		credentialType: WEBHOOK_CREDENTIAL,
-		hint: '接口调用频率超过限制：每个群机器人每分钟最多发送 20 条消息，请降低发送频率后重试',
+		credentialType: MESSAGE_PUSH_CREDENTIAL,
+		hint: '接口调用频率超过限制：每个消息推送每分钟最多发送 20 条消息，请降低发送频率后重试',
 	},
 	48002: {
 		resource: 'customer',
@@ -61,7 +65,7 @@ export type RequestOptionsSource =
 
 /** 资源名到凭证类型的映射，未列出的资源不需要凭证。 */
 const RESOURCE_CREDENTIALS: Record<string, string> = {
-	webhook: WEBHOOK_CREDENTIAL,
+	messagePush: MESSAGE_PUSH_CREDENTIAL,
 	message: API_CREDENTIAL,
 	media: API_CREDENTIAL,
 	customer: API_CREDENTIAL,
@@ -209,11 +213,15 @@ export const wechatWorkRequest = async (
 ): Promise<INodeExecutionData> => {
 	const buildOptions = async () => (typeof source === 'function' ? await source() : source);
 	let result: INodeExecutionData;
-	if (credentialType === WEBHOOK_CREDENTIAL) {
-		const body = await ctx.helpers.httpRequestWithAuthentication.call(ctx, WEBHOOK_CREDENTIAL, {
-			...BASE_REQUEST_OPTIONS,
-			...(await buildOptions()),
-		});
+	if (credentialType === MESSAGE_PUSH_CREDENTIAL) {
+		const body = await ctx.helpers.httpRequestWithAuthentication.call(
+			ctx,
+			MESSAGE_PUSH_CREDENTIAL,
+			{
+				...BASE_REQUEST_OPTIONS,
+				...(await buildOptions()),
+			},
+		);
 		result = { json: (body ?? {}) as IDataObject };
 	} else {
 		const { httpClient, credentials } = await createHttpClient(ctx, credentialType);
