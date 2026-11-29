@@ -80,6 +80,7 @@ export class WechatWorkTrigger implements INodeType {
 		icon: 'file:WechatWork.svg',
 		group: ['trigger'],
 		version: 1,
+		subtitle: '={{$parameter["responseMode"] === "passive" ? "被动回复" : "立即返回"}}',
 		description:
 			'接收企业微信自建应用推送的消息与事件回调并触发工作流，不支持智能机器人 API 模式的回调',
 		activationMessage:

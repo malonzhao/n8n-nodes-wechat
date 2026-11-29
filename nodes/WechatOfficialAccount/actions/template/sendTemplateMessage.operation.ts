@@ -88,7 +88,7 @@ export const description: INodeProperties[] = updateDisplayOptions(
 export const execute = async (ctx: IExecuteFunctions): Promise<INodeExecutionData[][]> => {
 	let requestOptions = option.routing!.request as IHttpRequestOptions;
 	const nodeParameters = getNodeParameters(ctx);
-	nodeParameters.data = JSON.parse(nodeParameters.data);
+	nodeParameters.data = JSON.parse(nodeParameters.data as string);
 	let { qs = {}, body = {} } = requestOptions;
 	qs = Object.keys(qs).reduce((p, c) => ({ ...p, [c]: nodeParameters[c] }), {});
 	body = Object.keys(body as object).reduce((p, c) => ({ ...p, [c]: nodeParameters[c] }), {});

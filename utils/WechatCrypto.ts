@@ -135,7 +135,7 @@ export default class {
 	 */
 	static encrypt(text: string, encodingAESKey: string, appId: string = '') {
 		// 解析并验证AES密钥
-		let key = Buffer.from(encodingAESKey + '=', 'base64');
+		const key = Buffer.from(encodingAESKey + '=', 'base64');
 		if (key.length !== 32) throw new Error('encodingAESKey invalid');
 		const iv = key.subarray(0, 16);
 		// 生成随机字符串和消息长度标识

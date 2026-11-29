@@ -1,42 +1,42 @@
-import { IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
-import { js2xml, xml2js } from 'xml-js';
+import { IDataObject, IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
+import { ElementCompact, Options, js2xml, xml2js } from 'xml-js';
 import FormData from 'form-data';
 import mime from 'mime';
 /**
  * 将对象转换为XML格式字符串
  */
-export const obj2xml = (obj: any, options: Record<string, any> = {}): string => {
+export const obj2xml = (obj: ElementCompact, options: Options.JS2XML = {}): string => {
 	return js2xml(obj, {
 		compact: true,
-		textFn: (v: any, _, o: any) => (typeof o === 'string' ? `<![CDATA[${v}]]>` : v),
+		textFn: (v: string, _, o: unknown) => (typeof o === 'string' ? `<![CDATA[${v}]]>` : v),
 		...options,
 	});
 };
 /**
  * 将XML格式字符串转成成对象
  */
-export const xml2obj = (xml: string, options: Record<string, any> = {}): any => {
+export const xml2obj = (xml: string, options: Options.XML2JS = {}): ElementCompact => {
 	return xml2js(xml, {
 		compact: true,
 		textFn: (v) => {
 			return !isNaN(Number(v)) ? Number(v) : ['true', 'false'].includes(v) ? v === 'true' : v;
 		},
 		...options,
-	});
+	}) as ElementCompact;
 };
 /**
  * 缩减同名数组冗余层级
  * @param obj
  */
-export const flattenSameKeyArrays = (obj: any): any => {
+export const flattenSameKeyArrays = (obj: unknown): unknown => {
 	// 处理数组：递归处理每个元素
 	if (Array.isArray(obj)) return obj.map((item) => flattenSameKeyArrays(item));
 	// 处理对象：递归处理每个属性
 	if (typeof obj === 'object' && obj !== null) {
-		const result: Record<string, any> = {};
+		const result: Record<string, unknown> = {};
 		for (const key in obj) {
 			if (Object.prototype.hasOwnProperty.call(obj, key)) {
-				let value = flattenSameKeyArrays(obj[key]);
+				const value = flattenSameKeyArrays((obj as IDataObject)[key]) as IDataObject;
 				// 检查是否满足缩减条件：
 				// 1. 值是非数组对象
 				// 2. 对象只有一个属性
@@ -61,26 +61,33 @@ export const flattenSameKeyArrays = (obj: any): any => {
 	return obj;
 };
 
-export const getNodeParameters = (ctx: IExecuteFunctions, itemIndex = 0): Record<string, any> => {
+export const getNodeParameters = (ctx: IExecuteFunctions, itemIndex = 0): IDataObject => {
 	const result = Object.keys(ctx.getNode().parameters)
 		.filter((k) => !['resource', 'operation'].includes(k))
 		.reduce((p, c) => ({ ...p, [c]: ctx.getNodeParameter(c, itemIndex) }), {});
-	return flattenSameKeyArrays(result);
+	return flattenSameKeyArrays(result) as IDataObject;
 };
 
-export const buildUploadOptions = async (ctx: IExecuteFunctions, reqOptions: IHttpRequestOptions, itemIndex = 0) => {
+export const buildUploadOptions = async (
+	ctx: IExecuteFunctions,
+	reqOptions: IHttpRequestOptions,
+	itemIndex = 0,
+) => {
 	if (!reqOptions?.body || !Object.prototype.toString.call(reqOptions.body).includes('Object')) {
 		return reqOptions;
 	}
 	const formData = new FormData();
-	for (let k of Object.keys(reqOptions.body)) {
-		let v = (reqOptions.body as Record<string, any>)[k];
+	for (const k of Object.keys(reqOptions.body)) {
+		const v = (reqOptions.body as IDataObject)[k];
 		if (k.endsWith('BINARY_PROPERTY_NAME')) {
 			const fileField = k.replace('BINARY_PROPERTY_NAME', '');
-			let { mimeType: contentType, fileName: filename, fileExtension } = ctx.helpers.assertBinaryData(itemIndex, v);
-			const binaryData: Buffer = await ctx.helpers.getBinaryDataBuffer(itemIndex, v)
-			if (!fileExtension) fileExtension = mime.getExtension(contentType) || ''
-			if (fileExtension) filename = filename?.replace(`.${fileExtension}`, '') + `.${fileExtension}`
+			const binaryMeta = ctx.helpers.assertBinaryData(itemIndex, v as string);
+			const contentType = binaryMeta.mimeType;
+			let { fileName: filename, fileExtension } = binaryMeta;
+			const binaryData: Buffer = await ctx.helpers.getBinaryDataBuffer(itemIndex, v as string);
+			if (!fileExtension) fileExtension = mime.getExtension(contentType) || '';
+			if (fileExtension)
+				filename = filename?.replace(`.${fileExtension}`, '') + `.${fileExtension}`;
 			formData.append(fileField, binaryData, { contentType, filename });
 		} else {
 			formData.append(k, JSON.stringify(v));

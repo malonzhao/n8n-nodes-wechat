@@ -73,7 +73,8 @@ export const BINARY_PROPERTY_SUFFIX = 'BINARY_PROPERTY_NAME';
 
 /** 请求选项，或每次调用都返回新请求选项的构造函数。 */
 export type RequestOptionsSource =
-	IHttpRequestOptions | (() => IHttpRequestOptions | Promise<IHttpRequestOptions>);
+	| IHttpRequestOptions
+	| (() => IHttpRequestOptions | Promise<IHttpRequestOptions>);
 
 /** 资源名到凭证类型的映射，未列出的资源不需要凭证。 */
 const RESOURCE_CREDENTIALS: Record<string, string> = {
@@ -185,7 +186,7 @@ export const parseDispositionFileName = (contentDisposition: string): string => 
 	if (decodedExtended !== undefined) return decodedExtended;
 	const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(contentDisposition);
 	const raw = (plain?.[1] ?? plain?.[2] ?? '').trim();
-	if (!/^[\x00-\xff]*$/.test(raw)) return raw;
+	if (/[\u0100-\uffff]/.test(raw)) return raw;
 	const utf8 = Buffer.from(raw, 'latin1').toString('utf8');
 	return utf8.includes('�') ? raw : utf8;
 };
@@ -447,8 +448,9 @@ export const executeWechatWork = async (
 				returnData.push({ json, pairedItem: { item: i } });
 				continue;
 			}
-			if (error instanceof NodeApiError || error instanceof NodeOperationError) throw error;
-			throw new NodeOperationError(ctx.getNode(), error, { itemIndex: i });
+			throw error instanceof NodeApiError || error instanceof NodeOperationError
+				? error
+				: new NodeOperationError(ctx.getNode(), error, { itemIndex: i });
 		}
 	}
 	return [returnData];

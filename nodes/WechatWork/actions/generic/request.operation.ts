@@ -7,6 +7,7 @@ import {
 	INodeProperties,
 	INodePropertyOptions,
 	jsonParse,
+	NodeApiError,
 	NodeOperationError,
 	updateDisplayOptions,
 } from 'n8n-workflow';
@@ -200,7 +201,9 @@ export const execute = async (
 				description: `${NON_JSON_RESPONSE_MESSAGE}，${error.description}；${MEDIA_GUIDE}`,
 			});
 		}
-		throw error;
+		throw error instanceof NodeApiError || error instanceof NodeOperationError
+			? error
+			: new NodeOperationError(ctx.getNode(), error as Error, { itemIndex });
 	}
 	if (result.binary) {
 		throw new NodeOperationError(ctx.getNode(), JSON_ONLY_MESSAGE, {

@@ -37,7 +37,6 @@ const properties: INodeProperties[] = [
 		displayName: '分页大小',
 		name: 'limit',
 		type: 'number',
-		// eslint-disable-next-line n8n-nodes-base/node-param-type-options-max-value-present
 		typeOptions: { minValue: 1, maxValue: 100 },
 		description: 'Max number of results to return',
 		// eslint-disable-next-line n8n-nodes-base/node-param-default-wrong-for-limit

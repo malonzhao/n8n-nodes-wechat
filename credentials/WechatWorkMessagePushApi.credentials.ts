@@ -23,6 +23,7 @@ export class WechatWorkMessagePushApi implements ICredentialType {
 	icon: Icon = 'file:WechatWork.svg';
 	documentationUrl = 'https://developer.work.weixin.qq.com/document/path/99110';
 	properties: INodeProperties[] = [
+		// eslint-disable-next-line @n8n/community-nodes/credential-unnecessary-password
 		{
 			displayName: '消息推送Key(Webhook Key)',
 			name: 'key',
