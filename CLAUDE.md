@@ -4,6 +4,12 @@
 - `n8n-workflow` 锁定在 1.120.x：使用文档中的 API 前，先查 `node_modules/n8n-workflow` 的类型声明确认存在；不要删除锁文件重建。
 - 新功能和对外行为变更走 OpenSpec：在 `openspec/changes/<id>/` 下编写，可以用 `openspec-*` skill。实现以 spec 为契约，需要调整时先改 spec 再改代码。
 
+## 分支
+
+- 任何变更都先从最新的 `main` 切出新分支再处理，不在 `main` 上直接提交，此条优先于全局约定。
+- 分支名为 `<type>/<description>`：`type` 取 Conventional Commits 推荐类型（`feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`），并与提交信息前缀一致。
+- `description` 只用小写字母、数字和连字符（版本号可用点号），简短描述改动对象；有 issue 时带上编号，如 `fix/issue-42-token-refresh`。
+
 ## 验收
 
 - 交付前必须通过：`npm run lint`（0 个错误，只允许 `icon-prefer-themed-variants` 警告）、`npx tsc --noEmit`、`npm test`。
