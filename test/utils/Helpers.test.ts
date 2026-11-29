@@ -1,6 +1,6 @@
 import FormData from 'form-data';
 import { IHttpRequestOptions } from 'n8n-workflow';
-import { buildUploadOptions, getNodeParameters } from '@utils/Helpers';
+import { buildUploadOptions, getNodeParameters } from '../../utils/Helpers';
 import { binaryItem, createFakeContext } from '../helpers/fakeExecuteFunctions';
 
 describe('getNodeParameters', () => {

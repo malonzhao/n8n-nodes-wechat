@@ -1,5 +1,5 @@
 import { IDataObject, NodeApiError, NodeOperationError } from 'n8n-workflow';
-import { WechatWork } from '@nodes/WechatWork/WechatWork.node';
+import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
 import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatWork();

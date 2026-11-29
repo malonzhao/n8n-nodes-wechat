@@ -5,7 +5,7 @@ import {
 	getErrcodeHint,
 	pruneEmpty,
 	wechatWorkRequest,
-} from '@nodes/WechatWork/GenericFunctions';
+} from '../../../nodes/WechatWork/GenericFunctions';
 import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 const API_CRED = {

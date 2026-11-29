@@ -1,5 +1,5 @@
 import { IExecuteFunctions } from 'n8n-workflow';
-import HttpRequest from '@utils/HttpRequest';
+import HttpRequest from '../../utils/HttpRequest';
 
 export const createHttpClient = async (ctx: IExecuteFunctions, credentialType: string = '') => {
 	const credentials = await ctx.getCredentials(credentialType);

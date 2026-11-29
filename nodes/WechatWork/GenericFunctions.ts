@@ -12,14 +12,9 @@ import {
 	NodeApiError,
 	NodeOperationError,
 } from 'n8n-workflow';
-import HttpRequest from '@utils/HttpRequest';
-import { buildUploadOptions, getNodeParameters } from '@utils/Helpers';
-import {
-	Operation,
-	OperationResult,
-	Pagination,
-	Resource,
-} from '@nodes/WechatWork/WechatWork.type';
+import HttpRequest from '../../utils/HttpRequest';
+import { buildUploadOptions, getNodeParameters } from '../../utils/Helpers';
+import { Operation, OperationResult, Pagination, Resource } from './WechatWork.type';
 
 /** 企业微信服务端接口的基础地址。 */
 export const BASE_URL = 'https://qyapi.weixin.qq.com';

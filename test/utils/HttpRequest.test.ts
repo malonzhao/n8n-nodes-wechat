@@ -1,4 +1,4 @@
-import HttpRequest from '@utils/HttpRequest';
+import HttpRequest from '../../utils/HttpRequest';
 import { createFakeContext } from '../helpers/fakeExecuteFunctions';
 
 describe('HttpRequest.create', () => {

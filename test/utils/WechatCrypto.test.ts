@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import WechatCrypto from '@utils/WechatCrypto';
+import WechatCrypto from '../../utils/WechatCrypto';
 import { AES_KEY, wecomEncrypt, wecomSign } from '../helpers/wecomCrypto';
 
 /** 改动前 decrypt 的实现副本，用于比对返回值。 */

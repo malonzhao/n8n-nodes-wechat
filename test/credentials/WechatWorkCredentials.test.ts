@@ -1,6 +1,6 @@
 import { IHttpRequestHelper } from 'n8n-workflow';
-import { WechatWorkApi } from '@credentials/WechatWorkApi.credentials';
-import { WechatWorkWebhookApi } from '@credentials/WechatWorkWebhookApi.credentials';
+import { WechatWorkApi } from '../../credentials/WechatWorkApi.credentials';
+import { WechatWorkWebhookApi } from '../../credentials/WechatWorkWebhookApi.credentials';
 
 const visible = (props: { type: string; name: string }[]) =>
 	props.filter((p) => p.type !== 'hidden').map((p) => p.name);

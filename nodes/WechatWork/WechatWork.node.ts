@@ -7,8 +7,8 @@ import {
 	NodeConnectionTypes,
 } from 'n8n-workflow';
 
-import { executeWechatWork, testWechatWorkApiCredential } from '@nodes/WechatWork/GenericFunctions';
-import * as resources from '@nodes/WechatWork/actions';
+import { executeWechatWork, testWechatWorkApiCredential } from './GenericFunctions';
+import * as resources from './actions';
 type ResourceKey = keyof typeof resources;
 const properties = Object.keys(resources).reduce(
 	(p, c) => p.concat(resources[c as ResourceKey].description as INodeProperties[]),

@@ -1,6 +1,6 @@
 import { ICredentialTestFunctions, ICredentialsDecrypted, INodeProperties } from 'n8n-workflow';
-import { WechatWork } from '@nodes/WechatWork/WechatWork.node';
-import { testWechatWorkApiCredential } from '@nodes/WechatWork/GenericFunctions';
+import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
+import { testWechatWorkApiCredential } from '../../../nodes/WechatWork/GenericFunctions';
 import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatWork();

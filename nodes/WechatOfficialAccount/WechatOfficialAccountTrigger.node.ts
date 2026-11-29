@@ -6,8 +6,8 @@ import {
 	NodeConnectionTypes,
 	NodeOperationError,
 } from 'n8n-workflow';
-import WechatCrypto from '@utils/WechatCrypto';
-import { xml2obj } from '@utils/Helpers';
+import WechatCrypto from '../../utils/WechatCrypto';
+import { xml2obj } from '../../utils/Helpers';
 export class WechatOfficialAccountTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Wechat OfficialAccount Trigger',

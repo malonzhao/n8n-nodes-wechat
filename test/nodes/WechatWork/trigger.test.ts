@@ -1,5 +1,5 @@
 import { IDataObject, INodeProperties, NodeOperationError } from 'n8n-workflow';
-import { WechatWorkTrigger } from '@nodes/WechatWork/WechatWorkTrigger.node';
+import { WechatWorkTrigger } from '../../../nodes/WechatWork/WechatWorkTrigger.node';
 import { createFakeWebhookContext, FakeWebhookOptions } from '../../helpers/fakeWebhookFunctions';
 import { AES_KEY, wecomEncrypt, wecomSign } from '../../helpers/wecomCrypto';
 

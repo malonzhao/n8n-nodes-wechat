@@ -14,7 +14,7 @@ import {
 	pruneEmpty,
 	WEBHOOK_CREDENTIAL,
 	wechatWorkRequest,
-} from '@nodes/WechatWork/GenericFunctions';
+} from '../../GenericFunctions';
 
 /** 图片消息允许的原始内容上限（字节）。 */
 export const MAX_IMAGE_SIZE = 2 * 1024 * 1024;

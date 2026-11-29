@@ -25,8 +25,8 @@
   },
   "main": "index.js",
   "scripts": {
-    "build": "npx rimraf dist && tsc && tsc-alias && gulp build:icons",
-    "dev": "tsc --watch & tsc-alias --watch",
+    "build": "npx rimraf dist && tsc && gulp build:icons",
+    "dev": "tsc --watch",
     "serve": "n8n start",
     "format": "prettier nodes credentials --write",
     "lint": "eslint nodes credentials package.json",
@@ -63,7 +63,6 @@
     "jest": "^30.5.2",
     "prettier": "^3.5.3",
     "ts-jest": "^29.4.1",
-    "tsc-alias": "^1.8.16",
     "typescript": "^5.8.2"
   },
   "peerDependencies": {

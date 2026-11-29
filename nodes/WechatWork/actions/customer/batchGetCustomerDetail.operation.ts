@@ -6,13 +6,9 @@ import {
 	NodeOperationError,
 	updateDisplayOptions,
 } from 'n8n-workflow';
-import { pruneEmpty } from '@nodes/WechatWork/GenericFunctions';
-import { splitList } from '@nodes/WechatWork/actions/webhook/sendBotMessage.operation';
-import {
-	cursorPagination,
-	pageProperties,
-	readPageParams,
-} from '@nodes/WechatWork/actions/customer/pagination';
+import { pruneEmpty } from '../../GenericFunctions';
+import { splitList } from '../webhook/sendBotMessage.operation';
+import { cursorPagination, pageProperties, readPageParams } from './pagination';
 
 /** 单次请求允许的成员 UserID 数量上限。 */
 const MAX_USERIDS = 100;

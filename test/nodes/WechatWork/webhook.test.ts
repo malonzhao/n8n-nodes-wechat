@@ -1,6 +1,6 @@
 import FormData from 'form-data';
 import { IDataObject, INodeExecutionData } from 'n8n-workflow';
-import { WechatWork } from '@nodes/WechatWork/WechatWork.node';
+import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
 import { binaryItem, createFakeContext } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatWork();
