@@ -12,10 +12,10 @@ const credentialsFor = (resource: string) =>
 		.map((c) => c.name);
 
 describe('Wechat Work 节点描述', () => {
-	it('资源下拉包含 messagePush、message、media、customer 与 response', () => {
+	it('资源下拉包含 messagePush、message、media、customer、generic 与 response', () => {
 		expect(resourceProp.default).toBe('messagePush');
 		expect((resourceProp.options as { value: string; name: string }[]).map((o) => o.value)).toEqual(
-			['messagePush', 'message', 'media', 'customer', 'response'],
+			['messagePush', 'message', 'media', 'customer', 'generic', 'response'],
 		);
 		const names = Object.fromEntries(
 			(resourceProp.options as { value: string; name: string }[]).map((o) => [o.value, o.name]),
@@ -23,6 +23,7 @@ describe('Wechat Work 节点描述', () => {
 		expect(names.messagePush).toBe('消息推送（原群机器人）');
 		expect(names.message).toBe('应用消息');
 		expect(names.media).toBe('素材管理');
+		expect(names.generic).toBe('通用接口');
 	});
 
 	it('按资源切换凭证：messagePush 用消息推送凭证，message/media/customer 用 API 凭证，response 不需要凭证', () => {
@@ -30,7 +31,36 @@ describe('Wechat Work 节点描述', () => {
 		expect(credentialsFor('message')).toEqual(['wechatWorkApi']);
 		expect(credentialsFor('media')).toEqual(['wechatWorkApi']);
 		expect(credentialsFor('customer')).toEqual(['wechatWorkApi']);
+		expect(credentialsFor('generic')).toEqual(['wechatWorkApi']);
 		expect(credentialsFor('response')).toEqual([]);
+	});
+
+	it('通用接口的请求方法、接口路径与查询参数只在 generic.request 下显示，JSON 请求体只在 POST 时显示', () => {
+		const find = (name: string) =>
+			description.properties.find(
+				(p) =>
+					p.name === name && (p.displayOptions?.show?.resource as string[])?.includes('generic'),
+			) as INodeProperties;
+		for (const name of ['method', 'path', 'queryParameters', 'jsonBody']) {
+			expect(find(name).displayOptions?.show).toMatchObject({
+				resource: ['generic'],
+				operation: ['request'],
+			});
+		}
+		expect(find('method').default).toBe('GET');
+		expect((find('method').options as { value: string }[]).map((o) => o.value)).toEqual([
+			'GET',
+			'POST',
+		]);
+		expect(find('path').required).toBe(true);
+		expect(find('method').displayOptions?.show?.method).toBeUndefined();
+		expect(find('path').displayOptions?.show?.method).toBeUndefined();
+		expect(find('queryParameters').displayOptions?.show?.method).toBeUndefined();
+		expect(find('jsonBody').displayOptions?.show).toEqual({
+			resource: ['generic'],
+			operation: ['request'],
+			method: ['POST'],
+		});
 	});
 
 	it.each((resourceProp.options as { value: string }[]).map((o) => o.value))(
@@ -67,6 +97,7 @@ describe('Wechat Work 节点描述', () => {
 	it.each([
 		['message', ['sendAppMessage', 'recallAppMessage']],
 		['media', ['uploadTempMedia', 'uploadImage', 'getTempMedia']],
+		['generic', ['request']],
 	])('%s 资源的操作下拉为 %j', (resource, values) => {
 		const operation = description.properties.find(
 			(p) =>
