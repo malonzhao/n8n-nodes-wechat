@@ -8,7 +8,7 @@ n8n 社区节点包，包含微信公众号（`WechatOfficialAccount` + Trigger�
 
 ## 1. 命令与验收
 
-构建、开发和 lint 使用官方 CLI `n8n-node`（devDependency `@n8n/node-cli`），统一通过 npm scripts 调用。
+构建、开发、lint 和发布使用官方 CLI `n8n-node`（devDependency `@n8n/node-cli`），统一通过 npm scripts 调用。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -16,20 +16,21 @@ n8n 社区节点包，包含微信公众号（`WechatOfficialAccount` + Trigger�
 | `npm run build:watch` | `tsc --watch` 持续编译，不启动 n8n |
 | `npm run dev` | `n8n-node dev`：编译并监听源码，把本包软链到 `~/.n8n-node-cli/.n8n/custom`，用 `npx n8n@latest` 在 `http://localhost:5678` 启动 n8n 并热重载（首次运行要下载 n8n） |
 | `npm run lint` / `npm run lint:fix` | `n8n-node lint [--fix]`，按 `eslint.config.mjs` 检查全部 TS 文件与 `package.json`（不含 `test/`） |
+| `npm run release` | `n8n-node release`：仅供 GitHub Actions 调用（lint、build、带 provenance 的 `npm publish`），本地不要运行 |
 | `npm test` | jest 单元测试 |
 | `npm run format` | 用 prettier 格式化 `nodes` 和 `credentials` |
 
 - `package.json` 按官方模板（`n8n-node new` 生成的结构）组织，只在以下几处有意偏离，调整时保持这些偏离：
   - `n8n.strict` 为 `false`。
   - 多出 `test`、`format` 两个脚本，以及 jest 系列等 devDependencies。
-  - 不含 `release` 和 `prerelease`，也不含 `release-it`。
+  - 不含 `release-it`，`release` 只在 CI 中调用。
   - peerDependencies 多一个 `form-data`，它是运行时引用的。
   - 保留 `engines` 和 `dependencies`。
   - 与模板重合的 devDependencies 沿用模板的版本写法：`@n8n/node-cli: "*"`，`eslint`、`prettier`、`typescript` 锁定具体版本。
 - peerDependencies 写的是 `n8n-workflow: "*"`，编译用的版本由 `package-lock.json` 锁定（当前是 1.120.x）。不要删除锁文件后重新生成，否则可能装上不兼容的大版本。
 - 每次交付代码改动前，以下三项必须全部通过：`npm run lint`（0 个错误）、`npx tsc --noEmit`、`npm test`。
 - 以下改动还要在本地 n8n 里用 `npm run dev` 实测：description（参数、显示条件、文案）、webhook 响应、凭证与 token 刷新、二进制上传下载。改了 description 要重启 `npm run dev` 才会生效。
-- 不使用 `n8n-node release` 和 `n8n-node prerelease`，原因见 §9。`prepublishOnly` 是 `npm run build && npm run lint`。
+- 发布只由 GitHub Actions 执行，流程见 §9。`prepublishOnly` 是 `n8n-node prerelease`，未设置 `RELEASE_MODE` 时拦截 `npm publish`。
 
 ### lint 配置与豁免
 
@@ -149,14 +150,19 @@ openspec/                                需求、设计与任务（见 §10）
 - 已发布的行为不得改变：公众号节点已发布，其对外行为（包括只处理第 0 个 item 等遗留行为）未经专门立项不得改动，也不要把它迁到企业微信的执行器上。新代码一律按企业微信的模式写。
 - 以下名称发布后不可更改，否则会破坏用户已保存的工作流：节点 `name`、凭证 `name`、参数 `name`、选项 `value`、webhook path。
 - 运行时依赖目前只有 `mime` 和 `xml-js`。`form-data`、`n8n-workflow` 是 peerDependencies，由 n8n 提供。新增任何依赖前先问；优先用 `n8n-workflow` 自带的工具（`jsonParse`、`updateDisplayOptions`、`deepCopy` 等）和 Node 内置模块（如 `crypto`）。
-- 发布由 `.github/workflows/publish.yml` 在合并到 main 后自动完成。`scripts/update-version.js` 根据上一个 tag 之后的提交主题决定版本号：`feat` 开头升 minor，`fix` 开头升 patch，主题中含 `BREAKING CHANGE` 或任意半角 `!` 升 major。因此：
+- 发布由 `.github/workflows/publish.yml` 在合并到 main 后自动完成，本地不发布：
+  - `scripts/update-version.js` 根据上一个 tag 之后的提交主题决定版本号：主题含 `BREAKING CHANGE` 升 major，`feat` 开头升 minor，`fix` 开头升 patch，半角 `!` 不影响版本。没有需要升级的提交时跳过发布。
+  - 依次执行 `npm ci --ignore-scripts`、lint、`tsc --noEmit`、测试、build，全部通过后才更新版本号。
+  - 提交版本号并打 tag `v<version>`，用 `git push --atomic` 同时推送版本提交与 tag；main 在运行期间已前进时整体拒绝，本次不发布，下一次推送会包含这些提交。
+  - 执行 `npm run release`，即 `n8n-node release` 的 CI 模式：lint、build，再以 `RELEASE_MODE=true`、`NPM_CONFIG_PROVENANCE=true` 执行 `npm publish`。发布成功后才创建 GitHub Release。
+- 在 Actions 页面手动运行 Publish Package 即为预演：没有需要升级的提交时按 patch 计算，只执行检查与 `npm publish --dry-run`，不推送提交和 tag，也不发布。
+- PR 和 main 上的推送由 `.github/workflows/ci.yml` 执行 lint、`tsc --noEmit`、测试、build 和 `npm pack --dry-run`。
+- 推送之后的步骤失败时，Re-run 无法补救：`npm run release` 失败时，删除远端 tag `v<version>`，在 main 上 revert 版本号提交并推送，这次推送会重新触发发布；只有创建 Release 失败时，为该 tag 手工补建 Release。
+- 本地执行 `npm publish` 会被 `prepublishOnly`（`n8n-node prerelease`）拦截。
+- 版本号完全由 CI 根据提交主题决定，因此：
   - 不要手动改 `package.json` 的版本号，否则 CI 会再升一次。
   - 提交主题带 `feat:`、`fix:`、`chore:`、`doc:` 等前缀，与现有历史保持一致。
-  - 只有真正的破坏性变更才在主题中使用 `!`，其他提交的主题里不要出现半角 `!`。
-- 不接入 `n8n-node release` 和 `prerelease`：
-  - `release` 要求在本地 main 分支交互选择版本号、生成 CHANGELOG、打 tag 并推送，与上面的自动发版流程冲突。
-  - `prerelease` 作为 `prepublishOnly` 时，会拦截 CI 里直接执行的 `npm publish`。
-  - 如果要切换到官方的发版流程，需要单独立项，同时改造 `publish.yml` 和 `scripts/update-version.js`。
+  - 只有真正的破坏性变更才在主题中写 `BREAKING CHANGE`。
 - README 是中文用户文档。新增或变更操作、参数、凭证配置步骤时，要同步更新 README 的对应章节。
 
 ## 10. 需求与设计（OpenSpec）
@@ -170,9 +176,9 @@ openspec/                                需求、设计与任务（见 §10）
 | --- | --- |
 | UI、README、错误信息只用英文 | 中文（§7） |
 | 不含运行时依赖 | 依赖 `mime`、`xml-js` |
-| 用 `n8n-node` 完成构建、开发、lint 和发布，lint 用 strict 模式下的默认配置 | build、dev、lint 已接入；lint 用 `configWithoutCloudSupport`、关闭 strict，并有 §1 列出的豁免；release 未接入（§9） |
+| 用 `n8n-node` 完成构建、开发、lint 和发布，lint 用 strict 模式下的默认配置 | build、dev、lint 已接入，release 只在 GitHub Actions 中以 CI 模式调用，不使用 `release-it`（§9）；lint 用 `configWithoutCloudSupport`、关闭 strict，并有 §1 列出的豁免 |
 | 节点和凭证图标提供浅色、深色两套 | 只有单个 svg，lint 保留 7 条 `icon-prefer-themed-variants` 警告 |
-| 通过 GitHub Actions 发布并附带 provenance | `publish.yml` 已授予 `id-token: write`，但 `npm publish` 没有加 `--provenance` |
+| 通过 GitHub Actions 发布并附带 provenance | 由 push main 触发并自动定版，不是官方模板的 tag 触发；provenance 由 `npm run release` 设置的 `NPM_CONFIG_PROVENANCE` 开启 |
 | 一个包只集成一个服务 | 公众号与企业微信在同一个包里 |
 | 每个节点配一个 codex 文件 `<NodeName>.node.json` | 缺失 |
 | 删除类操作输出 `{ deleted: true }`；字段超过 10 个时提供 Simplify；用 Resource Locator 或 `loadOptions` 提供"名称或 ID"选择 | 未采纳，直接输出接口原始响应，ID 由用户手动填写 |

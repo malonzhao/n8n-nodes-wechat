@@ -3,13 +3,19 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 permissions:
   id-token: write
   contents: write
+concurrency:
+  group: publish-${{ github.event_name }}
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -18,20 +24,35 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
-          registry-url: "https://registry.npmjs.org"
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
 
       - name: Determine version bump
         id: bump
         run: |
-          if node scripts/update-version.js > bump.txt; then
-            echo "bump=$(cat bump.txt)" >> $GITHUB_OUTPUT
+          if bump=$(node scripts/update-version.js); then
+            echo "bump=$bump" >> "$GITHUB_OUTPUT"
+          elif [ "$DRY_RUN" = "true" ]; then
+            echo "bump=patch" >> "$GITHUB_OUTPUT"
           else
             echo "No version bump needed"
           fi
+
       - name: Install dependencies
         if: steps.bump.outputs.bump
-        run: npm ci
+        run: npm ci --ignore-scripts
+
+      - name: Lint
+        if: steps.bump.outputs.bump
+        run: npm run lint
+
+      - name: Type check
+        if: steps.bump.outputs.bump
+        run: npx tsc --noEmit
+
+      - name: Test
+        if: steps.bump.outputs.bump
+        run: npm test
 
       - name: Build
         if: steps.bump.outputs.bump
@@ -39,12 +60,14 @@ jobs:
 
       - name: Update version
         if: steps.bump.outputs.bump
-        run: npm version ${{ steps.bump.outputs.bump }} --no-git-tag-version
+        env:
+          BUMP: ${{ steps.bump.outputs.bump }}
+        run: npm version "$BUMP" --no-git-tag-version
 
       - name: Get version
         id: version
         if: steps.bump.outputs.bump
-        run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Generate changelogs
         id: changelog
@@ -56,20 +79,29 @@ jobs:
             echo "CHANGELOG_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Dry run publish
+        if: steps.bump.outputs.bump && env.DRY_RUN == 'true'
+        run: RELEASE_MODE=true npm publish --dry-run
+
       - name: Commit and tag
-        if: steps.bump.outputs.bump
+        if: steps.bump.outputs.bump && env.DRY_RUN != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@github.com"
           git add package.json package-lock.json
-          git commit -m "chore: bump version to ${{ steps.version.outputs.version }}"
-          git tag "v${{ steps.version.outputs.version }}"
-          git push origin main
-          git push origin --tags
+          git commit -m "chore: bump version to $VERSION"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:main "v$VERSION"
+
+      - name: Publish to npm
+        if: steps.bump.outputs.bump && env.DRY_RUN != 'true'
+        run: npm run release
 
       - name: Create Release
-        if: steps.bump.outputs.bump
-        uses: softprops/action-gh-release@v1
+        if: steps.bump.outputs.bump && env.DRY_RUN != 'true'
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: v${{ steps.version.outputs.version }}
@@ -83,7 +115,3 @@ jobs:
             ${{ steps.changelog.outputs.changelogs }}
           draft: false
           prerelease: false
-
-      - name: Publish to npm
-        if: steps.bump.outputs.bump
-        run: npm publish
