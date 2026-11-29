@@ -37,7 +37,7 @@ export class WechatWork implements INodeType {
 			{
 				name: 'wechatWorkApi',
 				required: true,
-				displayOptions: { show: { resource: ['message', 'media', 'customer'] } },
+				displayOptions: { show: { resource: ['message', 'media', 'customer', 'generic'] } },
 			},
 		],
 		properties: [
@@ -53,6 +53,7 @@ export class WechatWork implements INodeType {
 					{ name: '应用消息', value: 'message' },
 					{ name: '素材管理', value: 'media' },
 					{ name: '客户联系', value: 'customer' },
+					{ name: '通用接口', value: 'generic' },
 					{ name: '被动回复', value: 'response' },
 				],
 			},

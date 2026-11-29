@@ -6,7 +6,7 @@
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.15-brightgreen)](https://nodejs.org/)
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-wechat)](https://www.npmjs.com/package/n8n-nodes-wechat)
 
-此n8n社区节点提供与微信公众号/服务号、企业微信 API 的集成，实现在n8n工作流中自动化完成多种微信公众号/服务号操作，以及企业微信的消息推送（原群机器人）、接收消息与事件、应用消息、素材管理和客户联系等操作。
+此n8n社区节点提供与微信公众号/服务号、企业微信 API 的集成，实现在n8n工作流中自动化完成多种微信公众号/服务号操作，以及企业微信的消息推送（原群机器人）、接收消息与事件、应用消息、素材管理、客户联系等操作，并可通过「通用接口」调用其他企业微信服务端接口。
 
 [n8n](https://n8n.io/) 是一个 [公平代码许可](https://docs.n8n.io/reference/license/) 的工作流自动化平台。
 
@@ -236,6 +236,45 @@ Webhook 触发器节点，用于接收来自微信公众号的事件。
 - **没有数据**：开启「返回全部」而查询结果为空时，节点输出 0 个 item，按 n8n 的惯例下游节点不会执行；如果下游需要在没有数据时也继续执行，请在节点设置中打开 Always Output Data。
 - **单页上限**：「获取客户群列表」的单页数量为 1 到 1000，「批量获取客户详情」为 1 到 100，默认都是 50。
 - **翻页出错**：任意一页返回错误时，这个输入 item 整体按接口错误报错，不输出已获取的部分结果；节点设置中的 On Error 选择 Continue 时，该输入 item 只输出一条错误信息。企业微信返回的 `next_cursor` 与之前的页重复时，节点同样报错，避免无限翻页。
+
+### 通用接口
+
+资源选择「通用接口」、操作选择「调用接口」，使用 **Wechat Work API** 凭证调用节点尚未覆盖的企业微信服务端接口，例如通讯录、审批、打卡等。节点自动附加 access_token，与其他资源一样缓存 token，并在接口返回 40014/42001 时刷新 token 后重放一次。接口返回的 JSON 原样作为输出；errcode 存在且不为 0 时按接口错误报错，展示 errcode 与 errmsg。
+
+| 配置项 | 说明 |
+| --- | --- |
+| 请求方法 | GET 或 POST，默认 GET，不支持表达式 |
+| 接口路径 | 必填，以 `/` 开头，例如 `/cgi-bin/user/get`，节点会把它拼接到 `https://qyapi.weixin.qq.com` 之后；路径中可以带查询串，例如 `/cgi-bin/user/get?userid=zhangsan` |
+| 查询参数 | 可选，逐项填写「名称」与「值」。与路径查询串中的参数同名时以这里为准；名称为空的项会被跳过，值原样发送，包括空字符串 |
+| JSON 请求体 | 只在请求方法为 POST 时显示，填写一个 JSON 对象，以 JSON 原样发送，空值字段不会被剔除 |
+
+例如：
+
+- 获取应用详情：请求方法选 GET，接口路径填 `/cgi-bin/agent/get`，查询参数添加名称 `agentid`、值为自建应用的 AgentId。
+- 获取客户群列表：请求方法选 POST，接口路径填 `/cgi-bin/externalcontact/groupchat/list`，JSON 请求体填 `{"status_filter":0,"limit":10}`。
+
+使用限制：
+
+- **接口路径不能是完整地址**：填写 `https://...`、以 `//` 开头的地址，或者缺少开头的 `/` 时，节点在本地报错，不发起请求，确保 access_token 只会发往企业微信。
+- **不要自行填写 access_token**：接口路径的查询串或查询参数中出现 `access_token`（不区分大小写）时，节点在本地报错，不发起请求。
+- **请求体必须是 JSON 对象**：请求体无法解析为 JSON，或者解析结果不是对象（例如数组）时，节点在本地报错，不发起请求。
+- **只支持 JSON 响应**：接口返回文件附件或非 JSON 内容时，节点报错，不输出二进制数据。下载临时素材请使用「素材管理 - 获取临时素材」，上传文件请使用「素材管理」中的上传操作。
+- **不提供「返回全部」**：需要翻页的接口，请在工作流中自行传入游标或页码。
+- **权限与可信 IP**：不同接口需要不同的 Secret 或授权，例如通讯录接口需要「通讯录同步」的 Secret，客户联系接口需要「客户联系」的 Secret（见上文「客户联系」）。权限不足时企业微信返回 errcode 48002（api forbidden），节点会提示确认凭证中的 Secret 是否有权调用该接口。自建应用未配置可信 IP 时返回 errcode 60020，配置方法见上文「凭证」。
+- **POST 接口会真实生效**：创建、修改、删除类接口会直接修改企业数据，请先在测试企业中验证，再用于正式企业。
+
+#### Custom API Call 与 HTTP Request
+
+n8n 会自动在 Wechat Work 节点的资源下拉和每个操作下拉的末尾加上「Custom API Call」选项，这个选项无法隐藏。在 Wechat Work 节点中选中它并执行时，节点会报错并给出引导：
+
+- 资源选中 Custom API Call，或者在使用 Wechat Work API 凭证的资源（应用消息、素材管理、客户联系、通用接口）中把操作选为 Custom API Call：提示改用「通用接口 - 调用接口」。
+- 在「消息推送（原群机器人）」中把操作选为 Custom API Call：提示改用 HTTP Request 节点，并选择 **Wechat Work Message Push API** 凭证。
+- 在「被动回复」中把操作选为 Custom API Call：提示不支持。
+
+在 HTTP Request 节点中使用本包的凭证时：
+
+- **Wechat Work Message Push API 可以正常使用**：凭证会自动在请求的查询参数中附加 key，URL 填写完整地址即可，例如 `https://qyapi.weixin.qq.com/cgi-bin/webhook/send`。
+- **Wechat Work API 不建议使用**：HTTP Request 只在 HTTP 401 时刷新凭证，而企业微信的 access_token 过期时返回的是 HTTP 200 加 errcode 42001。因此 token 过期后（约 2 小时）不会自动刷新，请求会持续失败。请改用「通用接口 - 调用接口」。
 
 ### 接收消息与事件（Wechat Work Trigger）
 

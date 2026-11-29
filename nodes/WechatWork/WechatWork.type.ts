@@ -53,6 +53,7 @@ type NodeMap = {
 		| 'updateCustomerRemark'
 		| 'getGroupChatList'
 		| 'getGroupChatDetail';
+	generic: 'request';
 	response: 'respondText' | 'respondImage' | 'respondVoice' | 'respondVideo' | 'respondNews';
 };
 
