@@ -1,13 +1,14 @@
 import {
 	AllEntities,
 	IExecuteFunctions,
+	INodeExecutionData,
 	INodeProperties,
 	INodePropertyOptions,
 } from 'n8n-workflow';
 
 export interface Resource {
 	description: INodeProperties[];
-	execute?: (ctx: IExecuteFunctions) => Promise<any>;
+	execute?: (ctx: IExecuteFunctions) => Promise<INodeExecutionData[][]>;
 }
 
 export interface Operation extends Resource {

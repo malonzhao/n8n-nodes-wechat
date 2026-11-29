@@ -8,7 +8,7 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 import WechatCrypto from '@utils/WechatCrypto';
-import { API_CREDENTIAL } from '@nodes/WechatWork/GenericFunctions';
+import { API_CREDENTIAL, testWechatWorkApiCredential } from '@nodes/WechatWork/GenericFunctions';
 import { parseCallbackXml } from '@nodes/WechatWork/CallbackParser';
 
 /** 回调 URL 中企业微信附带的签名参数。 */
@@ -67,13 +67,14 @@ export class WechatWorkTrigger implements INodeType {
 		icon: 'file:WechatWork.svg',
 		group: ['trigger'],
 		version: 1,
+		subtitle: '={{$parameter["responseMode"] === "passive" ? "被动回复" : "立即返回"}}',
 		description: '接收企业微信自建应用推送的消息与事件回调并触发工作流',
 		activationMessage:
 			'把生产环境 Webhook URL 填写到企业微信后台自建应用「接收消息」的 URL 中，并填写与节点一致的 Token 与 EncodingAESKey。',
 		defaults: { name: 'Wechat Work Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
-		credentials: [{ name: 'wechatWorkApi', required: false }],
+		credentials: [{ name: 'wechatWorkApi', required: false, testedBy: 'wechatWorkApiTest' }],
 		properties: [
 			{
 				displayName: '令牌(Token)',
@@ -127,6 +128,10 @@ export class WechatWorkTrigger implements INodeType {
 					'={{$parameter["responseMode"] === "passive" ? "responseNode" : "onReceived"}}',
 			},
 		],
+	};
+
+	methods = {
+		credentialTest: { wechatWorkApiTest: testWechatWorkApiCredential },
 	};
 
 	async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {

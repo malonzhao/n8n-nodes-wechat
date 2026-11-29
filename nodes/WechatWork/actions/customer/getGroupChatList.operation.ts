@@ -26,7 +26,6 @@ const properties: INodeProperties[] = [
 		name: 'status_filter',
 		type: 'options',
 		default: 0,
-		// eslint-disable-next-line n8n-nodes-base/node-param-options-type-unsorted-items
 		options: [
 			{ name: '所有列表', value: 0 },
 			{ name: '离职待继承', value: 1 },

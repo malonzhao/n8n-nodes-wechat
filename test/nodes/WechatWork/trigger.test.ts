@@ -72,7 +72,9 @@ describe('Wechat Work Trigger 描述', () => {
 			['立即返回', 'immediate'],
 			['被动回复', 'passive'],
 		]);
-		expect(description.credentials).toEqual([{ name: 'wechatWorkApi', required: false }]);
+		expect(description.credentials).toEqual([
+			{ name: 'wechatWorkApi', required: false, testedBy: 'wechatWorkApiTest' },
+		]);
 	});
 
 	it('说明文字描述企业微信回调，webhook path 为 wechat-work', () => {

@@ -1,4 +1,5 @@
 import {
+	IDataObject,
 	IExecuteFunctions,
 	IHttpRequestOptions,
 	INodeExecutionData,
@@ -68,7 +69,8 @@ export class WechatOfficialAccount implements INodeType {
 		// 获取 Operation、Resource 中定义的 execute 函数，优先取 Operation中，Resource次之
 		const execute = operationProps?.execute || resourceProps?.execute;
 		// 如果有可执行的 execute 函数，则直接执行该函数并返回数据，否则由当前兜底处理并返回数据
-		if (execute) return [this.helpers.returnJsonArray(await execute(this))];
+		if (execute)
+			return [this.helpers.returnJsonArray((await execute(this)) as unknown as IDataObject[])];
 		// 获取 Operation 中 requestOptions 配置
 		let requestOptions = operationProps.option.routing!.request as IHttpRequestOptions;
 		if (!requestOptions) throw new NodeOperationError(this.getNode(), `未找到${operation}请求配置`);
@@ -85,6 +87,7 @@ export class WechatOfficialAccount implements INodeType {
 		const httpClient = await createHttpClient(this, 'wechatOfficialAccountApi');
 		try {
 			const { headers, body } = await httpClient.request(this, requestOptions);
+			// eslint-disable-next-line @n8n/community-nodes/missing-paired-item
 			const res = { json: {}, binary: {} };
 			// 判断 http 是否有附件下载响应，如果有，则下载文件并以 binaryData 输出，如果没有，则以 json 输出
 			const contentDisposition = headers['content-disposition'] || '';

@@ -65,7 +65,8 @@ export const BINARY_PROPERTY_SUFFIX = 'BINARY_PROPERTY_NAME';
 
 /** 请求选项，或每次调用都返回新请求选项的构造函数。 */
 export type RequestOptionsSource =
-	IHttpRequestOptions | (() => IHttpRequestOptions | Promise<IHttpRequestOptions>);
+	| IHttpRequestOptions
+	| (() => IHttpRequestOptions | Promise<IHttpRequestOptions>);
 
 /** 资源名到凭证类型的映射，未列出的资源不需要凭证。 */
 const RESOURCE_CREDENTIALS: Record<string, string> = {
@@ -352,8 +353,9 @@ export const executeWechatWork = async (
 				returnData.push({ json, pairedItem: { item: i } });
 				continue;
 			}
-			if (error instanceof NodeApiError || error instanceof NodeOperationError) throw error;
-			throw new NodeOperationError(ctx.getNode(), error, { itemIndex: i });
+			throw error instanceof NodeApiError || error instanceof NodeOperationError
+				? error
+				: new NodeOperationError(ctx.getNode(), error, { itemIndex: i });
 		}
 	}
 	return [returnData];
@@ -371,6 +373,7 @@ export async function testWechatWorkApiCredential(
 	} = (credential.data ?? {}) as Record<string, string>;
 	const describe = (res: IDataObject) => `errcode=${res.errcode}，errmsg=${res.errmsg}`;
 	try {
+		// eslint-disable-next-line @n8n/community-nodes/no-deprecated-workflow-functions
 		const token = (await this.helpers.request({
 			method: 'GET',
 			uri: `${baseURL}/cgi-bin/gettoken`,
@@ -379,6 +382,7 @@ export async function testWechatWorkApiCredential(
 		})) as IDataObject;
 		if (getErrcode(token))
 			return { status: 'Error', message: `获取 access_token 失败：${describe(token)}` };
+		// eslint-disable-next-line @n8n/community-nodes/no-deprecated-workflow-functions
 		const res = (await this.helpers.request({
 			method: 'GET',
 			uri: `${baseURL}/cgi-bin/get_api_domain_ip`,

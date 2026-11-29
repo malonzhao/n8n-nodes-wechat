@@ -131,7 +131,6 @@ const properties: INodeProperties[] = [
 		typeOptions: { multipleValues: true, minValue: 1, maxValue: 1 },
 		default: { articles: [{ title: '', description: '', picurl: '', url: '' }] },
 		description: '图文消息条数限制在1条以内',
-		// eslint-disable-next-line n8n-nodes-base/node-param-collection-type-unsorted-items
 		options: [
 			{
 				displayName: '',

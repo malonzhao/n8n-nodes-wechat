@@ -1,11 +1,11 @@
 import {
+	IDataObject,
 	IExecuteFunctions,
 	INodeExecutionData,
 	INodeProperties,
 	NodeOperationError,
 } from 'n8n-workflow';
-import { getNodeParameters } from '@utils/Helpers';
-import { obj2xml } from '@utils/Helpers';
+import { getNodeParameters, obj2xml } from '@utils/Helpers';
 import WechatCrypto from '@utils/WechatCrypto';
 import * as respondText from './respondText.operation';
 import * as respondImage from './respondImage.operation';
@@ -41,9 +41,14 @@ export const description: INodeProperties[] = [
 	...respondNews.description,
 ];
 
-const patchNodeParameters = (data: Record<string, any>): Record<string, any> => {
+const patchNodeParameters = (data: IDataObject): IDataObject => {
 	const { ToUserName, FromUserName, CreateTime, MsgType, MediaId, Title, Description } = data;
-	const common = { ToUserName, FromUserName, CreateTime, MsgType: MsgType.toLowerCase() };
+	const common = {
+		ToUserName,
+		FromUserName,
+		CreateTime,
+		MsgType: (MsgType as string).toLowerCase(),
+	};
 	switch (MsgType) {
 		case 'image':
 			return { ...common, Image: { MediaId } };
@@ -51,15 +56,18 @@ const patchNodeParameters = (data: Record<string, any>): Record<string, any> => 
 			return { ...common, Voice: { MediaId } };
 		case 'video':
 			return { ...common, Video: { MediaId, Title, Description } };
-		case 'music':
+		case 'music': {
 			const { MusicUrl, HQMusicUrl, ThumbMediaId } = data;
 			return { ...common, Video: { Title, Description, MusicUrl, HQMusicUrl, ThumbMediaId } };
-		case 'news':
+		}
+		case 'news': {
 			const { ArticleCount, Articles } = data;
 			return { ...common, ArticleCount, Articles };
-		default:
+		}
+		default: {
 			const { Content = `未知消息类型：${MsgType}` } = data;
 			return { ...common, Content };
+		}
 	}
 };
 
@@ -72,7 +80,7 @@ export const execute = async (ctx: IExecuteFunctions): Promise<INodeExecutionDat
 	if (!triggerNode) throw new NodeOperationError(node, `该工作流需由${triggerNodeName}触发`);
 	const nodeParameters = patchNodeParameters(getNodeParameters(ctx));
 	let body = obj2xml({ xml: nodeParameters }).replace(/&amp;/g, '&');
-	const { encryptType, token, aesKey } = triggerNode.parameters as Record<string, any>;
+	const { encryptType, token, aesKey } = triggerNode.parameters as IDataObject;
 	if (encryptType === 'ciphertext') {
 		const { appid } = await ctx.getCredentials('wechatOfficialAccountApi');
 		body = obj2xml({

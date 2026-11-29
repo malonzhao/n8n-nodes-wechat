@@ -21,7 +21,6 @@ const properties: INodeProperties[] = [
 		name: 'type',
 		type: 'options',
 		default: 'image',
-		// eslint-disable-next-line n8n-nodes-base/node-param-options-type-unsorted-items
 		options: [
 			{ name: '图片', value: 'image', description: '不超过 10MB，支持 JPG、PNG 格式' },
 			{

@@ -15,6 +15,8 @@ export class WechatOfficialAccountTrigger implements INodeType {
 		icon: 'file:WechatOfficialAccount.svg',
 		group: ['trigger'],
 		version: 1,
+		subtitle:
+			'={{$parameter["encryptType"] === "ciphertext" ? "安全模式" : $parameter["encryptType"] === "compatible" ? "兼容模式" : "明文模式"}}',
 		description: 'Triggers the workflow when Server-Sent Events occur',
 		activationMessage: 'You can now make calls to your SSE URL to trigger executions.',
 		defaults: { name: 'Wechat OfficialAccount Trigger' },

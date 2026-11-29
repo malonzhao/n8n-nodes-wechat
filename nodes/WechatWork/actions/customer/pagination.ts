@@ -15,7 +15,6 @@ export const pageProperties = (maxLimit: number): INodeProperties[] => [
 		displayName: '单页数量',
 		name: 'limit',
 		type: 'number',
-		// eslint-disable-next-line n8n-nodes-base/node-param-type-options-max-value-present
 		typeOptions: { minValue: 1, maxValue: maxLimit },
 		description: 'Max number of results to return',
 		default: 50,
