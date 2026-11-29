@@ -49,7 +49,12 @@ jobs:
       - name: Generate changelogs
         id: changelog
         if: steps.bump.outputs.bump
-        run: echo "changelogs=$(git log --oneline --no-merges $(git describe --tags --abbrev=0)..HEAD | sed 's/^/- /')" >> $GITHUB_OUTPUT
+        run: |
+          {
+            echo "changelogs<<CHANGELOG_EOF"
+            git log --oneline --no-merges "$(git describe --tags --abbrev=0)..HEAD" | sed 's/^/- /'
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Commit and tag
         if: steps.bump.outputs.bump
