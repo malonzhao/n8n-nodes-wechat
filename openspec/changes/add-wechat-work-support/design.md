@@ -138,4 +138,7 @@ for i in items:
 
 ## Open Questions
 
-- 消息推送的 @ 成员是否产生提醒：开发文档列出了 `mentioned_list`、`mentioned_mobile_list`，帮助中心却写着"暂不支持通过「消息推送」@成员"。待用户在群里确认实测效果后，决定 @ 字段说明文字的写法（tasks 8.9），不影响请求体与 spec 中的行为。
+（无）
+
+已决定：
+- 消息推送的 @ 成员是否产生提醒：开发文档列出了 `mentioned_list`、`mentioned_mobile_list`，帮助中心却写着"暂不支持通过「消息推送」@成员"。用户实测用 `mentioned_list` @ 成员能收到提醒，帮助中心的说法已过时，两个 @ 字段的说明保持「填写 @all 提醒群内所有人；不填则不提醒」不变（tasks 8.9）。内容中的 `<@userid>` 写法未实测，说明中不写。
