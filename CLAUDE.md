@@ -152,7 +152,7 @@ openspec/                                需求、设计与任务（见 §10）
 - 运行时依赖目前只有 `mime` 和 `xml-js`。`form-data`、`n8n-workflow` 是 peerDependencies，由 n8n 提供。新增任何依赖前先问；优先用 `n8n-workflow` 自带的工具（`jsonParse`、`updateDisplayOptions`、`deepCopy` 等）和 Node 内置模块（如 `crypto`）。
 - 发布由 `.github/workflows/publish.yml` 在合并到 main 后自动完成，本地不发布：
   - `scripts/update-version.js` 根据上一个 tag 之后的提交主题决定版本号：主题含 `BREAKING CHANGE` 升 major，`feat` 开头升 minor，`fix` 开头升 patch，半角 `!` 不影响版本。没有需要升级的提交时跳过发布。
-  - 依次执行 `npm ci --ignore-scripts`、lint、`tsc --noEmit`、测试、build，全部通过后才更新版本号。
+  - 依次执行 `npm ci --ignore-scripts`、lint、`tsc --noEmit`、测试、build，全部通过后才更新版本号。两个工作流的 `--ignore-scripts` 都不能去掉：runner 上的 npm 11 默认运行依赖的安装脚本，`eslint-plugin-n8n-nodes-base` 的 `preinstall: npx only-allow pnpm` 会让 `npm ci` 失败；发布 job 持有写权限与 id-token，也不应运行任何依赖脚本。
   - 提交版本号并打 tag `v<version>`，用 `git push --atomic` 同时推送版本提交与 tag；main 在运行期间已前进时整体拒绝，本次不发布，下一次推送会包含这些提交。
   - 执行 `npm run release`，即 `n8n-node release` 的 CI 模式：lint、build，再以 `RELEASE_MODE=true`、`NPM_CONFIG_PROVENANCE=true` 执行 `npm publish`。发布成功后才用 runner 预装的 `gh release create` 创建 GitHub Release。
   - 发布 job 持有 `contents: write` 与 `id-token: write`，可推送 main、打 tag 并换取 npm 发布凭证，其中不使用第三方 action，只用 GitHub 官方的 `actions/*`。
