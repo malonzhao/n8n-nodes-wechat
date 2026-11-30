@@ -1,4 +1,12 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	INodeProperties,
+	INodePropertyOptions,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
+import { RequestBuilder } from '../../WechatOfficialAccount.type';
+import { pruneCoverInfo } from './coverInfo';
 
 export const option: INodePropertyOptions = {
 	name: '新增草稿',
@@ -41,7 +49,7 @@ const properties: INodeProperties[] = [
 		placeholder: '添加图文素材',
 		options: [
 			{
-				displayName: '',
+				displayName: '图文素材',
 				name: 'articles',
 				// eslint-disable-next-line n8n-nodes-base/node-param-fixed-collection-type-unsorted-items
 				values: [
@@ -100,6 +108,7 @@ const properties: INodeProperties[] = [
 						name: 'thumb_media_id',
 						type: 'string',
 						default: '',
+						required: true,
 						displayOptions: { show: { article_type: ['news'] } },
 						hint: '注意：必须是永久MediaID',
 					},
@@ -145,7 +154,7 @@ const properties: INodeProperties[] = [
 						displayName: '图片信息',
 						name: 'image_info',
 						type: 'fixedCollection',
-						typeOptions: { multipleValues: true, minItems: 1, maxItems: 20 },
+						typeOptions: { multipleValues: true },
 						default: { image_list: [{ image_media_id: '' }] },
 						required: true,
 						displayOptions: { show: { article_type: ['newspic'] } },
@@ -172,7 +181,7 @@ const properties: INodeProperties[] = [
 						displayName: '封面信息',
 						name: 'cover_info',
 						type: 'fixedCollection',
-						typeOptions: { multipleValues: true, minItems: 1, maxItems: 20 },
+						typeOptions: { multipleValues: true },
 						default: { crop_percent_list: [{ ratio: '1_1', x1: '', y1: '', x2: '', y2: '' }] },
 						displayOptions: { show: { article_type: ['newspic'] } },
 						placeholder: '添加封面信息',
@@ -229,3 +238,11 @@ export const description: INodeProperties[] = updateDisplayOptions(
 	{ show: { resource: ['draft'], operation: ['createDraft'] } },
 	properties,
 );
+
+/** v2 按 routing 取参后剔除每篇文章中坐标不完整的封面裁剪项。 */
+export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
+	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
+	const body = options.body as IDataObject;
+	if (!Array.isArray(body.articles)) return options;
+	return { ...options, body: { ...body, articles: body.articles.map(pruneCoverInfo) } };
+};

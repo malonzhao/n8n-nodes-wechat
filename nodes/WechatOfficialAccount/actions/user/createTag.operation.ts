@@ -21,7 +21,6 @@ const properties: INodeProperties[] = [
 		name: 'tag',
 		type: 'collection',
 		default: { name: '' },
-		required: true,
 		options: [
 			{
 				displayName: '标签名',

@@ -53,14 +53,22 @@ export class WechatOfficialAccountApi implements ICredentialType {
 	];
 	async preAuthentication(this: IHttpRequestHelper, credentials: ICredentialDataDecryptedObject) {
 		const { baseURL, appid, secret } = credentials as Record<string, string>;
-		const qs = { grant_type: 'client_credential', appid, secret };
 		const res = await this.helpers.httpRequest({
-			method: 'GET',
+			method: 'POST',
 			baseURL,
-			url: '/cgi-bin/token',
-			qs,
+			url: '/cgi-bin/stable_token',
+			body: { grant_type: 'client_credential', appid, secret },
+			json: true,
 		});
-		if (res.errcode && res.errcode !== 0) throw new Error(`授权失败: ${res.errmsg}`);
+		if (res.errcode !== undefined && Number(res.errcode) !== 0) {
+			const hint =
+				Number(res.errcode) === 40164
+					? '；n8n 服务器的出口 IP 不在公众号的 IP 白名单中，请在公众号后台把该出口 IP 加入 IP 白名单后重试'
+					: '';
+			throw new Error(
+				`获取 access_token 失败：errcode=${res.errcode}，errmsg=${res.errmsg}${hint}`,
+			);
+		}
 		return { sessionToken: res.access_token, expiresAt: Date.now() + res.expires_in * 1000 };
 	}
 
@@ -74,7 +82,12 @@ export class WechatOfficialAccountApi implements ICredentialType {
 		rules: [
 			{
 				type: 'responseSuccessBody',
-				properties: { key: 'errcode', value: 0, message: '凭证验证失败' },
+				properties: {
+					key: 'errcode',
+					value: 40164,
+					message:
+						'凭证测试失败：errcode=40164，n8n 服务器的出口 IP 不在公众号的 IP 白名单中，请在公众号后台把该出口 IP 加入 IP 白名单',
+				},
 			},
 		],
 	};

@@ -25,7 +25,7 @@ export const description: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
-		default: '',
+		default: 'openArticleComment',
 		displayOptions: { show: { resource: ['comment'] } },
 		options: [
 			openArticleComment.option,

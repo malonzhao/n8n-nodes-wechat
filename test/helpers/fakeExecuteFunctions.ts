@@ -16,6 +16,9 @@ export interface FakeContextOptions {
 	httpRequest?: jest.Mock;
 	parentNodes?: NodeTypeAndVersion[];
 	expressionValues?: Record<string, unknown>;
+	typeVersion?: number;
+	nodeName?: string;
+	nodeType?: string;
 }
 
 /** 返回伪造上下文以及其中的 HTTP mock。 */
@@ -28,6 +31,9 @@ export const createFakeContext = (options: FakeContextOptions = {}) => {
 		continueOnFail = false,
 		parentNodes = [],
 		expressionValues = {},
+		typeVersion = 1,
+		nodeName = 'Wechat Work',
+		nodeType = 'n8n-nodes-wechat.wechatWork',
 	} = options;
 	const evaluateExpression = jest.fn((expression: string) => {
 		if (!(expression in expressionValues)) throw new Error(`未定义的表达式 ${expression}`);
@@ -39,9 +45,9 @@ export const createFakeContext = (options: FakeContextOptions = {}) => {
 	const getParentNodes = jest.fn(() => parentNodes);
 	const node = {
 		id: 'node-id',
-		name: 'Wechat Work',
-		type: 'n8n-nodes-wechat.wechatWork',
-		typeVersion: 1,
+		name: nodeName,
+		type: nodeType,
+		typeVersion,
 		position: [0, 0] as [number, number],
 		parameters: { ...parameters, ...Object.assign({}, ...itemParameters) },
 		credentials: Object.keys(credentials).reduce(
@@ -77,7 +83,9 @@ export const createFakeContext = (options: FakeContextOptions = {}) => {
 			httpRequestWithAuthentication,
 			httpRequest,
 			returnJsonArray: (data: IDataObject | IDataObject[]) =>
-				(Array.isArray(data) ? data : [data]).map((json) => ({ json })),
+				(Array.isArray(data) ? data : [data]).map((entry) =>
+					entry?.json ? { ...entry, json: entry.json } : { json: entry },
+				),
 			prepareBinaryData: jest.fn(async (buffer: Buffer, fileName?: string, mimeType?: string) => ({
 				data: buffer.toString('base64'),
 				fileName,

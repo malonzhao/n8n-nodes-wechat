@@ -89,7 +89,8 @@ describe('被动回复', () => {
 		const { execute, sendResponse } = run('respondText', { replyContent: 'a]]>b]]>c' });
 		await execute();
 		const { xml } = decryptResponse(sendResponse);
-		expect([].concat(xml.Content._cdata).join('')).toBe('a]]>b]]>c');
+		expect(xml.Content._cdata).toBeUndefined();
+		expect(xml.Content._text).toBe('a]]>b]]>c');
 		expect(cdata('plain')).toEqual({ _cdata: 'plain' });
 	});
 

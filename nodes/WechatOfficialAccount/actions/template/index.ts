@@ -23,7 +23,7 @@ export const description: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
-		default: '',
+		default: 'sendTemplateMessage',
 		displayOptions: { show: { resource: ['template'] } },
 		options: [
 			sendTemplateMessage.option,

@@ -1,4 +1,13 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	IExecuteFunctions,
+	INodeProperties,
+	INodePropertyOptions,
+	NodeOperationError,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { buildRoutingRequest, isPlainObject, pruneEmpty } from '../../../../utils/WechatExecutor';
+import { RequestBuilder } from '../../WechatOfficialAccount.type';
 
 export const option: INodePropertyOptions = {
 	name: '发送客服消息',
@@ -34,7 +43,6 @@ const properties: INodeProperties[] = [
 		name: 'customservice',
 		type: 'collection',
 		default: { kf_account: '' },
-		required: true,
 		options: [
 			{
 				displayName: '客服账号',
@@ -125,15 +133,15 @@ const properties: INodeProperties[] = [
 		displayOptions: { show: { msgtype: ['music'] } },
 	},
 	{
-		displayName: '图文消息',
+		displayName: '图文消息(跳转到外链)',
 		name: 'news',
 		type: 'fixedCollection',
-		typeOptions: { multipleValues: true, minValue: 1, maxValue: 1 },
+		typeOptions: { multipleValues: true },
 		default: { articles: [{ title: '', description: '', picurl: '', url: '' }] },
 		description: '图文消息条数限制在1条以内',
 		options: [
 			{
-				displayName: '',
+				displayName: '图文消息',
 				name: 'articles',
 				values: [
 					{ displayName: '标题', name: 'title', type: 'string', default: '', required: true },
@@ -146,7 +154,7 @@ const properties: INodeProperties[] = [
 		displayOptions: { show: { msgtype: ['news'] } },
 	},
 	{
-		displayName: '图文消息',
+		displayName: '图文消息(跳转到图文消息页面)',
 		name: 'mpnewsarticle',
 		type: 'collection',
 		default: { article_id: '' },
@@ -165,7 +173,7 @@ const properties: INodeProperties[] = [
 				displayName: '菜单内容',
 				name: 'list',
 				type: 'fixedCollection',
-				typeOptions: { multipleValues: true, minValue: 1 },
+				typeOptions: { multipleValues: true },
 				placeholder: '添加菜单消息',
 				default: { list: [{ id: '', content: '' }] },
 				options: [
@@ -215,3 +223,109 @@ export const description: INodeProperties[] = updateDisplayOptions(
 	{ show: { resource: ['customerService'], operation: ['sendMessage'] } },
 	properties,
 );
+
+/** 消息内容中按路径取值的必填字段及其「显示名(接口字段名)」。 */
+type RequiredField = [path: Array<string | number>, label: string];
+
+/** 各消息类型在本地校验的必填字段，只列出新旧两版接口文档都标为必填的内容。 */
+const REQUIRED_FIELDS: Record<string, RequiredField[]> = {
+	text: [[['content'], '内容(content)']],
+	image: [[['media_id'], '媒体ID(media_id)']],
+	voice: [[['media_id'], '媒体ID(media_id)']],
+	video: [
+		[['media_id'], '媒体ID(media_id)'],
+		[['thumb_media_id'], '缩略图媒体ID(thumb_media_id)'],
+	],
+	music: [
+		[['musicurl'], '音乐链接(musicurl)'],
+		[['thumb_media_id'], '缩略图媒体ID(thumb_media_id)'],
+	],
+	news: [
+		[['articles', 0, 'title'], '标题(title)'],
+		[['articles', 0, 'url'], '跳转Url(url)'],
+	],
+	mpnewsarticle: [[['article_id'], '文章ID(article_id)']],
+	wxcard: [[['card_id'], '卡券ID(card_id)']],
+	miniprogrampage: [
+		[['title'], '小程序卡片标题(title)'],
+		[['appid'], '小程序APPID(appid)'],
+		[['pagepath'], '小程序页面路径(pagepath)'],
+		[['thumb_media_id'], '封面媒体ID(thumb_media_id)'],
+	],
+};
+
+/** 菜单消息中每个菜单项必填的字段及其「显示名(接口字段名)」。 */
+const MENU_ITEM_FIELDS: Array<[key: string, label: string]> = [
+	['id', '菜单值(id)'],
+	['content', '菜单项(content)'],
+];
+
+/** 按路径读取消息内容中的字段，路径中途不是对象或数组时返回 undefined。 */
+const readField = (content: unknown, path: Array<string | number>): unknown =>
+	path.reduce<unknown>(
+		(value, key) =>
+			isPlainObject(value) || Array.isArray(value)
+				? (value as Record<string | number, unknown>)[key]
+				: undefined,
+		content,
+	);
+
+/** 判断字段是否已填写，去掉首尾空白后为空的字符串视为未填写。 */
+const isFilled = (value: unknown): boolean =>
+	value !== undefined && value !== null && String(value).trim() !== '';
+
+/** 返回消息内容中第一个缺失的必填字段说明，全部已填写时返回 undefined。 */
+const findMissingField = (msgtype: string, content: unknown): string | undefined => {
+	if (msgtype === 'msgmenu') {
+		const list = readField(content, ['list']);
+		if (!Array.isArray(list) || !list.length) return '菜单内容(list)';
+		for (let i = 0; i < list.length; i++) {
+			const missing = MENU_ITEM_FIELDS.find(([key]) => !isFilled(readField(list[i], [key])));
+			if (missing) return `第 ${i + 1} 个菜单内容的${missing[1]}`;
+		}
+		return undefined;
+	}
+	return (REQUIRED_FIELDS[msgtype] ?? []).find(
+		([path]) => !isFilled(readField(content, path)),
+	)?.[1];
+};
+
+/** 返回消息类型在表单中的选项名，找不到时返回消息类型本身。 */
+const msgtypeLabel = (msgtype: string): string => {
+	const options = (properties.find((property) => property.name === 'msgtype')?.options ??
+		[]) as INodePropertyOptions[];
+	return options.find((entry) => entry.value === msgtype)?.name ?? msgtype;
+};
+
+/** 所选消息类型缺少必填内容时抛出指出字段的 NodeOperationError。 */
+const assertRequiredFields = (
+	ctx: IExecuteFunctions,
+	msgtype: string,
+	content: unknown,
+	itemIndex: number,
+): void => {
+	const missing = findMissingField(msgtype, content);
+	if (missing === undefined) return;
+	const typeLabel = msgtypeLabel(msgtype);
+	throw new NodeOperationError(ctx.getNode(), `${typeLabel}的${missing}不能为空`, {
+		itemIndex,
+		description: `请填写${missing}后重试`,
+	});
+};
+
+/** v2 按 routing 取参后校验所选消息类型的必填内容，请求体只保留 touser、msgtype、该类型的内容与客服账号。 */
+export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
+	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
+	const params = options.body as IDataObject;
+	const msgtype = String(params.msgtype ?? '');
+	const content = params[msgtype];
+	assertRequiredFields(ctx, msgtype, content, itemIndex);
+	const kfAccount = (params.customservice as IDataObject | undefined)?.kf_account;
+	const body = pruneEmpty({
+		touser: params.touser,
+		msgtype,
+		[msgtype]: content,
+		customservice: isFilled(kfAccount) ? { kf_account: kfAccount } : undefined,
+	}) as IDataObject;
+	return { ...options, body: body ?? {} };
+};

@@ -1,4 +1,12 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	INodeProperties,
+	INodePropertyOptions,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
+import { toIntegerFields } from '../../GenericFunctions';
+import { RequestBuilder } from '../../WechatOfficialAccount.type';
 
 export const option: INodePropertyOptions = {
 	name: '删除回复',
@@ -38,7 +46,7 @@ const properties: INodeProperties[] = [
 		name: 'user_comment_id',
 		type: 'string',
 		required: true,
-		default: ''
+		default: '',
 	},
 ];
 
@@ -46,3 +54,21 @@ export const description: INodeProperties[] = updateDisplayOptions(
 	{ show: { resource: ['comment'], operation: ['deleteReplyComment'] } },
 	properties,
 );
+
+/** v2 按 routing 取参后把数值字段转为整数。 */
+export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
+	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
+	return {
+		...options,
+		body: toIntegerFields(
+			ctx,
+			options.body as IDataObject,
+			{
+				msg_data_id: '消息数据ID(msg_data_id)',
+				index: '图文索引(index)',
+				user_comment_id: '评论ID(user_comment_id)',
+			},
+			itemIndex,
+		),
+	};
+};

@@ -1,4 +1,13 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	INodeProperties,
+	INodePropertyOptions,
+	NodeOperationError,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { buildRoutingRequest, isPlainObject } from '../../../../utils/WechatExecutor';
+import { RequestBuilder } from '../../WechatOfficialAccount.type';
+import { pruneCoverInfo } from './coverInfo';
 
 export const option: INodePropertyOptions = {
 	name: '更新草稿',
@@ -25,6 +34,7 @@ const properties: INodeProperties[] = [
 		name: 'media_id',
 		type: 'string',
 		default: '',
+		required: true,
 		hint: '要修改的图文消息的id',
 	},
 	{
@@ -59,7 +69,7 @@ const properties: INodeProperties[] = [
 		placeholder: '添加图文素材',
 		options: [
 			{
-				displayName: '',
+				displayName: '图文素材',
 				name: 'articles',
 				// eslint-disable-next-line n8n-nodes-base/node-param-fixed-collection-type-unsorted-items
 				values: [
@@ -163,7 +173,7 @@ const properties: INodeProperties[] = [
 						displayName: '图片信息',
 						name: 'image_info',
 						type: 'fixedCollection',
-						typeOptions: { multipleValues: true, minItems: 1, maxItems: 20 },
+						typeOptions: { multipleValues: true },
 						default: { image_list: [{ image_media_id: '' }] },
 						required: true,
 						displayOptions: { show: { article_type: ['newspic'] } },
@@ -190,7 +200,7 @@ const properties: INodeProperties[] = [
 						displayName: '封面信息',
 						name: 'cover_info',
 						type: 'fixedCollection',
-						typeOptions: { multipleValues: true, minItems: 1, maxItems: 20 },
+						typeOptions: { multipleValues: true },
 						default: { crop_percent_list: [{ ratio: '1_1', x1: '', y1: '', x2: '', y2: '' }] },
 						displayOptions: { show: { article_type: ['newspic'] } },
 						placeholder: '添加封面信息',
@@ -244,3 +254,32 @@ const properties: INodeProperties[] = [
 ];
 
 export const description: INodeProperties[] = updateDisplayOptions(displayOptions, properties);
+
+/** v2 按 routing 取参后校验只填写了一篇文章，并以单个对象发送且剔除坐标不完整的封面裁剪项。 */
+export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
+	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
+	const body = options.body as IDataObject;
+	const articles = isPlainObject(body.articles)
+		? [body.articles]
+		: Array.isArray(body.articles)
+			? body.articles
+			: [];
+	if (!articles.length) {
+		throw new NodeOperationError(ctx.getNode(), '更新草稿时没有填写图文素材集合(articles)', {
+			itemIndex,
+			description: '请在「图文素材集合(articles)」中添加一篇要更新的文章',
+		});
+	}
+	if (articles.length > 1) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			`「更新草稿」每次只能更新一篇文章，图文素材集合(articles) 中填写了 ${articles.length} 篇`,
+			{
+				itemIndex,
+				description:
+					'请只保留一篇文章，并用「文章位置(index)」指定要更新的位置；需要更新多篇时，请为每篇文章各执行一次',
+			},
+		);
+	}
+	return { ...options, body: { ...body, articles: pruneCoverInfo(articles[0]) as IDataObject } };
+};

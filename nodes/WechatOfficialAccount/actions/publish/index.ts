@@ -13,7 +13,7 @@ export const description: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
-		default: '',
+		default: 'batchGetPublish',
 		displayOptions: { show: { resource: ['publish'] } },
 		options: [
 			batchGetPublish.option,

@@ -39,3 +39,7 @@ export const wecomSign = (token: string, timestamp: string, nonce: string, encry
 		.createHash('sha1')
 		.update([token, timestamp, nonce, encrypt].sort().join(''))
 		.digest('hex');
+
+/** 公众号三参数签名：sha1(sort([token, timestamp, nonce]).join(''))。 */
+export const officialSign = (token: string, timestamp: string, nonce: string) =>
+	crypto.createHash('sha1').update([token, timestamp, nonce].sort().join('')).digest('hex');

@@ -1,0 +1,112 @@
+import { IHttpRequestHelper, IHttpRequestOptions } from 'n8n-workflow';
+import { WechatOfficialAccountApi } from '../../credentials/WechatOfficialAccountApi.credentials';
+
+const visible = (props: { type: string; name: string }[]) =>
+	props.filter((p) => p.type !== 'hidden').map((p) => p.name);
+
+describe('Wechat OfficialAccount API 凭证', () => {
+	const cred = new WechatOfficialAccountApi();
+
+	it('表单展示 appid、secret，均必填，secret 为密码框，sessionToken 可过期', () => {
+		expect(visible(cred.properties)).toEqual(['appid', 'secret']);
+		const byName = Object.fromEntries(cred.properties.map((p) => [p.name, p]));
+		expect(byName.appid.required).toBe(true);
+		expect(byName.secret.required).toBe(true);
+		expect(byName.secret.typeOptions?.password).toBe(true);
+		expect(byName.sessionToken.type).toBe('hidden');
+		expect(byName.sessionToken.typeOptions?.expirable).toBe(true);
+	});
+
+	it('preAuthentication 以 JSON 调用 stable_token，不带 force_refresh，qs 中没有 secret', async () => {
+		const httpRequest = jest.fn().mockResolvedValue({ access_token: 'T', expires_in: 7200 });
+		const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+		await cred.preAuthentication.call(helper, {
+			baseURL: 'https://api.weixin.qq.com',
+			appid: 'wx1',
+			secret: 's1',
+		});
+		expect(httpRequest).toHaveBeenCalledTimes(1);
+		const [options] = httpRequest.mock.calls[0] as [IHttpRequestOptions];
+		expect(options).toMatchObject({
+			method: 'POST',
+			baseURL: 'https://api.weixin.qq.com',
+			url: '/cgi-bin/stable_token',
+			json: true,
+		});
+		expect(options.body).toEqual({ grant_type: 'client_credential', appid: 'wx1', secret: 's1' });
+		expect(options.body).not.toHaveProperty('force_refresh');
+		expect(options.qs ?? {}).not.toHaveProperty('secret');
+	});
+
+	it('preAuthentication 成功时返回 sessionToken 与 expiresAt', async () => {
+		const httpRequest = jest.fn().mockResolvedValue({ access_token: 'T', expires_in: 7200 });
+		const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+		const before = Date.now();
+		const res = await cred.preAuthentication.call(helper, {
+			baseURL: 'https://api.weixin.qq.com',
+			appid: 'wx1',
+			secret: 's1',
+		});
+		const after = Date.now();
+		expect(res.sessionToken).toBe('T');
+		expect(res.expiresAt).toBeGreaterThanOrEqual(before + 7200 * 1000);
+		expect(res.expiresAt).toBeLessThanOrEqual(after + 7200 * 1000);
+	});
+
+	it('stable_token 返回 errcode 不为 0 时报错，信息包含 errcode 与 errmsg', async () => {
+		const httpRequest = jest
+			.fn()
+			.mockResolvedValue({ errcode: 40125, errmsg: 'invalid appsecret' });
+		const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+		await expect(
+			cred.preAuthentication.call(helper, {
+				baseURL: 'https://api.weixin.qq.com',
+				appid: 'wx1',
+				secret: 'bad',
+			}),
+		).rejects.toThrow('获取 access_token 失败：errcode=40125，errmsg=invalid appsecret');
+	});
+
+	it('stable_token 返回 40164 时报错信息附带 IP 白名单提示', async () => {
+		const errmsg = 'invalid ip 1.2.3.4 ipv6 ::ffff:1.2.3.4, not in whitelist';
+		const httpRequest = jest.fn().mockResolvedValue({ errcode: 40164, errmsg });
+		const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+		const error = await cred.preAuthentication
+			.call(helper, {
+				baseURL: 'https://api.weixin.qq.com',
+				appid: 'wx1',
+				secret: 's1',
+			})
+			.catch((e: Error) => e);
+		expect(error).toBeInstanceOf(Error);
+		const { message } = error as Error;
+		expect(message).toContain('errcode=40164');
+		expect(message).toContain(errmsg);
+		expect(message).toMatch(/出口 IP.*IP 白名单/);
+	});
+
+	it('凭证自带声明式 test：以换取的 access_token 调用 get_api_domain_ip', () => {
+		expect(cred.test.request).toEqual({
+			url: '={{$credentials.baseURL}}/cgi-bin/get_api_domain_ip',
+		});
+	});
+
+	it('测试接口返回 40164 时判为失败并提示把出口 IP 加入 IP 白名单', () => {
+		expect(cred.test.rules).toEqual([
+			{
+				type: 'responseSuccessBody',
+				properties: expect.objectContaining({ key: 'errcode', value: 40164 }),
+			},
+		]);
+		const [rule] = cred.test.rules ?? [];
+		const { message } = rule.properties as { message: string };
+		expect(message).toContain('errcode=40164');
+		expect(message).toMatch(/出口 IP.*IP 白名单/);
+	});
+
+	it('以 qs.access_token 注入 sessionToken', () => {
+		expect(cred.authenticate.properties.qs).toEqual({
+			access_token: '={{$credentials.sessionToken}}',
+		});
+	});
+});

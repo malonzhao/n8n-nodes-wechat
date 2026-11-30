@@ -1,6 +1,7 @@
 export * as comment from './comment';
 export * as customerService from './customerService';
 export * as draft from './draft';
+export * as generic from './generic';
 export * as material from './material';
 export * as menu from './menu';
 export * as publish from './publish';

@@ -27,7 +27,7 @@ export const description: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
-		default: '',
+		default: 'getMaterial',
 		displayOptions: { show: { resource: ['material'] } },
 		options: [
 			getMaterial.option,

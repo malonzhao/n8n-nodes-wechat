@@ -1,4 +1,12 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	INodeProperties,
+	INodePropertyOptions,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
+import { toIntegerFields } from '../../GenericFunctions';
+import { RequestBuilder } from '../../WechatOfficialAccount.type';
 
 export const option: INodePropertyOptions = {
 	name: '批量为用户添加标签',
@@ -39,3 +47,10 @@ export const description: INodeProperties[] = updateDisplayOptions(
 	{ show: { resource: ['user'], operation: ['batchTagging'] } },
 	properties,
 );
+
+/** v2 按 routing 取参后把标签ID 转为整数。 */
+export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
+	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
+	const body = options.body as IDataObject;
+	return { ...options, body: toIntegerFields(ctx, body, { tagid: '标签ID(tagid)' }, itemIndex) };
+};

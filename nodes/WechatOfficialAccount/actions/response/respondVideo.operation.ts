@@ -1,4 +1,11 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	IExecuteFunctions,
+	INodeProperties,
+	INodePropertyOptions,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { pruneEmpty } from '../../../../utils/WechatExecutor';
 
 export const option: INodePropertyOptions = {
 	name: '回复视频消息',
@@ -63,3 +70,14 @@ export const description: INodeProperties[] = updateDisplayOptions(
 	{ show: { resource: ['response'], operation: ['respondVideo'] } },
 	properties,
 );
+
+/** 构造视频回复的消息类型与消息体，剔除空字段。 */
+export const build = (ctx: IExecuteFunctions, itemIndex: number): IDataObject =>
+	pruneEmpty({
+		MsgType: 'video',
+		Video: {
+			MediaId: ctx.getNodeParameter('MediaId', itemIndex, ''),
+			Title: ctx.getNodeParameter('Title', itemIndex, ''),
+			Description: ctx.getNodeParameter('Description', itemIndex, ''),
+		},
+	}) as IDataObject;
