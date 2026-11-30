@@ -1,39 +1,11 @@
 import { IDataObject, INodeProperties, NodeApiError } from 'n8n-workflow';
-import { WechatOfficialAccount } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccount.node';
-import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
-
-/** 公众号凭证的固定字段，距过期还有 1 小时。 */
-const freshCred = () => ({
-	baseURL: 'https://api.weixin.qq.com',
-	appid: 'wx1',
-	secret: 's1',
-	sessionToken: 'T',
-	expiresAt: Date.now() + 3600 * 1000,
-});
-
-/** 构造公众号节点的伪造上下文，默认 v2 且凭证未过期。 */
-const createOfficialAccountContext = (options: Parameters<typeof createFakeContext>[0] = {}) =>
-	createFakeContext({
-		typeVersion: 2,
-		nodeName: 'Wechat OfficialAccount',
-		nodeType: 'n8n-nodes-wechat.wechatOfficialAccount',
-		credentials: { wechatOfficialAccountApi: freshCred() },
-		...options,
-	});
-
-/** 以节点入口执行公众号节点。 */
-const run = (ctx: ReturnType<typeof createFakeContext>['ctx']) =>
-	new WechatOfficialAccount().execute.call(ctx);
-
-/** 返回按顺序逐次给出响应的 HTTP mock。 */
-const respond = (...responses: IDataObject[]) => {
-	const mock = jest.fn();
-	for (const response of responses) mock.mockResolvedValueOnce(fullResponse(response));
-	return mock;
-};
-
-/** 取出各次请求的选项。 */
-const sent = (mock: jest.Mock) => mock.mock.calls.map((call) => call[1] as IDataObject);
+import {
+	createOfficialAccountContext,
+	findProperties,
+	respond,
+	run,
+	sent,
+} from '../../helpers/officialAccount';
 
 /** 生成 n 条以 prefix 编号的对象记录。 */
 const objects = (prefix: string, start: number, n: number) =>
@@ -457,6 +429,111 @@ describe('公众号 v2 返回全部：中途报错', () => {
 	});
 });
 
+/** 第 2 页 access_token 失效时的用例：分页方式、参数、逐页响应（第 2 项为失效响应）、期望的逐页参数与输出。 */
+interface TokenReplayCase {
+	kind: string;
+	resource: string;
+	operation: string;
+	parameters: IDataObject;
+	responses: IDataObject[];
+	target: 'qs' | 'body';
+	params: IDataObject[];
+	outputs: IDataObject[];
+}
+
+/** cursor、offset、maxId 三种分页各一个操作，第 2 页返回 42001 后重放成功并继续翻到第 3 页。 */
+const TOKEN_REPLAY_CASES: TokenReplayCase[] = [
+	{
+		kind: 'cursor',
+		resource: 'user',
+		operation: 'getFans',
+		parameters: { next_openid: '' },
+		responses: [
+			{ total: 3, count: 2, data: { openid: ['o1', 'o2'] }, next_openid: 'o2' },
+			{ errcode: 42001, errmsg: 'access_token expired' },
+			{ total: 3, count: 1, data: { openid: ['o3'] }, next_openid: 'o3' },
+			{ total: 3, count: 0, next_openid: '' },
+		],
+		target: 'qs',
+		params: [{}, { next_openid: 'o2' }, { next_openid: 'o2' }, { next_openid: 'o3' }],
+		outputs: [{ openid: 'o1' }, { openid: 'o2' }, { openid: 'o3' }],
+	},
+	{
+		kind: 'offset',
+		resource: 'draft',
+		operation: 'batchGetDraft',
+		parameters: { offset: 0, count: 2, no_content: 1 },
+		responses: [
+			{ total_count: 5, item_count: 2, item: objects('d', 0, 2) },
+			{ errcode: 42001, errmsg: 'access_token expired' },
+			{ total_count: 5, item_count: 2, item: objects('d', 2, 2) },
+			{ total_count: 5, item_count: 1, item: objects('d', 4, 1) },
+		],
+		target: 'body',
+		params: [
+			{ offset: 0, count: 2, no_content: 1 },
+			{ offset: 2, count: 2, no_content: 1 },
+			{ offset: 2, count: 2, no_content: 1 },
+			{ offset: 4, count: 2, no_content: 1 },
+		],
+		outputs: objects('d', 0, 5),
+	},
+	{
+		kind: 'maxId',
+		resource: 'template',
+		operation: 'queryBlockTmplMsg',
+		parameters: { tmpl_msg_id: 'T', largest_id: 0, limit: 2 },
+		responses: [
+			{ errcode: 0, msginfo: [{ id: 1 }, { id: 3 }] },
+			{ errcode: 42001, errmsg: 'access_token expired' },
+			{ errcode: 0, msginfo: [{ id: 5 }, { id: 7 }] },
+			{ errcode: 0, msginfo: [{ id: 9 }] },
+		],
+		target: 'body',
+		params: [
+			{ tmpl_msg_id: 'T', largest_id: 0, limit: 2 },
+			{ tmpl_msg_id: 'T', largest_id: 3, limit: 2 },
+			{ tmpl_msg_id: 'T', largest_id: 3, limit: 2 },
+			{ tmpl_msg_id: 'T', largest_id: 7, limit: 2 },
+		],
+		outputs: [{ id: 1 }, { id: 3 }, { id: 5 }, { id: 7 }, { id: 9 }],
+	},
+];
+
+describe('公众号 v2 返回全部：翻页中途 access_token 失效', () => {
+	it.each(TOKEN_REPLAY_CASES.map((c) => [c.kind, c.operation, c] as const))(
+		'%s 分页（%s）第 2 页返回 42001 时刷新 token 并重放当前页，继续翻完',
+		async (_kind, _operation, testCase) => {
+			const httpRequestWithAuthentication = respond(...testCase.responses);
+			const { ctx } = createOfficialAccountContext({
+				parameters: {
+					resource: testCase.resource,
+					operation: testCase.operation,
+					returnAll: true,
+					...testCase.parameters,
+				},
+				httpRequestWithAuthentication,
+			});
+
+			const [output] = await run(ctx);
+
+			const calls = httpRequestWithAuthentication.mock.calls;
+			expect(calls).toHaveLength(4);
+			const requests = sent(httpRequestWithAuthentication);
+			expect(requests.map((options) => options[testCase.target])).toEqual(testCase.params);
+			const { method, url } = requests[0];
+			for (const options of requests) expect(options).toMatchObject({ method, url });
+			expect(calls[2][0]).toBe('wechatOfficialAccountApi');
+			expect(calls[2][2].credentialsDecrypted).toMatchObject({
+				type: 'wechatOfficialAccountApi',
+				data: { sessionToken: '', appid: 'wx1', secret: 's1' },
+			});
+			expect([calls[0][2], calls[1][2], calls[3][2]]).toEqual([undefined, undefined, undefined]);
+			expect(output).toEqual(testCase.outputs.map((json) => ({ json, pairedItem: { item: 0 } })));
+		},
+	);
+});
+
 /** 9 个列表操作的资源、被隐藏的起始参数与每页数量参数。 */
 const LIST_OPERATIONS = [
 	['user', 'getFans', 'next_openid', undefined],
@@ -469,18 +546,6 @@ const LIST_OPERATIONS = [
 	['comment', 'listComment', 'begin', 'count'],
 	['template', 'queryBlockTmplMsg', 'largest_id', 'limit'],
 ] as const;
-
-/** 节点 description 中的全部参数。 */
-const nodeProperties = new WechatOfficialAccount().description.properties;
-
-/** 返回在指定资源与操作下声明的同名参数。 */
-const findProperties = (resource: string, operation: string, name: string) =>
-	nodeProperties.filter(
-		(property) =>
-			property.name === name &&
-			property.displayOptions?.show?.resource?.includes(resource) &&
-			property.displayOptions?.show?.operation?.includes(operation),
-	);
 
 /** 按 show 与 hide 条件判断参数在给定取值下是否显示，未出现在取值中的条件参数视为 undefined。 */
 const isVisible = (property: INodeProperties, values: IDataObject) => {

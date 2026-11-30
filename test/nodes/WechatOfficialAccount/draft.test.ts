@@ -237,7 +237,7 @@ describe('公众号 v2 草稿管理：更新草稿的文章结构', () => {
 		const error = await run(ctx).catch((e) => e);
 
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('更新草稿时没有填写文章');
+		expect(error.message).toBe('更新草稿时没有填写图文素材集合(articles)');
 		expect(error.description).toBe('请在「图文素材集合(articles)」中添加一篇要更新的文章');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});

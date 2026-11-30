@@ -173,7 +173,7 @@ const properties: INodeProperties[] = [
 				displayName: '菜单内容',
 				name: 'list',
 				type: 'fixedCollection',
-				typeOptions: { multipleValues: true, minValue: 1 },
+				typeOptions: { multipleValues: true },
 				placeholder: '添加菜单消息',
 				default: { list: [{ id: '', content: '' }] },
 				options: [

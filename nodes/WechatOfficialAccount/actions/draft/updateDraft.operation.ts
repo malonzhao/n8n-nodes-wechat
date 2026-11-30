@@ -265,7 +265,7 @@ export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
 			? body.articles
 			: [];
 	if (!articles.length) {
-		throw new NodeOperationError(ctx.getNode(), '更新草稿时没有填写文章', {
+		throw new NodeOperationError(ctx.getNode(), '更新草稿时没有填写图文素材集合(articles)', {
 			itemIndex,
 			description: '请在「图文素材集合(articles)」中添加一篇要更新的文章',
 		});

@@ -172,7 +172,7 @@ getFans、getTagFans 与 getBlacklist 的最后一页已由实测确认，见 Co
   - 空的内层 displayName，以及同一表单中重名的参数；
   - 抄错的 hint；
   - 不生效的 `minItems`、`maxItems`、fixedCollection 上的 `minValue`、`maxValue`：删除这些设置；
-  - 9 个资源的 operation `default`：改为各自的第一个操作（① 新增的「通用接口」已有默认值 `request`，不在其列）；
+  - 9 个资源的 operation `default`：改为各自的第一个操作（① 新增的「通用接口」已有默认值 `request`，不在其列）。例外：草稿管理的第一个操作「设置草稿箱开关」没有必填参数、checkonly 默认 0，官方文档写明开关「开启后不可逆」，作为默认操作有误触风险，经审查发现、用户确认，默认操作改为「获取草稿列表」(`batchGetDraft`)；
   - ~~括号里不是接口字段原名的约 15 处，例如 `Type` 改为 `type`~~：已取消。这些都只是首字母大小写不同，改为小写会触发 lint 规则 `node-param-display-name-miscased`（参数显示名与选项名都要求 Title Case），该规则不在允许豁免的清单中，经用户确认保留现状；
   - 4 个操作名：
     - 「草稿箱开关设置」改为「设置草稿箱开关」；

@@ -14,7 +14,7 @@ export const description: INodeProperties[] = [
 		displayName: '操作(Operation)',
 		name: 'operation',
 		type: 'options',
-		default: 'switchDraft',
+		default: 'batchGetDraft',
 		noDataExpression: true,
 		displayOptions: { show: { resource: ['draft'] } },
 		options: [

@@ -110,13 +110,15 @@
 
 ## 7. 集成验收
 
-- [ ] 7.1 全量检查，以下命令全部通过：
+- [x] 7.1 全量检查，以下命令全部通过：
   - `npm run lint`：0 个错误，只有 `icon-prefer-themed-variants` 警告；
   - `npx tsc --noEmit`；
   - `npm test`；
   - `npm run build`；
   - `openspec validate official-account-operations-v2 --strict`。
   - 验证：记录各命令的退出码。
+  - 7.3 修复后复跑：lint 0（0 个错误，7 个 icon-prefer-themed-variants 警告）、tsc 0、`npm test -- --runInBand` 0（36 个套件 837 条）、build 0、validate --strict 0。
+  - 记录（提交 376d324 之后）：`npm run lint` 退出码 0（0 个错误，7 个 icon-prefer-themed-variants 警告）；`npx tsc --noEmit` 0；`npm test -- --runInBand` 0（36 个套件 834 条；并发运行时 CallbackParser 的耗时断言偶发超时，属已知基线问题）；`npm run build` 0；`openspec validate official-account-operations-v2 --strict` 0。
 - [x] 7.2 在本地 n8n 中，用公众号或测试号实测。
   - 实测方式：沿用变更 ① 的命令行方式（`/tmp/n8n-cli`：curl 登录 REST 接口、建临时工作流并激活、Webhook 触发、读执行记录）。
   - 数据保护：用于实测的公众号上已有已发布文章与客服账号。删除发布、删除草稿、删除客服账号必须先新建测试数据再删除，不得删除现有数据。
@@ -149,11 +151,20 @@
     - 上传缩略图临时素材：以上一节点的图片二进制上传，返回 thumb_media_id。
     - 留言列表默认数量：v1、v2 不改获取数目（49）请求，均返回 errcode 0。
     - v1 表单与执行：v1 删除发布仍是「文章位置」默认 0、没有删除范围；v2 显示删除范围，「指定文章」时只有一份默认 1 的文章位置，填 0 被重置为 1，「全部文章」时显示警告并隐藏文章位置；v1 留言列表获取数目为 49、聊天记录消息ID 为 1，均没有「返回全部」；v1 临时素材选项含缩略图(Thumb) 与图文(News)；v1 获取永久素材的媒体ID 留空时显示必填警告。v1 执行结果见上文各项。
-- [ ] 7.3 派一个新上下文的 reviewer，对照 proposal、specs、design 审查完整 diff。重点检查：
+- [x] 7.3 派一个新上下文的 reviewer，对照 proposal、specs、design 审查完整 diff。重点检查：
   - 是否误改了参数 `name` 或选项 `value`；
   - v1 受影响面是否超出 D6；
   - 企业微信的行为是否不变。
   - 验证：reviewer 提出的问题全部修复，或逐条说明不修的理由，然后复跑 7.1。
+  - 审查记录（新上下文 reviewer，范围 63e544c..376d324）：重点三项未发现问题——没有误改参数 name、选项 value 与 routing 键名；v1 受影响面未超出 D6（executeV1 未改动）；企业微信旧写法翻页逻辑逐行未变、WechatWork 测试未改。提出 6 条问题，处理如下：
+    - 中：草稿管理默认操作按 D7 成为「设置草稿箱开关」，无必填参数、checkonly 默认 0，官方文档写明「此开关开启后不可逆」，有误触风险。经用户确认改为「获取草稿列表」，design D7 补充例外，本地 n8n 重启后确认默认操作已生效。
+    - 低：黑名单首页与留空时发送空串只写进了 design。已在 list-pagination spec 的首页规则中写明，并在 user spec 新增「黑名单列表的起始 OpenID」需求与两个场景。
+    - 低：三种新翻页方式缺少「中途 token 失效」用例。已在 pagination.test.ts 为 cursor、offset、maxId 各补一条：第 2 页返回 42001 时刷新并重放当前页后继续翻完。
+    - 低：「更新草稿」没有填写文章时的报错缺少参数显示名。已改为「更新草稿时没有填写图文素材集合(articles)」并同步断言。
+    - 低：菜单消息「菜单内容」fixedCollection 上残留不生效的 `minValue: 1`。已删除。
+    - 低：全空菜单项被静默剔除未写进 spec。已在 customer-service spec 必填表中写明不发送也不报错。
+    - 维护性：pagination.test.ts 自行定义了公共测试辅助。已改为复用 `test/helpers/officialAccount.ts`，用例与断言不变。
+    - README「节点版本」中「空的可选字段不发送」补充黑名单的例外。
 
 ## Workflow follow-up
 

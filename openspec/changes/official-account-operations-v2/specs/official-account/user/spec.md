@@ -17,6 +17,17 @@
 - **WHEN** 起始用户OpenID 留空
 - **THEN** v2 节点请求的查询参数中不包含 next_openid；v1 节点不剔除空值，查询参数中带空的 next_openid，接口同样从头开始拉取
 
+### Requirement: 黑名单列表的起始 OpenID
+v2 节点的「获取公众号的黑名单列表」SHALL 始终在请求体中携带 begin_openid：起始OpenID 留空时 MUST 以空串发送，不得因剔除空字段而发出空的请求体，因为接口对空的请求体返回 44002。v1 节点本就按原值发送空串，行为不变。
+
+#### Scenario: 起始OpenID 留空
+- **WHEN** 用户在 v2 节点中执行「获取公众号的黑名单列表」，起始OpenID 留空
+- **THEN** 请求体为 `{"begin_openid":""}`，接口正常返回黑名单列表
+
+#### Scenario: 指定起始OpenID
+- **WHEN** 起始OpenID 填写为 `oA`
+- **THEN** 请求体为 `{"begin_openid":"oA"}`
+
 ### Requirement: 标签 ID 的类型
 v2 节点的以下操作 SHALL 把标签 ID 以数值发送：获取标签下粉丝列表、批量为用户添加标签、批量为用户取消标签、编辑标签、删除标签。标签 ID 不是整数时，MUST 在本地报错，且不发出请求。
 
