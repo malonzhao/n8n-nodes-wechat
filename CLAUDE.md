@@ -41,12 +41,14 @@ utils/WechatExecutor.ts             两组节点共用的执行器与通用接�
 utils/CallbackParser.ts             两组 Trigger 共用的回调 XML 解析
 utils/PassiveReply.ts               两组节点共用的被动回复 XML 构造与上游 Trigger 查找
 test/                               镜像源码目录
+docs/                               两组节点的参数、输出与限制说明
 ```
 
 - import 一律用相对路径，不用 tsconfig `paths` 别名。
 - 新增节点或凭证时，在 `package.json` 的 `n8n.nodes`/`n8n.credentials` 登记 `dist/...js`，图标放在同目录。png/svg 只能放在 `nodes/`、`credentials/` 下。
 - 每个操作一个文件，导出 `option`（`name`、`value`、`action`、`description`，可带 `routing.request`）和 `description`（用 `updateDisplayOptions({ show: { resource, operation } }, properties)`），按需导出 `execute`、`buildRequest`、`pagination`。
-- 新增操作要同步三处：`actions/<resource>/index.ts`、`<NodeName>.type.ts` 的 `NodeMap`、README 对应章节。参数或凭证配置有变更时，也要同步更新 README。
+- 新增操作要同步三处：`actions/<resource>/index.ts`、`<NodeName>.type.ts` 的 `NodeMap`、`docs/` 对应章节。参数或凭证配置有变更时，也要同步更新 `docs/`。
+- README 只写项目介绍、功能概览、凭证与接入要点、节点版本；操作的参数、输出、限制与排查写进 `docs/`。新增资源或凭证时才更新 README 的「功能概览」「凭证」。
 
 ## 节点实现
 
@@ -91,7 +93,7 @@ test/                               镜像源码目录
 
 ## UI 文案
 
-- 节点与凭证的 `displayName`、`defaults.name` 用英文；其余 UI 文案、错误信息和 README 用中文。
+- 节点与凭证的 `displayName`、`defaults.name` 用英文；其余 UI 文案、错误信息、README 和 `docs/` 用中文。
 - 前两个参数固定为 `资源(Resource)`、`操作(Operation)`，并设 `noDataExpression: true`。
 - 主节点 `subtitle` 为 `={{ $parameter["resource"] + ": " + $parameter["operation"] }}`；Trigger 也必须有 subtitle，显示关键参数对应的中文选项名。
 - 参数 `displayName` 用中文；需要对照官方文档时写成 `中文(接口字段名)`，如 `消息ID(MsgId)`。
