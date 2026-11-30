@@ -47,8 +47,7 @@ docs/                               两组节点的参数、输出与限制说�
 - import 一律用相对路径，不用 tsconfig `paths` 别名。
 - 新增节点或凭证时，在 `package.json` 的 `n8n.nodes`/`n8n.credentials` 登记 `dist/...js`，图标放在同目录。png/svg 只能放在 `nodes/`、`credentials/` 下。
 - 每个操作一个文件，导出 `option`（`name`、`value`、`action`、`description`，可带 `routing.request`）和 `description`（用 `updateDisplayOptions({ show: { resource, operation } }, properties)`），按需导出 `execute`、`buildRequest`、`pagination`。
-- 新增操作要同步三处：`actions/<resource>/index.ts`、`<NodeName>.type.ts` 的 `NodeMap`、`docs/` 对应章节。参数或凭证配置有变更时，也要同步更新 `docs/`。
-- README 只写项目介绍、功能概览、凭证与接入要点、节点版本；操作的参数、输出、限制与排查写进 `docs/`。新增资源或凭证时才更新 README 的「功能概览」「凭证」。
+- 新增操作要同步三处：`actions/<resource>/index.ts`、`<NodeName>.type.ts` 的 `NodeMap`、`docs/` 对应章节。参数或凭证配置有变更时，也要同步更新 `docs/`；是否还要更新 README 见「文档」。
 
 ## 节点实现
 
@@ -109,6 +108,23 @@ docs/                               两组节点的参数、输出与限制说�
   - `notice` 只用于关键提醒；
   - `placeholder` 给示例值；
   - boolean、`returnAll`、`limit` 的 `description` 用 lint 规定的英文，中文说明放进 `hint`。
+
+## 文档
+
+- README 面向初次了解本包的用户，一级章节固定为：功能概览、安装、凭证、使用要点、节点版本、兼容性、相关资源、许可证与支持，不再新增。
+- 操作的参数、输出、限制、已知问题与排查写进 `docs/`，每个平台一个文件；README 需要展开说明时链接过去，不在 README 里展开。
+- README 各章节的写法：
+  - 「功能概览」每个节点一行用途、每个资源一行能力，不逐个列操作；
+  - 「凭证」每种凭证只写用途、需要填写的字段和关键前提，获取步骤与排查写进 `docs/`；
+  - 「使用要点」只写接入时必须知道、且不限于单个操作的事项，两个平台共通的只写一次；
+  - 「节点版本」写版本间的概要差异与换用方法，并逐项列出 v1 的共享层缺陷修复。
+- 以下变更要更新 README，其余变更只更新 `docs/`：
+  - 新增或移除节点、资源、凭证、凭证字段；
+  - 新增节点版本或 v1 共享层缺陷修复；
+  - 接入步骤、响应方式变化；
+  - Node.js 或 `n8n-workflow` 的版本要求变化。
+- README 与 `docs/` 之间用相对链接；修改标题时，同步更新指向它的锚点。
+- 改动 README 或 `docs/` 后用 `npx prettier --write` 格式化，并确认内部链接与锚点有效。
 
 ## 测试
 
