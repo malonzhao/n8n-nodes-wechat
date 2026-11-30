@@ -19,7 +19,10 @@
 
 ## lint 豁免
 
-- `eslint.config.mjs` 只关闭 `no-runtime-dependencies`、`valid-peer-dependencies`、`webhook-lifecycle-complete`（仅 `*Trigger.node.ts`），不得增加。
+- `eslint.config.mjs` 只关闭以下规则，不得增加：
+  - `no-runtime-dependencies`、`valid-peer-dependencies`；
+  - `webhook-lifecycle-complete`（仅 `*Trigger.node.ts`）；
+  - `n8n-nodes-base/node-param-display-name-miscased`（仅 `nodes/**`）：显示名括号中的接口字段名照抄官方原名，与该规则要求的首字母大写冲突。英文大小写改由审查人工核对。
 - 逐行豁免写 `// eslint-disable-next-line <rule>`，不加说明，只允许：
   - `n8n-nodes-base/*-type-unsorted-items`：中文选项按业务顺序排列。
   - `n8n-nodes-base/node-param-default-wrong-for-limit`：默认值受接口约束。
@@ -92,22 +95,28 @@ docs/                               两组节点的参数、输出与限制说�
 
 ## UI 文案
 
-- 节点与凭证的 `displayName`、`defaults.name` 用英文；其余 UI 文案、错误信息、README 和 `docs/` 用中文。
+- 节点与凭证的 `displayName`、`defaults.name` 用英文；其余 UI 文案（包括节点 `description`、选项名）、错误信息、README 和 `docs/` 用中文。专有名词与接口取值保留英文，如 GET、POST、Markdown、IOS、Android。
 - 前两个参数固定为 `资源(Resource)`、`操作(Operation)`，并设 `noDataExpression: true`。
-- 主节点 `subtitle` 为 `={{ $parameter["resource"] + ": " + $parameter["operation"] }}`；Trigger 也必须有 subtitle，显示关键参数对应的中文选项名。
-- 参数 `displayName` 用中文；需要对照官方文档时写成 `中文(接口字段名)`，如 `消息ID(MsgId)`。
+- 主节点 `subtitle` 从资源选项与各资源的操作选项生成映射表，显示「资源名: 操作名」，取值没有对应显示名时回退为原始取值；不手写映射。Trigger 也必须有 subtitle，显示关键参数对应的中文选项名。
+- 参数 `displayName`：
+  - 有接口字段的写成 `中文(接口字段名)`，字段名与官方文档逐字一致、不改大小写，如 `消息ID(msgid)`、`客服账号(kf_account)`；
+  - 字段名取值依次为：请求体或查询参数的字段（嵌套对象写最内层字段名，如 `视频标题(title)`）、被动回复 XML 字段（如 `接收方(ToUserName)`）、Trigger 对应的管理后台配置项英文名（如 `令牌(Token)`）、凭证换取 token 或发送请求时使用的字段名（如 `开发者ID(appid)`）；
+  - fixedCollection 内部分组，以及没有接口字段、只控制节点行为的本地参数只写中文，如 `返回全部`、`请求方法`、`二进制字段`；
+  - 中文、英文与括号之间不加空格；数量上限等限制条件不写进显示名。
 - 操作 `option`：
-  - `name`、`action` 写带操作对象的动宾短语，如 `撤回应用消息`；
-  - `description` 只补充限制条件和适用范围；
+  - `name` 与 `action` 相同，写带操作对象的中文动宾短语，不带英文后缀，如 `撤回应用消息`；
+  - `description` 只写限制条件和适用范围，不复述名称；公众号每个操作都要写；
   - `value` 用 lowerCamelCase 动宾结构，与文件名一致，如 `getCustomerList`。
-- 术语沿用微信或企业微信管理后台的叫法，同一概念全项目只用一个词。
+- 术语沿用微信或企业微信管理后台的叫法，同一概念全项目只用一个词，统一用词见 `openspec/specs/ui-copy/spec.md` 的「全项目术语统一」。
+- 错误信息提到参数时，使用与界面逐字一致的显示名。
 - 参数 `name` 与接口字段同名。不同操作中含义相同的字段复用同一个 `name`，并用 `displayOptions` 保证同一时刻只显示一个。
 - 字段顺序：必填在前，按重要性、再按范围从大到小。可选字段放进 `options` collection（显示名 `选项`，placeholder `添加选项`）。
 - 帮助信息：
-  - 说明写在 `hint`；
-  - `notice` 只用于关键提醒；
+  - 说明写在 `hint`，写清填什么、从哪里获得、有什么限制，一般一到两句，不以「注意：」「说明：」等前缀开头；数值限制、格式与取值来源对照官方文档与实际行为核实；
+  - hint、操作说明、错误信息等说明文字中，中文与英文、数字之间加一个半角空格，句末不加句号，引用其他操作或参数时用「」；
+  - `notice` 只用于删除不可恢复等关键风险提醒；
   - `placeholder` 给示例值；
-  - boolean、`returnAll`、`limit` 的 `description` 用 lint 规定的英文，中文说明放进 `hint`。
+  - 参数 `description` 只用于 boolean、`returnAll`、`limit` 等 lint 规定的英文，中文说明放进 `hint`；选项的 `description` 可以保留。
 
 ## 文档
 

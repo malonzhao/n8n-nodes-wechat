@@ -4,9 +4,9 @@
 
 ## 1. 基础设施
 
-- [ ] 1.1 在 `eslint.config.mjs` 中新增只匹配 `nodes/**/*.ts` 的配置块，关闭 `n8n-nodes-base/node-param-display-name-miscased`（D1）。验证：`npx eslint --print-config nodes/WechatWork/WechatWork.node.ts` 中该规则为 off，`npm run lint` 仍为 0 个错误
-- [ ] 1.2 按 D7 为两个主节点从选项定义生成中文 subtitle 表达式，公众号合并 v1 与 v2 的资源选项。新增测试：遍历每个资源与操作选项，断言表达式求值结果为「资源名: 操作名」；未知取值回退为原始值。验证：`npm test` 通过
-- [ ] 1.3 更新 CLAUDE.md：
+- [x] 1.1 在 `eslint.config.mjs` 中新增只匹配 `nodes/**/*.ts` 的配置块，关闭 `n8n-nodes-base/node-param-display-name-miscased`（D1）。验证：`npx eslint --print-config nodes/WechatWork/WechatWork.node.ts` 中该规则为 off，`npm run lint` 仍为 0 个错误
+- [x] 1.2 按 D7 为两个主节点从选项定义生成中文 subtitle 表达式，公众号合并 v1 与 v2 的资源选项。新增测试：遍历每个资源与操作选项，断言表达式求值结果为「资源名: 操作名」；未知取值回退为原始值。验证：`npm test` 通过
+- [x] 1.3 更新 CLAUDE.md：
   - 「lint 豁免」加入 D1 的规则及原因；
   - 「UI 文案」中的主节点 subtitle 规则改为 D7；
   - 显示名规则改为 D2、D3 的写法，示例改为 `消息ID(msgid)`，并指向 `ui-copy` spec 的术语表。
@@ -105,4 +105,4 @@
 
 ## Workflow follow-up
 
-- PR 合并后归档本 change，并确认 `ui-copy` 与 7 个修改过的 spec 已同步到 `openspec/specs/`。
+- PR 合并后归档本 change，并确认 `ui-copy` 与 10 个修改过的 spec 已同步到 `openspec/specs/`。
