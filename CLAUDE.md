@@ -38,6 +38,8 @@ nodes/<NodeName>/
   actions/<resource>/<operation>.operation.ts
 utils/                              两组节点共用代码
 utils/WechatExecutor.ts             两组节点共用的执行器与通用接口校验
+utils/CallbackParser.ts             两组 Trigger 共用的回调 XML 解析
+utils/PassiveReply.ts               两组节点共用的被动回复 XML 构造与上游 Trigger 查找
 test/                               镜像源码目录
 ```
 
@@ -121,7 +123,7 @@ test/                               镜像源码目录
 
 - 不得更改：节点 `name`、凭证 `name`、参数 `name`、选项 `value`、webhook path。
 - `utils/*` 只做向后兼容的扩展，不改已有方法的签名和语义。
-- 公众号节点 v1 执行路径冻结（包括只处理第 0 个 item），v2 与企业微信共用 `utils/WechatExecutor.ts`。
+- 公众号节点 v1 执行路径冻结（包括只处理第 0 个 item），v2 与企业微信共用 `utils/WechatExecutor.ts`。例外：只允许经 OpenSpec 立项的共享层缺陷修复（如音乐回复改为 `<Music>`），并在 README「节点版本」中列出。
 - 新增依赖前先问，优先用 `n8n-workflow` 自带的工具和 Node 内置模块。
 - `package.json` 相对官方模板的以下偏离要保留：
   - `n8n.strict: false`；

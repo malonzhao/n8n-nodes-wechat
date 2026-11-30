@@ -1,4 +1,11 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	IExecuteFunctions,
+	INodeProperties,
+	INodePropertyOptions,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { pruneEmpty } from '../../../../utils/WechatExecutor';
 
 export const option: INodePropertyOptions = {
 	name: '音乐(Music)',
@@ -75,3 +82,16 @@ export const description: INodeProperties[] = updateDisplayOptions(
 	{ show: { resource: ['response'], operation: ['respondMusic'] } },
 	properties,
 );
+
+/** 构造音乐回复的消息类型与消息体，剔除空字段。 */
+export const build = (ctx: IExecuteFunctions, itemIndex: number): IDataObject =>
+	pruneEmpty({
+		MsgType: 'music',
+		Music: {
+			Title: ctx.getNodeParameter('Title', itemIndex, ''),
+			Description: ctx.getNodeParameter('Description', itemIndex, ''),
+			MusicUrl: ctx.getNodeParameter('MusicUrl', itemIndex, ''),
+			HQMusicUrl: ctx.getNodeParameter('HQMusicUrl', itemIndex, ''),
+			ThumbMediaId: ctx.getNodeParameter('ThumbMediaId', itemIndex, ''),
+		},
+	}) as IDataObject;
