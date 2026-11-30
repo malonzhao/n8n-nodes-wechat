@@ -57,6 +57,9 @@
   - 「获取已发布的消息列表」改为「获取已发布文章列表」；
   - 「查看指定文章的评论数据」改为「获取文章留言列表」。
 - `official-account/material`：「新增临时素材」改为「上传临时素材」，「媒体ID」统一为「媒体文件ID」。
+- `official-account/customer-service`：发送客服消息本地校验的必填内容中，「媒体ID」「缩略图媒体ID」「封面媒体ID」统一为媒体文件ID，「跳转 Url」改为「跳转链接」。
+- `official-account/draft`：「媒体ID」「封面媒体ID」统一为「媒体文件ID」「封面媒体文件ID」。
+- `official-account/callback`：音乐回复元素中的「缩略图媒体ID」改为「缩略图媒体文件ID」。
 - `official-account/publish`：「删除发布文章」改为「删除已发布文章」。
 - `official-account/user`：「获取标签下粉丝列表」改为「获取标签下用户列表」。
 - `official-account/credentials`：凭证字段显示名改为 `开发者ID(appid)`、`开发者密码(secret)`。
