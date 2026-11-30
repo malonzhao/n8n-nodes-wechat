@@ -19,6 +19,7 @@ const properties: INodeProperties[] = [
 		name: 'media_id',
 		type: 'string',
 		default: '',
+		required: true,
 		description: '素材管理接口获得',
 	},
 ];

@@ -1,4 +1,12 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	INodeProperties,
+	INodePropertyOptions,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
+import { RequestBuilder } from '../../WechatOfficialAccount.type';
+import { collapseParentButtons } from './buttons';
 
 export const option: INodePropertyOptions = {
 	name: '创建个性化菜单',
@@ -54,7 +62,8 @@ const properties: INodeProperties[] = [
 							{
 								name: '图文消息(仅查看)',
 								value: 'article_view_limited',
-								description: '注意：内容发布后获得的article_id，仅查看，无法分享，适用于未认证公众号',
+								description:
+									'注意：内容发布后获得的article_id，仅查看，无法分享，适用于未认证公众号',
 							},
 							{ name: '小程序', value: 'miniprogram' },
 						],
@@ -273,3 +282,14 @@ export const description: INodeProperties[] = updateDisplayOptions(
 	{ show: { resource: ['menu'], operation: ['createConditionalMenu'] } },
 	properties,
 );
+
+/** v2 按 routing 取参后让带二级菜单的一级菜单只发送 name 与 sub_button。 */
+export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
+	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
+	const body = options.body as IDataObject;
+	if (body.button === undefined) return options;
+	return {
+		...options,
+		body: { ...body, button: collapseParentButtons(body.button) as IDataObject[] },
+	};
+};

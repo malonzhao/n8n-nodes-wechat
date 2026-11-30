@@ -6,7 +6,7 @@ export const option: INodePropertyOptions = {
 	action: '删除草稿',
 	routing: {
 		request: {
-			method: 'GET',
+			method: 'POST',
 			url: '/cgi-bin/draft/delete',
 			body: {
 				media_id: '={{$parameter.media_id}}',

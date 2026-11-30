@@ -58,8 +58,7 @@ type NodeMap = {
 		| 'updateDraft'
 		| 'deleteDraft'
 		| 'batchGetDraft'
-		| 'countDraft'
-		| 'getProductionDom';
+		| 'countDraft';
 
 	generic: 'request';
 

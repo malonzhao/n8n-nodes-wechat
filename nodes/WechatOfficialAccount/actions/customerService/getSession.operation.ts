@@ -6,7 +6,7 @@ export const option: INodePropertyOptions = {
 	action: '获取客户会话状态',
 	routing: {
 		request: {
-			method: 'POST',
+			method: 'GET',
 			url: '/customservice/kfsession/getsession',
 			qs: {
 				openid: '={{$parameter.openid}}',

@@ -378,7 +378,7 @@ describe('公众号 v2 执行器：剔除空的可选字段', () => {
 		expect(httpRequestWithAuthentication.mock.calls[0][1]).toMatchObject({
 			method: 'POST',
 			url: '/cgi-bin/comment/list',
-			body: { msg_data_id: '2247483817', index: 0, begin: 0, count: 50, type: 0 },
+			body: { msg_data_id: 2247483817, index: 0, begin: 0, count: 50, type: 0 },
 		});
 	});
 

@@ -20,10 +20,13 @@ const properties: INodeProperties[] = [
 		name: 'type',
 		type: 'options',
 		default: 'image',
+		hint: '注意：临时素材接口不支持图文(news)，请选择图片、语音、视频或缩略图',
+		// eslint-disable-next-line n8n-nodes-base/node-param-options-type-unsorted-items
 		options: [
 			{ name: '图片(Image)', value: 'image' },
 			{ name: '语音(Voice)', value: 'voice' },
 			{ name: '视频(Video)', value: 'video' },
+			{ name: '缩略图(Thumb)', value: 'thumb' },
 			{ name: '图文(News)', value: 'news' },
 		],
 	},

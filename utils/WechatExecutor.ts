@@ -31,12 +31,49 @@ export type RequestBuilder = (
 	itemIndex: number,
 ) => IHttpRequestOptions | Promise<IHttpRequestOptions>;
 
-/** 「返回全部」自动分页的声明。 */
-export interface Pagination {
+/** 没有 kind 字段的游标分页声明，沿用企业微信原有的翻页逻辑。 */
+export interface LegacyPagination {
+	kind?: undefined;
 	itemsField: string;
 	cursorParam: string;
 	nextCursorField: string;
 }
+
+/** 声明了 kind 的分页共有的记录字段配置，itemsField 是 itemsPath 的别名。 */
+export interface PageItemsSource {
+	itemsPath?: string;
+	itemsField?: string;
+	wrapKey?: string;
+}
+
+/** 按响应中的下一页游标翻页的声明。 */
+export interface CursorPagination extends PageItemsSource {
+	kind: 'cursor';
+	cursorParam: string;
+	nextCursorField: string;
+	pageSizeParam?: string;
+	firstCursor?: string | number;
+}
+
+/** 按偏移量翻页、以响应中的总数判定结束的声明。 */
+export interface OffsetPagination extends PageItemsSource {
+	kind: 'offset';
+	offsetParam: string;
+	countParam: string;
+	totalField: string;
+}
+
+/** 以本页记录中最大的 ID 作为下一页游标的声明。 */
+export interface MaxIdPagination extends PageItemsSource {
+	kind: 'maxId';
+	cursorParam: string;
+	idField: string;
+	pageSizeParam: string;
+	firstCursor: string | number;
+}
+
+/** 「返回全部」自动分页的声明。 */
+export type Pagination = LegacyPagination | CursorPagination | OffsetPagination | MaxIdPagination;
 
 /** 资源模块的导出，可带资源级的自定义执行函数。 */
 export interface Resource {
@@ -294,6 +331,87 @@ const toExecutionData = (result: OperationResult): INodeExecutionData[] => {
 	);
 };
 
+/** 按点号路径读取对象中的字段，路径中途不是对象时返回 undefined。 */
+const readPath = (data: unknown, path: string): unknown =>
+	path
+		.split('.')
+		.reduce<unknown>((value, key) => (isPlainObject(value) ? value[key] : undefined), data);
+
+/** 把记录字段的值统一为记录列表，数组原样返回，单个对象视为一条记录，其他值视为没有记录。 */
+const toRecordList = (value: unknown): unknown[] => {
+	if (Array.isArray(value)) return value;
+	if (isPlainObject(value)) return [value];
+	return [];
+};
+
+/** 判断游标是否为空。 */
+const isEmptyCursor = (value: unknown): boolean =>
+	value === undefined || value === null || value === '';
+
+/** 从请求参数中读取每页大小，未声明或不是正数时返回 undefined。 */
+const readPageSize = (params: IDataObject, pageSizeParam?: string): number | undefined => {
+	if (!pageSizeParam) return undefined;
+	const size = Number(params[pageSizeParam]);
+	return Number.isFinite(size) && size > 0 ? size : undefined;
+};
+
+/** 返回本页记录中 idField 按数值取的最大值，没有可用的数值时返回 undefined。 */
+const maxRecordId = (list: unknown[], idField: string): number | undefined => {
+	const ids = list
+		.map((record) => (isPlainObject(record) ? Number(record[idField]) : NaN))
+		.filter((id) => Number.isFinite(id));
+	return ids.length ? Math.max(...ids) : undefined;
+};
+
+/** 声明了 kind 的分页在翻完一页后的结果：结束，或携带下一页的游标及其来源说明。 */
+type PageStep = { done: true } | { done: false; cursor: unknown; source: string };
+
+/** 按分页声明计算第一页的游标，undefined 表示第一页不携带游标参数。 */
+const firstPageCursor = (pagination: Exclude<Pagination, LegacyPagination>): unknown => {
+	if (pagination.kind === 'offset') return 0;
+	return pagination.firstCursor;
+};
+
+/** 按分页声明返回存放游标或偏移量的请求参数名。 */
+const cursorParamOf = (pagination: Exclude<Pagination, LegacyPagination>): string =>
+	pagination.kind === 'offset' ? pagination.offsetParam : pagination.cursorParam;
+
+/** 按分页声明与本页响应判定是否结束，未结束时给出下一页的游标。 */
+const nextPageStep = (
+	pagination: Exclude<Pagination, LegacyPagination>,
+	json: IDataObject,
+	list: unknown[],
+	params: IDataObject,
+	cursor: unknown,
+	fetched: number,
+): PageStep => {
+	if (pagination.kind === 'offset') {
+		const total = Number(readPath(json, pagination.totalField));
+		if (fetched >= total) return { done: true };
+		return {
+			done: false,
+			cursor: Number(cursor) + list.length,
+			source: `计算出的 ${pagination.offsetParam} `,
+		};
+	}
+	const pageSize = readPageSize(params, pagination.pageSizeParam);
+	if (pageSize !== undefined && list.length < pageSize) return { done: true };
+	if (pagination.kind === 'maxId') {
+		const next = maxRecordId(list, pagination.idField);
+		if (next === undefined) return { done: true };
+		return { done: false, cursor: next, source: `返回记录中 ${pagination.idField} 的最大值` };
+	}
+	const next = readPath(json, pagination.nextCursorField);
+	if (isEmptyCursor(next)) return { done: true };
+	return { done: false, cursor: next, source: `返回的 ${pagination.nextCursorField} ` };
+};
+
+/** 把单条记录转换为输出 item，字符串记录在声明了 wrapKey 时包装为对象。 */
+const toPageRecord = (record: unknown, wrapKey?: string): INodeExecutionData => {
+	if (typeof record === 'string' && wrapKey) return { json: { [wrapKey]: record } };
+	return { json: (record ?? {}) as IDataObject };
+};
+
 /** 按节点配置创建共用执行器实例。 */
 export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecutor => {
 	const {
@@ -360,12 +478,12 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 		return result;
 	};
 
-	const requestAllPages: WechatExecutor['requestAllPages'] = async (
-		ctx,
-		options,
-		{ itemsField, cursorParam, nextCursorField },
-		context,
-	) => {
+	const requestLegacyPages = async (
+		ctx: IExecuteFunctions,
+		options: IHttpRequestOptions,
+		{ itemsField, cursorParam, nextCursorField }: LegacyPagination,
+		context: RequestContext & { credentialType: string; itemIndex: number },
+	): Promise<INodeExecutionData[]> => {
 		const { itemIndex } = context;
 		const target = options.body !== undefined ? 'body' : 'qs';
 		const records: INodeExecutionData[] = [];
@@ -392,6 +510,54 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 		} while (cursor);
 		return records;
 	};
+
+	const requestKindPages = async (
+		ctx: IExecuteFunctions,
+		options: IHttpRequestOptions,
+		pagination: Exclude<Pagination, LegacyPagination>,
+		context: RequestContext & { credentialType: string; itemIndex: number },
+	): Promise<INodeExecutionData[]> => {
+		const { itemIndex } = context;
+		const target = options.body !== undefined ? 'body' : 'qs';
+		const base = { ...((options[target] ?? {}) as IDataObject) };
+		const itemsPath = pagination.itemsPath ?? pagination.itemsField ?? '';
+		const cursorParam = cursorParamOf(pagination);
+		const records: INodeExecutionData[] = [];
+		const seen = new Set<string>();
+		let cursor = firstPageCursor(pagination);
+		if (cursor !== undefined) seen.add(String(cursor));
+		for (;;) {
+			const params = { ...base };
+			if (cursor === undefined) delete params[cursorParam];
+			else params[cursorParam] = cursor as IDataObject[string];
+			const { json } = await request(ctx, { ...options, [target]: params }, context);
+			const list = toRecordList(readPath(json, itemsPath));
+			for (const record of list) records.push(toPageRecord(record, pagination.wrapKey));
+			if (!list.length) break;
+			const step = nextPageStep(pagination, json, list, params, cursor, records.length);
+			if (step.done) break;
+			const key = String(step.cursor);
+			if (seen.has(key)) {
+				throw new NodeOperationError(ctx.getNode(), `分页游标重复，已停止翻页：${key}`, {
+					itemIndex,
+					description: `${productName}${step.source}与之前的页相同，继续翻页会无限循环`,
+				});
+			}
+			seen.add(key);
+			cursor = step.cursor;
+		}
+		return records;
+	};
+
+	const requestAllPages: WechatExecutor['requestAllPages'] = async (
+		ctx,
+		options,
+		pagination,
+		context,
+	) =>
+		pagination.kind === undefined
+			? requestLegacyPages(ctx, options, pagination, context)
+			: requestKindPages(ctx, options, pagination, context);
 
 	const execute: WechatExecutor['execute'] = async (ctx, resources) => {
 		const items = ctx.getInputData();

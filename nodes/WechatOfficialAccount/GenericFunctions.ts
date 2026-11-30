@@ -118,6 +118,42 @@ export const executeOfficialAccount = async (
 	resources: Record<string, unknown>,
 ): Promise<INodeExecutionData[][]> => officialAccount.execute(ctx, resources);
 
+/** 把整数或整数字符串转换为数值，undefined 与空串返回 undefined，其他值抛出指出字段的 NodeOperationError。 */
+export const toInteger = (
+	ctx: IExecuteFunctions,
+	value: unknown,
+	fieldLabel: string,
+	itemIndex: number,
+): number | undefined => {
+	if (value === undefined || value === '') return undefined;
+	const text = typeof value === 'string' ? value.trim() : value;
+	const parsed =
+		typeof text === 'number'
+			? text
+			: typeof text === 'string' && /^-?\d+$/.test(text)
+				? Number(text)
+				: NaN;
+	if (Number.isSafeInteger(parsed)) return parsed;
+	throw new NodeOperationError(ctx.getNode(), `${fieldLabel} 必须是整数：${String(value)}`, {
+		itemIndex,
+		description: `请把${fieldLabel}填写为整数，例如 123，不要包含小数点、字母或其他字符`,
+	});
+};
+
+/** 返回把 labels 中列出且已填写的字段按 toInteger 转为数值后的新对象，labels 为字段名到「参数显示名(接口字段名)」的映射。 */
+export const toIntegerFields = (
+	ctx: IExecuteFunctions,
+	params: IDataObject,
+	labels: Record<string, string>,
+	itemIndex: number,
+): IDataObject => {
+	const result = { ...params };
+	for (const [key, label] of Object.entries(labels)) {
+		if (result[key] !== undefined) result[key] = toInteger(ctx, result[key], label, itemIndex);
+	}
+	return result;
+};
+
 /** 创建 v1 执行路径使用的请求客户端，token 剩余不足 5 分钟时先刷新。 */
 export const createHttpClient = async (ctx: IExecuteFunctions, credentialType: string = '') => {
 	const credentials = await ctx.getCredentials(credentialType);

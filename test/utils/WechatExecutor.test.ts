@@ -293,3 +293,477 @@ describe('共用执行器：通用接口校验', () => {
 		expect(() => buildGenericApiRequest(bad.ctx, 0, '/e')).toThrow('不需要填写 access_token');
 	});
 });
+
+/** 声明了 kind 的分页测试使用的请求上下文。 */
+const pageContext = { credentialType: 'credA', resource: 'demo', itemIndex: 0 };
+
+/** 按顺序返回给定响应的分页测试上下文。 */
+const pagedContext = (...responses: IDataObject[]) => {
+	const fake = demoContext();
+	for (const response of responses) {
+		fake.httpRequestWithAuthentication.mockResolvedValueOnce(fullResponse(response));
+	}
+	return fake;
+};
+
+/** 取出各次业务请求中指定位置的参数。 */
+const sentParams = (mock: jest.Mock, target: 'body' | 'qs' = 'body') =>
+	mock.mock.calls.filter(isBusinessCall).map((call) => (call[1] as IDataObject)[target]);
+
+/** 生成 id 从 start 开始的 n 条记录。 */
+const idRecords = (start: number, n: number) =>
+	Array.from({ length: n }, (_, k) => ({ id: start + k }));
+
+describe('共用执行器：cursor 分页', () => {
+	it('未设置 firstCursor 时第一页不带游标，按 nextCursorField 翻页，游标为空时结束', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, list: [{ n: 1 }], next: 'C1' },
+			{ errcode: 0, list: [{ n: 2 }], next: '' },
+		);
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { a: 1, cursor: 'IGNORED' } },
+			{ kind: 'cursor', itemsPath: 'list', cursorParam: 'cursor', nextCursorField: 'next' },
+			pageContext,
+		);
+		expect(sentParams(httpRequestWithAuthentication)).toEqual([{ a: 1 }, { a: 1, cursor: 'C1' }]);
+		expect(records).toEqual([{ json: { n: 1 } }, { json: { n: 2 } }]);
+	});
+
+	it('响应中没有游标字段时结束', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext({ errcode: 0, list: [{ n: 1 }] });
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: {} },
+			{ kind: 'cursor', itemsPath: 'list', cursorParam: 'cursor', nextCursorField: 'next' },
+			pageContext,
+		);
+		expect(httpRequestWithAuthentication.mock.calls.filter(isBusinessCall)).toHaveLength(1);
+		expect(records).toHaveLength(1);
+	});
+
+	it('第一页携带 firstCursor，数值游标按数值回传', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, list: [{ n: 1 }, { n: 2 }], msgid: 20165258 },
+			{ errcode: 0, list: [{ n: 3 }], msgid: 20165300 },
+		);
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { number: 2, msgid: 999 } },
+			{
+				kind: 'cursor',
+				itemsPath: 'list',
+				cursorParam: 'msgid',
+				nextCursorField: 'msgid',
+				pageSizeParam: 'number',
+				firstCursor: 1,
+			},
+			pageContext,
+		);
+		const bodies = sentParams(httpRequestWithAuthentication) as IDataObject[];
+		expect(bodies).toEqual([
+			{ number: 2, msgid: 1 },
+			{ number: 2, msgid: 20165258 },
+		]);
+		expect(typeof bodies[0].msgid).toBe('number');
+		expect(typeof bodies[1].msgid).toBe('number');
+		expect(records).toHaveLength(3);
+	});
+
+	it('设置 pageSizeParam 时本页数量不足一页即结束，即使游标不为空', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext({
+			errcode: 0,
+			list: [{ n: 1 }],
+			next: 'C1',
+		});
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { size: 2 } },
+			{
+				kind: 'cursor',
+				itemsPath: 'list',
+				cursorParam: 'cursor',
+				nextCursorField: 'next',
+				pageSizeParam: 'size',
+			},
+			pageContext,
+		);
+		expect(httpRequestWithAuthentication.mock.calls.filter(isBusinessCall)).toHaveLength(1);
+		expect(records).toHaveLength(1);
+	});
+
+	it('按点号路径取记录，字符串记录按 wrapKey 包装，没有 body 时游标放在 qs', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ total: 3, count: 2, data: { openid: ['o1', 'o2'] }, next_openid: 'o2' },
+			{ total: 3, count: 1, data: { openid: ['o3'] }, next_openid: 'o3' },
+			{ total: 3, count: 0, next_openid: '' },
+		);
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'GET', url: '/cgi-bin/demo', qs: {} },
+			{
+				kind: 'cursor',
+				itemsPath: 'data.openid',
+				cursorParam: 'next_openid',
+				nextCursorField: 'next_openid',
+				wrapKey: 'openid',
+			},
+			pageContext,
+		);
+		expect(sentParams(httpRequestWithAuthentication, 'qs')).toEqual([
+			{},
+			{ next_openid: 'o2' },
+			{ next_openid: 'o3' },
+		]);
+		expect(records).toEqual([
+			{ json: { openid: 'o1' } },
+			{ json: { openid: 'o2' } },
+			{ json: { openid: 'o3' } },
+		]);
+	});
+
+	it('没有 wrapKey 时字符串记录原样输出，对象记录不受 wrapKey 影响', async () => {
+		const plain = pagedContext({ errcode: 0, list: ['a'] });
+		const plainRecords = await executorA.requestAllPages(
+			plain.ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: {} },
+			{ kind: 'cursor', itemsPath: 'list', cursorParam: 'cursor', nextCursorField: 'next' },
+			pageContext,
+		);
+		expect(plainRecords).toEqual([{ json: 'a' }]);
+		const wrapped = pagedContext({ errcode: 0, list: [{ n: 1 }] });
+		const wrappedRecords = await executorA.requestAllPages(
+			wrapped.ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: {} },
+			{
+				kind: 'cursor',
+				itemsPath: 'list',
+				cursorParam: 'cursor',
+				nextCursorField: 'next',
+				wrapKey: 'openid',
+			},
+			pageContext,
+		);
+		expect(wrappedRecords).toEqual([{ json: { n: 1 } }]);
+	});
+
+	it('itemsField 作为 itemsPath 的别名', async () => {
+		const { ctx } = pagedContext({ errcode: 0, list: [{ n: 1 }] });
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: {} },
+			{ kind: 'cursor', itemsField: 'list', cursorParam: 'cursor', nextCursorField: 'next' },
+			pageContext,
+		);
+		expect(records).toEqual([{ json: { n: 1 } }]);
+	});
+
+	it('响应中取不到记录字段时视为空页，正常结束且不报错', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext({
+			total: 2,
+			count: 0,
+			next_openid: 'o2',
+		});
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'GET', url: '/cgi-bin/demo', qs: {} },
+			{
+				kind: 'cursor',
+				itemsPath: 'data.openid',
+				cursorParam: 'next_openid',
+				nextCursorField: 'next_openid',
+				wrapKey: 'openid',
+			},
+			pageContext,
+		);
+		expect(records).toEqual([]);
+		expect(httpRequestWithAuthentication.mock.calls.filter(isBusinessCall)).toHaveLength(1);
+	});
+
+	it('空页的游标与上一页相同时正常结束，不报游标重复', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, list: [{ n: 1 }], next: 'C1' },
+			{ errcode: 0, list: [], next: 'C1' },
+		);
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: {} },
+			{ kind: 'cursor', itemsPath: 'list', cursorParam: 'cursor', nextCursorField: 'next' },
+			pageContext,
+		);
+		expect(records).toEqual([{ json: { n: 1 } }]);
+		expect(httpRequestWithAuthentication.mock.calls.filter(isBusinessCall)).toHaveLength(2);
+	});
+
+	it('有记录且游标与之前某页相同时抛 NodeOperationError 并停止翻页', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, list: [{ n: 1 }], next: 'C1' },
+			{ errcode: 0, list: [{ n: 2 }], next: 'C2' },
+			{ errcode: 0, list: [{ n: 3 }], next: 'C1' },
+		);
+		const error = await executorA
+			.requestAllPages(
+				ctx,
+				{ method: 'POST', url: '/cgi-bin/demo', body: {} },
+				{ kind: 'cursor', itemsPath: 'list', cursorParam: 'cursor', nextCursorField: 'next' },
+				pageContext,
+			)
+			.catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('分页游标重复，已停止翻页：C1');
+		expect(error.description).toBe('产品甲返回的 next 与之前的页相同，继续翻页会无限循环');
+		expect(httpRequestWithAuthentication.mock.calls.filter(isBusinessCall)).toHaveLength(3);
+	});
+
+	it('返回的游标与 firstCursor 相同且有记录时报游标重复', async () => {
+		const { ctx } = pagedContext({ errcode: 0, list: [{ n: 1 }], msgid: 1 });
+		const error = await executorA
+			.requestAllPages(
+				ctx,
+				{ method: 'POST', url: '/cgi-bin/demo', body: {} },
+				{
+					kind: 'cursor',
+					itemsPath: 'list',
+					cursorParam: 'msgid',
+					nextCursorField: 'msgid',
+					firstCursor: 1,
+				},
+				pageContext,
+			)
+			.catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('分页游标重复，已停止翻页：1');
+	});
+});
+
+describe('共用执行器：offset 分页', () => {
+	it('第一页偏移量为 0，按本页记录数累加偏移量，已取记录数达到总数时结束', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, total_count: 45, item: idRecords(0, 20) },
+			{ errcode: 0, total_count: 45, item: idRecords(20, 20) },
+			{ errcode: 0, total_count: 45, item: idRecords(40, 5) },
+		);
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { offset: 99, count: 20 } },
+			{
+				kind: 'offset',
+				itemsPath: 'item',
+				offsetParam: 'offset',
+				countParam: 'count',
+				totalField: 'total_count',
+			},
+			pageContext,
+		);
+		expect(sentParams(httpRequestWithAuthentication)).toEqual([
+			{ offset: 0, count: 20 },
+			{ offset: 20, count: 20 },
+			{ offset: 40, count: 20 },
+		]);
+		expect(records).toHaveLength(45);
+		expect(records[44]).toEqual({ json: { id: 44 } });
+	});
+
+	it('接口实际返回的数量少于 count 时，下一页偏移量按本页记录数计算', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, total_count: 5, item: idRecords(0, 3) },
+			{ errcode: 0, total_count: 5, item: idRecords(3, 2) },
+		);
+		await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { offset: 0, count: 20 } },
+			{
+				kind: 'offset',
+				itemsPath: 'item',
+				offsetParam: 'offset',
+				countParam: 'count',
+				totalField: 'total_count',
+			},
+			pageContext,
+		);
+		expect(sentParams(httpRequestWithAuthentication)).toEqual([
+			{ offset: 0, count: 20 },
+			{ offset: 3, count: 20 },
+		]);
+	});
+
+	it('响应中没有总数时翻到空页结束', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, comment: idRecords(0, 2) },
+			{ errcode: 0, comment: [] },
+		);
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { count: 2 } },
+			{
+				kind: 'offset',
+				itemsPath: 'comment',
+				offsetParam: 'begin',
+				countParam: 'count',
+				totalField: 'total',
+			},
+			pageContext,
+		);
+		expect(sentParams(httpRequestWithAuthentication)).toEqual([
+			{ count: 2, begin: 0 },
+			{ count: 2, begin: 2 },
+		]);
+		expect(records).toHaveLength(2);
+	});
+
+	it('第一页就是空页时输出 0 条记录', async () => {
+		const { ctx } = pagedContext({ errcode: 0, total_count: 0, item: [] });
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { count: 20 } },
+			{
+				kind: 'offset',
+				itemsPath: 'item',
+				offsetParam: 'offset',
+				countParam: 'count',
+				totalField: 'total_count',
+			},
+			pageContext,
+		);
+		expect(records).toEqual([]);
+	});
+});
+
+describe('共用执行器：maxId 分页', () => {
+	/** queryBlockTmplMsg 形态的 maxId 分页声明。 */
+	const maxIdPagination = {
+		kind: 'maxId' as const,
+		itemsPath: 'msginfo',
+		cursorParam: 'largest_id',
+		idField: 'id',
+		pageSizeParam: 'limit',
+		firstCursor: 0,
+	};
+
+	it('第一页游标为 firstCursor，下一页游标为本页最大的 id 且不加 1，本页不足一页时结束', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, msginfo: [{ id: 3 }, { id: 7 }, { id: 5 }] },
+			{ errcode: 0, msginfo: [{ id: 9 }] },
+		);
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { limit: 3, largest_id: 42 } },
+			maxIdPagination,
+			pageContext,
+		);
+		const bodies = sentParams(httpRequestWithAuthentication) as IDataObject[];
+		expect(bodies).toEqual([
+			{ limit: 3, largest_id: 0 },
+			{ limit: 3, largest_id: 7 },
+		]);
+		expect(typeof bodies[1].largest_id).toBe('number');
+		expect(records).toHaveLength(4);
+	});
+
+	it('字符串形式的 id 按数值取最大值', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, msginfo: [{ id: '9' }, { id: '10' }] },
+			{ errcode: 0, msginfo: [] },
+		);
+		await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { limit: 2 } },
+			maxIdPagination,
+			pageContext,
+		);
+		expect(sentParams(httpRequestWithAuthentication)).toEqual([
+			{ limit: 2, largest_id: 0 },
+			{ limit: 2, largest_id: 10 },
+		]);
+	});
+
+	it('本页为空时结束', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext({ errcode: 0, msginfo: [] });
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { limit: 2 } },
+			maxIdPagination,
+			pageContext,
+		);
+		expect(records).toEqual([]);
+		expect(httpRequestWithAuthentication.mock.calls.filter(isBusinessCall)).toHaveLength(1);
+	});
+
+	it('记录字段是单个对象时视为一条记录', async () => {
+		const msginfo = { id: 2, tmpl_msg_id: 'T' };
+		const { ctx, httpRequestWithAuthentication } = pagedContext({ errcode: 0, msginfo });
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: { limit: 10 } },
+			maxIdPagination,
+			pageContext,
+		);
+		expect(records).toEqual([{ json: msginfo }]);
+		expect(httpRequestWithAuthentication.mock.calls.filter(isBusinessCall)).toHaveLength(1);
+	});
+
+	it('本页已满且最大 id 与之前的游标相同时报游标重复', async () => {
+		const { ctx } = pagedContext(
+			{ errcode: 0, msginfo: [{ id: 1 }, { id: 4 }] },
+			{ errcode: 0, msginfo: [{ id: 4 }, { id: 4 }] },
+		);
+		const error = await executorA
+			.requestAllPages(
+				ctx,
+				{ method: 'POST', url: '/cgi-bin/demo', body: { limit: 2 } },
+				maxIdPagination,
+				pageContext,
+			)
+			.catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('分页游标重复，已停止翻页：4');
+		expect(error.description).toBe(
+			'产品甲返回记录中 id 的最大值与之前的页相同，继续翻页会无限循环',
+		);
+	});
+});
+
+describe('共用执行器：声明了 kind 的分页中途报错', () => {
+	it('翻到第 2 页时 errcode 不为 0 抛 NodeApiError，不再继续请求', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, total_count: 4, item: idRecords(0, 2) },
+			{ errcode: 45009, errmsg: 'reach max api daily quota limit' },
+		);
+		const error = await executorA
+			.requestAllPages(
+				ctx,
+				{ method: 'POST', url: '/cgi-bin/demo', body: { count: 2 } },
+				{
+					kind: 'offset',
+					itemsPath: 'item',
+					offsetParam: 'offset',
+					countParam: 'count',
+					totalField: 'total_count',
+				},
+				pageContext,
+			)
+			.catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe(
+			'产品甲接口返回错误：errcode=45009，errmsg=reach max api daily quota limit',
+		);
+		expect(httpRequestWithAuthentication.mock.calls.filter(isBusinessCall)).toHaveLength(2);
+	});
+});
+
+describe('共用执行器：没有 kind 的旧写法', () => {
+	it('空页但游标不为空且未重复时继续翻页，游标转为字符串', async () => {
+		const { ctx, httpRequestWithAuthentication } = pagedContext(
+			{ errcode: 0, list: [], next_cursor: 1 },
+			{ errcode: 0, list: [{ n: 1 }], next_cursor: '' },
+		);
+		const records = await executorA.requestAllPages(
+			ctx,
+			{ method: 'POST', url: '/cgi-bin/demo', body: {} },
+			{ itemsField: 'list', cursorParam: 'cursor', nextCursorField: 'next_cursor' },
+			pageContext,
+		);
+		expect(sentParams(httpRequestWithAuthentication)).toEqual([{}, { cursor: '1' }]);
+		expect(records).toEqual([{ json: { n: 1 } }]);
+	});
+});

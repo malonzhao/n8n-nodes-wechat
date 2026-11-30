@@ -1,4 +1,12 @@
-import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import {
+	IDataObject,
+	INodeProperties,
+	INodePropertyOptions,
+	updateDisplayOptions,
+} from 'n8n-workflow';
+import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
+import { RequestBuilder } from '../../WechatOfficialAccount.type';
+import { pruneCoverInfo } from './coverInfo';
 
 export const option: INodePropertyOptions = {
 	name: '新增草稿',
@@ -100,6 +108,7 @@ const properties: INodeProperties[] = [
 						name: 'thumb_media_id',
 						type: 'string',
 						default: '',
+						required: true,
 						displayOptions: { show: { article_type: ['news'] } },
 						hint: '注意：必须是永久MediaID',
 					},
@@ -229,3 +238,11 @@ export const description: INodeProperties[] = updateDisplayOptions(
 	{ show: { resource: ['draft'], operation: ['createDraft'] } },
 	properties,
 );
+
+/** v2 按 routing 取参后剔除每篇文章中坐标不完整的封面裁剪项。 */
+export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
+	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
+	const body = options.body as IDataObject;
+	if (!Array.isArray(body.articles)) return options;
+	return { ...options, body: { ...body, articles: body.articles.map(pruneCoverInfo) } };
+};
