@@ -83,6 +83,8 @@ Wechat OfficialAccount 节点 SHALL 同时提供 v1 与 v2，新添加到画布�
 - 不按 errcode 判定失败；
 - 输出结构与此前一致。
 
+例外：经 OpenSpec 立项的共享层缺陷修复可以改变 v1 的请求与输出，只限按现有配置必然失败、参数不生效或结果必然为空的问题，并且 MUST 在 README「节点版本」中逐项列出。
+
 #### Scenario: 新建节点
 - **WHEN** 用户把 Wechat OfficialAccount 节点拖入画布
 - **THEN** 节点版本为 v2
@@ -94,6 +96,10 @@ Wechat OfficialAccount 节点 SHALL 同时提供 v1 与 v2，新添加到画布�
 #### Scenario: v1 收到错误响应
 - **WHEN** v1 节点请求的接口返回 `{"errcode":40003,"errmsg":"invalid openid"}`
 - **THEN** 节点不报错，把该 JSON 作为输出，与升级前一致
+
+#### Scenario: 经立项的共享层缺陷修复
+- **WHEN** 立项修复了 v1 必然失败或参数不生效的共享层缺陷，例如「获取关注用户列表」的 next_openid 放错了位置、「回复音乐消息」把音乐信息写成了 `<Video>`
+- **THEN** v1 的请求或输出按修复后的方式执行，README「节点版本」逐项列出这些例外，其余执行方式不变
 
 ### Requirement: 逐项执行
 v2 节点的接口类操作 SHALL 对每个输入 item 分别解析参数并发起请求，按输入顺序输出结果，并让每个输出 item 关联到对应的输入 item。
