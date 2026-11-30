@@ -1,9 +1,9 @@
 import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
 
 export const option: INodePropertyOptions = {
-	name: '客服输入状态',
+	name: '设置客服输入状态',
 	value: 'setSessionTyping',
-	action: '客服输入状态',
+	action: '设置客服输入状态',
 	routing: {
 		request: {
 			method: 'POST',

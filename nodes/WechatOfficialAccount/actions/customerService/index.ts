@@ -39,7 +39,7 @@ export const description: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
-		default: '',
+		default: 'createSession',
 		displayOptions: { show: { resource: ['customerService'] } },
 		options: [
 			createSession.option,

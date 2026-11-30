@@ -8,7 +8,7 @@ import {
 import { pruneEmpty } from '../../../../utils/WechatExecutor';
 
 export const option: INodePropertyOptions = {
-	name: '音乐(Music)',
+	name: '回复音乐消息',
 	value: 'respondMusic',
 	action: '回复音乐消息',
 };

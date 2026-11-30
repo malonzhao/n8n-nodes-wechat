@@ -17,8 +17,8 @@ export const option: INodePropertyOptions = {
 			method: 'POST',
 			url: '/cgi-bin/menu/addconditional',
 			body: {
-				button: '={{parameter.button}}',
-				matchrule: '={{parameter.matchrule}}',
+				button: '={{$parameter.button}}',
+				matchrule: '={{$parameter.matchrule}}',
 			},
 		},
 	},
@@ -29,7 +29,7 @@ const properties: INodeProperties[] = [
 		displayName: '一级菜单（注意：一级菜单最多可添加3个）',
 		name: 'button',
 		type: 'fixedCollection',
-		typeOptions: { multipleValues: true, minItems: 1, maxItems: 3 },
+		typeOptions: { multipleValues: true },
 		default: { button: [{ name: '', type: 'click', key: '' }] },
 		placeholder: '添加一级菜单',
 		options: [
@@ -139,7 +139,7 @@ const properties: INodeProperties[] = [
 						displayName: '二级菜单（注意：同一个一级菜单下，最多可添加5个二级菜单）',
 						name: 'sub_button',
 						type: 'fixedCollection',
-						typeOptions: { multipleValues: true, minItems: 1, maxItems: 5 },
+						typeOptions: { multipleValues: true },
 						default: { sub_button: [] },
 						placeholder: '添加二级菜单',
 						options: [
@@ -164,11 +164,16 @@ const properties: INodeProperties[] = [
 											{ name: '微信相册发图', value: 'pic_weixin' },
 											{ name: '发送位置', value: 'location_select' },
 											{ name: '下发消息', value: 'media_id', description: '不支持文本、图文消息' },
-											{ name: '图文消息URL', value: 'article_id' },
 											{
-												name: '图文消息URL(仅查看)',
+												name: '图文消息',
+												value: 'article_id',
+												description: '注意：填入内容发布后获得的article_id',
+											},
+											{
+												name: '图文消息(仅查看)',
 												value: 'article_view_limited',
-												description: '仅可查看，无法分享，适用于未认证公众号',
+												description:
+													'注意：内容发布后获得的article_id，仅查看，无法分享，适用于未认证公众号',
 											},
 											{ name: '小程序', value: 'miniprogram' },
 										],
@@ -178,7 +183,7 @@ const properties: INodeProperties[] = [
 										name: 'name',
 										type: 'string',
 										default: '',
-										description: '注意：不超过60个字节',
+										hint: '注意：不超过60个字节',
 										required: true,
 									},
 									{
@@ -186,7 +191,7 @@ const properties: INodeProperties[] = [
 										name: 'key',
 										type: 'string',
 										default: '',
-										description: '注意：用于消息接口推送，不超过128字节。',
+										hint: '注意：用于消息接口推送，不超过128字节。',
 										displayOptions: {
 											show: {
 												type: [

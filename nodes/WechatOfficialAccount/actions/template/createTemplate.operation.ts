@@ -28,7 +28,7 @@ const properties: INodeProperties[] = [
 		displayName: '模板关键词',
 		name: 'keyword_name_list',
 		type: 'string',
-		typeOptions: { multipleValues: true, multipleValueButtonText: '添加键词' },
+		typeOptions: { multipleValues: true, multipleValueButtonText: '添加关键词' },
 		default: [''],
 		hint: '注意：选用的类目模板的关键词，按顺序传入，如果为空，或者关键词不在模板库中，会返回40246错误码。',
 		required: true,

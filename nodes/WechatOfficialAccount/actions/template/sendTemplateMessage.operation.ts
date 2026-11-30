@@ -61,7 +61,7 @@ const properties: INodeProperties[] = [
 		name: 'miniprogram',
 		type: 'collection',
 		default: { appid: '', pagepath: '' },
-		hint: '注意：url 和 miniprogram 同时不填，无跳转，page 和 miniprogram 同时填写，优先跳转小程序',
+		hint: '注意：url 和 miniprogram 同时不填，无跳转，url 和 miniprogram 同时填写，优先跳转小程序',
 		options: [
 			{ displayName: '小程序Appid', name: 'appid', type: 'string', default: '' },
 			{ displayName: '小程序跳转路径', name: 'pagepath', type: 'string', default: '' },

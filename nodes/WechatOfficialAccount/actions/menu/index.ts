@@ -24,7 +24,7 @@ export const description: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
-		default: '',
+		default: 'createCustomMenu',
 		displayOptions: { show: { resource: ['menu'] } },
 		options: [
 			createCustomMenu.option,

@@ -8,9 +8,9 @@ import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
 import { RequestBuilder } from '../../WechatOfficialAccount.type';
 
 export const option: INodePropertyOptions = {
-	name: '发布状态查询',
+	name: '查询发布状态',
 	value: 'getPublish',
-	action: '发布状态查询',
+	action: '查询发布状态',
 	routing: {
 		request: {
 			method: 'POST',

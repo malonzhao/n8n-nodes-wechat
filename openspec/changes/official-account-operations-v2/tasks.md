@@ -102,7 +102,7 @@
 
 ## 6. 文案修正（design D7）
 
-- [ ] 6.1 按 design D7 的清单修正文案，作为单独提交（括号字段名一项已按用户确认取消，见 D7）。
+- [x] 6.1 按 design D7 的清单修正文案，作为单独提交（括号字段名一项已按用户确认取消，见 D7）。
   - 验证：
     - `git diff` 中只有 displayName、选项的显示名、action、hint、description、placeholder、typeOptions、operation default 与 routing 表达式的改动；
     - `git diff | grep -E "^[-+]\s+(name|value):"` 中出现的都是选项的显示名或 routing 键名，没有参数 `name` 或选项 `value` 被修改；

@@ -69,7 +69,7 @@ const properties: INodeProperties[] = [
 		placeholder: '添加图文素材',
 		options: [
 			{
-				displayName: '',
+				displayName: '图文素材',
 				name: 'articles',
 				// eslint-disable-next-line n8n-nodes-base/node-param-fixed-collection-type-unsorted-items
 				values: [
@@ -173,7 +173,7 @@ const properties: INodeProperties[] = [
 						displayName: '图片信息',
 						name: 'image_info',
 						type: 'fixedCollection',
-						typeOptions: { multipleValues: true, minItems: 1, maxItems: 20 },
+						typeOptions: { multipleValues: true },
 						default: { image_list: [{ image_media_id: '' }] },
 						required: true,
 						displayOptions: { show: { article_type: ['newspic'] } },
@@ -200,7 +200,7 @@ const properties: INodeProperties[] = [
 						displayName: '封面信息',
 						name: 'cover_info',
 						type: 'fixedCollection',
-						typeOptions: { multipleValues: true, minItems: 1, maxItems: 20 },
+						typeOptions: { multipleValues: true },
 						default: { crop_percent_list: [{ ratio: '1_1', x1: '', y1: '', x2: '', y2: '' }] },
 						displayOptions: { show: { article_type: ['newspic'] } },
 						placeholder: '添加封面信息',

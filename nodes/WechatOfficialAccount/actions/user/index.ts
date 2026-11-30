@@ -41,7 +41,7 @@ export const description: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
-		default: '',
+		default: 'batchUnblacklist',
 		displayOptions: { show: { resource: ['user'] } },
 		options: [
 			batchUnblacklist.option,

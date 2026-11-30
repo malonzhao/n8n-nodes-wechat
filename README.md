@@ -100,7 +100,7 @@ v2 在激活工作流时校验配置：令牌不是 3–32 位英文字母或数
 - 菜单：「创建自定义菜单」与「创建个性化菜单」中，带二级菜单的一级菜单只发送 name 与 sub_button，详见[菜单管理操作](#菜单管理操作)。
 
 v1 执行路径冻结，只做经立项的共享层缺陷修复，目前有：
-- 「音乐(Music)」被动回复原先把音乐信息放在 `<Video>` 元素中，现已改为 `<Music>`，v1 同样生效。节点输出中对应的键也从 `Video` 改为 `Music`，下游引用 `$json.Video.…` 的表达式需要改为 `$json.Music.…`。
+- 「回复音乐消息」被动回复原先把音乐信息放在 `<Video>` 元素中，现已改为 `<Music>`，v1 同样生效。节点输出中对应的键也从 `Video` 改为 `Music`，下游引用 `$json.Video.…` 的表达式需要改为 `$json.Music.…`。
 - 请求方式：「获取关注用户列表」的起始用户OpenID 从请求体改到查询参数，此前填写后不生效；「删除草稿」改为 POST；「获取客户会话状态」改为 GET，用户OpenID 放在查询参数中。
 - 默认值与范围：「查看指定文章的评论数据」的获取数目默认 49，范围 1–49；「获取聊天记录」的开始时间默认为 1 小时前，消息ID 默认 1，数量上限改为 10000。
 - 选项：「新增临时素材(uploadTempMedia)」的媒体类型(Type) 新增缩略图(Thumb)。
@@ -119,7 +119,7 @@ v1 执行路径冻结，只做经立项的共享层缺陷修复，目前有：
 | 回复文本消息 | 文本信息(Text) |
 | 回复图片消息 / 回复语音消息 | 媒体ID |
 | 回复视频消息 | 媒体ID、标题(Title)、描述(Description) |
-| 音乐(Music) | 标题(Title)、描述(Description)、音乐链接(MusicUrl)、高质量音乐链接(HQMusicUrl)、缩略图素材MediaId(ThumbMediaId) |
+| 回复音乐消息 | 标题(Title)、描述(Description)、音乐链接(MusicUrl)、高质量音乐链接(HQMusicUrl)、缩略图素材MediaId(ThumbMediaId) |
 | 回复图文消息 | 图文消息(Articles)：每篇文章的标题(Title)、描述(Description)、图片链接(PicUrl)、文章链接(Url) |
 
 **v2 的行为**：

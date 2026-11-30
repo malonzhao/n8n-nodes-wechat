@@ -42,7 +42,7 @@ export const description: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
-		default: '',
+		default: 'respondText',
 		displayOptions: { show: { resource: ['response'] } },
 		options: [
 			respondText.option,

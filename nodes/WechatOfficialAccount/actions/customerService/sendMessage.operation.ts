@@ -133,15 +133,15 @@ const properties: INodeProperties[] = [
 		displayOptions: { show: { msgtype: ['music'] } },
 	},
 	{
-		displayName: '图文消息',
+		displayName: '图文消息(跳转到外链)',
 		name: 'news',
 		type: 'fixedCollection',
-		typeOptions: { multipleValues: true, minValue: 1, maxValue: 1 },
+		typeOptions: { multipleValues: true },
 		default: { articles: [{ title: '', description: '', picurl: '', url: '' }] },
 		description: '图文消息条数限制在1条以内',
 		options: [
 			{
-				displayName: '',
+				displayName: '图文消息',
 				name: 'articles',
 				values: [
 					{ displayName: '标题', name: 'title', type: 'string', default: '', required: true },
@@ -154,7 +154,7 @@ const properties: INodeProperties[] = [
 		displayOptions: { show: { msgtype: ['news'] } },
 	},
 	{
-		displayName: '图文消息',
+		displayName: '图文消息(跳转到图文消息页面)',
 		name: 'mpnewsarticle',
 		type: 'collection',
 		default: { article_id: '' },

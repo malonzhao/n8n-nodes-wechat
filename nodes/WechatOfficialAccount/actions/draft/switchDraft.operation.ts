@@ -1,9 +1,9 @@
 import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
 
 export const option: INodePropertyOptions = {
-	name: '草稿箱开关设置',
+	name: '设置草稿箱开关',
 	value: 'switchDraft',
-	action: '草稿箱开关设置',
+	action: '设置草稿箱开关',
 	routing: {
 		request: {
 			method: 'POST',

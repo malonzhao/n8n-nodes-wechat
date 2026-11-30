@@ -54,7 +54,7 @@ const properties: INodeProperties[] = [
 		displayName: '图文消息(Articles)',
 		name: 'Articles',
 		type: 'fixedCollection',
-		typeOptions: { multipleValues: true, multipleValueButtonText: 'aaa' },
+		typeOptions: { multipleValues: true, multipleValueButtonText: '添加图文消息' },
 		placeholder: '添加图文消息',
 		default: [{ Title: '', Description: '', PicUrl: '', Url: '' }],
 		options: [
@@ -86,7 +86,7 @@ const properties: INodeProperties[] = [
 						name: 'Url',
 						type: 'string',
 						default: '',
-						description: '支持JPG、PNG格式，建议尺寸：大图(360*200)、小图(200*200)',
+						description: '点击图文消息后跳转的文章链接',
 					},
 				],
 			},
