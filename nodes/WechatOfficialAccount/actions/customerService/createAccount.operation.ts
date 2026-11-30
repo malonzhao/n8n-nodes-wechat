@@ -4,6 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '添加客服账号',
 	value: 'createAccount',
 	action: '添加客服账号',
+	description: '仅已认证的公众号可用，需先在公众平台为公众号设置微信号，最多添加 100 个客服账号',
 	routing: {
 		request: {
 			method: 'POST',
@@ -18,19 +19,20 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '客服账号',
+		displayName: '客服账号(kf_account)',
 		name: 'kf_account',
 		type: 'string',
 		required: true,
 		default: '',
-		hint: '注意：是完整客服账号，格式为：账号前缀@公众号微信号，例：test1@test',
+		hint: '完整客服账号，格式为 账号前缀@公众号微信号，例如 test1@test；账号前缀最多 10 个字符，只能包含英文、数字或下划线',
 	},
 	{
-		displayName: '客服昵称',
+		displayName: '客服昵称(nickname)',
 		name: 'nickname',
 		type: 'string',
 		required: true,
 		default: '',
+		hint: '最长 16 个字',
 	},
 ];
 

@@ -7,6 +7,7 @@ import {
 	run,
 	sent,
 } from '../../helpers/officialAccount';
+import { description as customerServiceDescription } from '../../../nodes/WechatOfficialAccount/actions/customerService';
 
 /** n8n-workflow 自带的 luxon 中本测试用到的 DateTime 接口。 */
 interface LuxonDateTime {
@@ -482,17 +483,17 @@ describe('公众号 v2 客服消息：发送客服消息的本地校验', () => 
 	it.each<[string, IDataObject, string]>([
 		['text', { text: { content: '' } }, '文本消息的内容(content)不能为空'],
 		['text', { text: { content: '   ' } }, '文本消息的内容(content)不能为空'],
-		['image', { image: { media_id: '' } }, '图片消息的媒体ID(media_id)不能为空'],
-		['voice', { voice: {} }, '语音消息的媒体ID(media_id)不能为空'],
+		['image', { image: { media_id: '' } }, '图片消息的媒体文件ID(media_id)不能为空'],
+		['voice', { voice: {} }, '语音消息的媒体文件ID(media_id)不能为空'],
 		[
 			'video',
 			{ video: { media_id: '', thumb_media_id: 'THUMB_ID' } },
-			'视频消息的媒体ID(media_id)不能为空',
+			'视频消息的媒体文件ID(media_id)不能为空',
 		],
 		[
 			'video',
 			{ video: { media_id: 'VIDEO_ID', thumb_media_id: '' } },
-			'视频消息的缩略图媒体ID(thumb_media_id)不能为空',
+			'视频消息的缩略图媒体文件ID(thumb_media_id)不能为空',
 		],
 		[
 			'music',
@@ -502,7 +503,7 @@ describe('公众号 v2 客服消息：发送客服消息的本地校验', () => 
 		[
 			'music',
 			{ music: { musicurl: 'https://example.com/a.mp3', thumb_media_id: '' } },
-			'音乐消息的缩略图媒体ID(thumb_media_id)不能为空',
+			'音乐消息的缩略图媒体文件ID(thumb_media_id)不能为空',
 		],
 		[
 			'news',
@@ -512,7 +513,7 @@ describe('公众号 v2 客服消息：发送客服消息的本地校验', () => 
 		[
 			'news',
 			{ news: { articles: [{ title: '外链标题', url: '' }] } },
-			'图文消息(跳转到外链)的跳转Url(url)不能为空',
+			'图文消息(跳转到外链)的跳转链接(url)不能为空',
 		],
 		['news', { news: {} }, '图文消息(跳转到外链)的标题(title)不能为空'],
 		[
@@ -533,14 +534,14 @@ describe('公众号 v2 客服消息：发送客服消息的本地校验', () => 
 					},
 				},
 			},
-			'菜单消息的第 2 个菜单内容的菜单项(content)不能为空',
+			'菜单消息的第 2 个菜单内容的菜单项文字(content)不能为空',
 		],
 		[
 			'msgmenu',
 			{ msgmenu: { list: { list: [{ id: '', content: '满意' }] } } },
 			'菜单消息的第 1 个菜单内容的菜单值(id)不能为空',
 		],
-		['wxcard', { wxcard: { card_id: '' } }, '卡券信息的卡券ID(card_id)不能为空'],
+		['wxcard', { wxcard: { card_id: '' } }, '卡券消息的卡券ID(card_id)不能为空'],
 		[
 			'miniprogrampage',
 			{ miniprogrampage: { appid: 'wxapp', pagepath: 'pages/index', thumb_media_id: 'T' } },
@@ -549,7 +550,7 @@ describe('公众号 v2 客服消息：发送客服消息的本地校验', () => 
 		[
 			'miniprogrampage',
 			{ miniprogrampage: { title: '卡片', pagepath: 'pages/index', thumb_media_id: 'T' } },
-			'小程序消息的小程序APPID(appid)不能为空',
+			'小程序消息的小程序AppID(appid)不能为空',
 		],
 		[
 			'miniprogrampage',
@@ -559,7 +560,7 @@ describe('公众号 v2 客服消息：发送客服消息的本地校验', () => 
 		[
 			'miniprogrampage',
 			{ miniprogrampage: { title: '卡片', appid: 'wxapp', pagepath: 'pages/index' } },
-			'小程序消息的封面媒体ID(thumb_media_id)不能为空',
+			'小程序消息的封面媒体文件ID(thumb_media_id)不能为空',
 		],
 	])(
 		'消息类型为 %s 且 %j 时在本地报错并指出字段，且没有发出请求',
@@ -716,5 +717,44 @@ describe('公众号 v2 客服消息：发送客服消息的逐项执行与报错
 		expect(error.message).toBe(
 			'微信公众号接口返回错误：errcode=45015，errmsg=response out of time limit',
 		);
+	});
+});
+
+describe('公众号客服消息：界面文案', () => {
+	it('获取聊天记录的起止时间说明为 Unix 时间戳（秒），间隔不超过 24 小时', () => {
+		for (const name of ['starttime', 'endtime']) {
+			const hint = findProperty('customerService', 'getMessageList', name).hint;
+			expect(hint).toContain('Unix 时间戳（秒）');
+			expect(hint).toContain('24 小时');
+		}
+		expect(findProperty('customerService', 'getMessageList', 'number').hint).toContain('10000');
+	});
+
+	it('统一使用卡券消息、小程序 AppID、媒体文件ID 与链接等用词', () => {
+		const text = JSON.stringify(customerServiceDescription);
+		for (const word of [
+			'卡券信息',
+			'APPID',
+			'Appid',
+			'媒体ID',
+			'素材ID',
+			'MediaId',
+			'OpenId',
+			'Url',
+			'注意：',
+			'建议：',
+		]) {
+			expect(text).not.toContain(word);
+		}
+	});
+
+	it('14 个操作都有中文说明，且不与名称相同', () => {
+		const options = (customerServiceDescription.find((p) => p.name === 'operation')?.options ??
+			[]) as Array<{ name: string; description?: string }>;
+		expect(options).toHaveLength(14);
+		for (const option of options) {
+			expect(option.description).toBeTruthy();
+			expect(option.description).not.toBe(option.name);
+		}
 	});
 });

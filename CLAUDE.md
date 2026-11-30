@@ -27,6 +27,7 @@
   - `n8n-nodes-base/*-type-unsorted-items`：中文选项按业务顺序排列。
   - `n8n-nodes-base/node-param-default-wrong-for-limit`：默认值受接口约束。
   - `@n8n/community-nodes/credential-unnecessary-password`：仅 `WechatWorkMessagePushApi` 的 `key`。
+  - `n8n-nodes-base/node-param-display-name-miscased-id`：仅括号中接口字段名恰为 `id` 的显示名，如 `菜单值(id)`。
 - 确需新增豁免时，同步更新本清单，并在提交信息说明理由。
 
 ## 结构

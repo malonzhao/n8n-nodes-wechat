@@ -4,6 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '关闭会话',
 	value: 'closeSession',
 	action: '关闭会话',
+	description: '仅已认证的公众号可用，只能关闭已建立的会话',
 	routing: {
 		request: {
 			method: 'POST',
@@ -18,19 +19,20 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '客服账号',
+		displayName: '客服账号(kf_account)',
 		name: 'kf_account',
 		type: 'string',
 		required: true,
 		default: '',
-		hint: '注意：是完整客服账号，格式为：账号前缀@公众号微信号，例：test1@test',
+		hint: '完整客服账号，格式为 账号前缀@公众号微信号，例如 test1@test',
 	},
 	{
-		displayName: '用户OpenID',
+		displayName: '用户OpenID(openid)',
 		name: 'openid',
 		type: 'string',
 		required: true,
 		default: '',
+		hint: '用户在本公众号下的 OpenID，例如 Trigger 输出中的 fromusername',
 	},
 ];
 

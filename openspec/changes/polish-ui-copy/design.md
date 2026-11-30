@@ -9,7 +9,7 @@
   - 照抄字段名后，212 个显示名里有 121 个过不了，按出现位置约 200 处；例如 `客服账号(kf_account)` 会被 autofix 成 `(Kf_account)`。
   - `媒体文件ID(media_id)` 能通过，只因为前面的 `ID` 已经大写。
   - `cred-class-field-display-name-miscased` 只检查凭证类本身的 `displayName`，不检查字段，凭证字段不受影响。
-  - 已用 `eslint --stdin` 验证：关闭前一条规则后，原样字段名能通过其余规则（如 `miscased-id`、`miscased-url`）。
+  - 已用 `eslint --stdin` 验证：关闭前一条规则后，原样字段名能通过 `miscased-url` 等其余规则。例外是括号中字段名恰为 `id` 的显示名，如 `菜单值(id)`、`标签ID(id)`，会触发 `miscased-id`，共 3 处，按 D1 末条处理。
 - **lint 锁定的英文**：`returnAll` 与每页数量参数的 description 由 lint 锁定为固定英文；boolean 参数一旦写 description 必须以 Whether 开头。n8n 编辑器中 description 只在悬停标签时以 tooltip 显示，hint 常驻显示在参数下方。
 - **显示名的引用方**：
   - 错误信息中引用参数显示名的地方：`toIntegerFields` 的标签、`sendMessage` 的 `REQUIRED_FIELDS` 与 `MENU_ITEM_FIELDS`、各 `buildRequest` 中的硬编码文案，以及部分 hint 中的「」引用。这些标签已按 `中文(接口字段名)` 书写，但与界面显示名不一致，例如界面是 `媒体ID`，错误信息是 `媒体ID(media_id)`。
@@ -42,6 +42,7 @@
 - 备选一：逐行 `eslint-disable-next-line`。会多出约 150 到 200 行豁免注释，后续每新增一个参数都要再加，不采用。
 - 备选二：按 lint 把首字母改成大写。与“字段名照抄、不改大小写”的要求冲突，也正是现有 `数量(Count)` 这类写法的来源，不采用。
 - 代价：节点参数不再自动检查英文 Title Case。本包参数显示名都是中文，剩下的英文只有专有名词与接口字段名，由 reviewer 人工检查。
+- `miscased-id` 不在配置中关闭：它还检查中文部分的 `ID` 写法，例如防止写成 `用户Id`。字段名恰为 `id` 的 3 处显示名改用逐行 `eslint-disable-next-line`，并加入 CLAUDE.md 的逐行豁免清单。
 
 ### D2 括号中字段名的取值
 

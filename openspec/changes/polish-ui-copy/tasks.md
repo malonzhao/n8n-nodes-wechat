@@ -15,8 +15,8 @@
 
 ## 2. 公众号：留言管理、客服消息
 
-- [ ] 2.1 按 D4 与 D5 改写留言管理 8 个操作的名称、action、description，以及全部参数的显示名、hint 与选项名，并更新本资源错误信息中的参数标签。验证：`test/nodes/WechatOfficialAccount/comment.test.ts` 中断言获取数目 1 到 49 的用例通过，并更新到新文案
-- [ ] 2.2 改写客服消息 14 个操作的文案：
+- [x] 2.1 按 D4 与 D5 改写留言管理 8 个操作的名称、action、description，以及全部参数的显示名、hint 与选项名，并更新本资源错误信息中的参数标签。验证：`test/nodes/WechatOfficialAccount/comment.test.ts` 中断言获取数目 1 到 49 的用例通过，并更新到新文案
+- [x] 2.2 改写客服消息 14 个操作的文案：
   - 统一卡券消息、小程序 AppID、媒体文件ID 等用词；
   - 说明从 description 移到 hint；
   - 起止时间说明为 Unix 时间戳（秒），时间跨度对照官方文档核实；
@@ -24,8 +24,8 @@
 
   验证：客服消息相关测试通过
 
-- [ ] 2.3 新建显示名一致性测试（D8）：读取操作的 description，断言错误信息标签都能在该操作的参数显示名中找到，先覆盖本组操作。验证：把某个标签改错时测试失败，改回后通过
-- [ ] 2.4 同步 `docs/official-account.md` 中留言管理、客服消息、「返回全部」表格里的操作名与参数名。验证：`npx prettier --write docs/official-account.md` 后，文中不再出现旧操作名与「评论」
+- [x] 2.3 新建显示名一致性测试（D8）：读取操作的 description，断言错误信息标签都能在该操作的参数显示名中找到，先覆盖本组操作。验证：把某个标签改错时测试失败，改回后通过
+- [x] 2.4 同步 `docs/official-account.md` 中留言管理、客服消息、「返回全部」表格里的操作名与参数名。验证：`npx prettier --write docs/official-account.md` 后，文中不再出现旧操作名与「评论」
 
 ## 3. 公众号：素材管理、草稿管理、发布管理
 
