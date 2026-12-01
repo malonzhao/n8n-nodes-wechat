@@ -77,9 +77,9 @@
 
 ## 6. 凭证与 Trigger
 
-- [ ] 6.1 改写三个凭证可见字段的显示名与说明：`开发者ID(appid)`、`开发者密码(secret)`、`企业ID(corpid)`、`应用Secret(corpsecret)`、`应用ID(agentid)`、`消息推送Key(key)`，说明改为 hint 或保留在字段说明中，以凭证表单的常驻显示为准；隐藏字段不动。验证：`test/credentials` 通过
-- [ ] 6.2 两个 Trigger 的参数文案按 D2 第 3 条书写，公众号 v1 的加解密密钥补上 hint；`utils/PassiveReply.ts` 与 Trigger 错误信息中引用的参数名、操作名与新文案一致。验证：`trigger.test.ts` 通过
-- [ ] 6.3 同步 `docs/` 与 README「凭证」中的字段名。验证：`npx prettier --write` 后锚点有效
+- [x] 6.1 改写三个凭证可见字段的显示名与说明：`开发者ID(appid)`、`开发者密码(secret)`、`企业ID(corpid)`、`应用Secret(corpsecret)`、`应用ID(agentid)`、`消息推送Key(key)`，说明改为 hint 或保留在字段说明中，以凭证表单的常驻显示为准；隐藏字段不动。验证：`test/credentials` 通过
+- [x] 6.2 两个 Trigger 的参数文案按 D2 第 3 条书写，公众号 v1 的加解密密钥补上 hint；`utils/PassiveReply.ts` 与 Trigger 错误信息中引用的参数名、操作名与新文案一致。验证：`trigger.test.ts` 通过
+- [x] 6.3 同步 `docs/` 与 README「凭证」中的字段名。验证：`npx prettier --write` 后锚点有效
 
 ## 7. 集成验收
 

@@ -118,7 +118,7 @@ export const execute: OperationExecute = async (ctx, itemIndex) => {
 	try {
 		WechatCrypto.parseAesKey(aesKey);
 	} catch (error) {
-		throw new NodeOperationError(node, `上游 Trigger 的 ${error.message}`, { itemIndex });
+		throw new NodeOperationError(node, `上游 Trigger 的${error.message}`, { itemIndex });
 	}
 	const reply: IDataObject = {
 		ToUserName: toUserName,

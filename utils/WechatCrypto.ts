@@ -83,14 +83,18 @@ export default class {
 	static parseAesKey(encodingAESKey: string): Buffer {
 		if (typeof encodingAESKey !== 'string' || encodingAESKey.length !== 43) {
 			const length = typeof encodingAESKey === 'string' ? encodingAESKey.length : 0;
-			throw new Error(`EncodingAESKey 无效：应为 43 个字符，实际为 ${length} 个字符`);
+			throw new Error(
+				`「消息加解密密钥(EncodingAESKey)」无效：应为 43 个字符，实际为 ${length} 个字符`,
+			);
 		}
 		if (!/^[A-Za-z0-9+/]{43}$/.test(encodingAESKey)) {
-			throw new Error('EncodingAESKey 无效：只能包含字母、数字、+ 与 /');
+			throw new Error('「消息加解密密钥(EncodingAESKey)」无效：只能包含字母、数字、+ 与 /');
 		}
 		const key = Buffer.from(encodingAESKey + '=', 'base64');
 		if (key.length !== 32) {
-			throw new Error(`EncodingAESKey 无效：base64 解码后应为 32 字节，实际为 ${key.length} 字节`);
+			throw new Error(
+				`「消息加解密密钥(EncodingAESKey)」无效：base64 解码后应为 32 字节，实际为 ${key.length} 字节`,
+			);
 		}
 		return key;
 	}

@@ -248,10 +248,10 @@ const readAgentId = async (ctx: IExecuteFunctions, itemIndex: number): Promise<n
 	const { agentid } = await ctx.getCredentials(API_CREDENTIAL, itemIndex);
 	const raw = String(agentid ?? '').trim();
 	if (!/^\d+$/.test(raw)) {
-		throw new NodeOperationError(ctx.getNode(), '发送应用消息需要在凭证中填写应用ID(AgentId)', {
+		throw new NodeOperationError(ctx.getNode(), '发送应用消息需要在凭证中填写「应用ID(agentid)」', {
 			itemIndex,
 			description:
-				'请在 Wechat Work API 凭证的「应用ID(AgentId)」中填写自建应用的 AgentId（纯数字），可在管理后台的自建应用详情页查看',
+				'请在 Wechat Work API 凭证的「应用ID(agentid)」中填写自建应用的 AgentId（纯数字），可在管理后台「应用管理 - 应用」中打开对应应用查看',
 		});
 	}
 	return Number(raw);

@@ -66,7 +66,9 @@ describe('WechatCrypto.decrypt 向后兼容', () => {
 		const padded = ` ${AES_KEY} `;
 		expect(WechatCrypto.decrypt(encrypted, padded)).toBe(legacyDecrypt(encrypted, padded));
 		expect(WechatCrypto.decrypt(encrypted, padded)).toBe('<xml>ok</xml>');
-		expect(() => WechatCrypto.decryptMessage(encrypted, padded)).toThrow(/EncodingAESKey 无效/);
+		expect(() => WechatCrypto.decryptMessage(encrypted, padded)).toThrow(
+			/「消息加解密密钥\(EncodingAESKey\)」无效/,
+		);
 	});
 
 	it('与现有 encrypt 往返一致', () => {

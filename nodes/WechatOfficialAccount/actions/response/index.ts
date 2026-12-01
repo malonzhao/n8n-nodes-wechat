@@ -173,10 +173,10 @@ export const execute: OperationExecute = async (ctx, itemIndex) => {
 		try {
 			WechatCrypto.parseAesKey(aesKey);
 		} catch (error) {
-			throw new NodeOperationError(node, `上游 Trigger ${trigger.name} 的 ${error.message}`, {
+			throw new NodeOperationError(node, `上游 Trigger ${trigger.name} 的${error.message}`, {
 				itemIndex,
 				description:
-					'请在 Trigger 中填写与公众号后台服务器配置一致的消息加解密密钥(EncodingAESKey)',
+					'请在 Trigger 的「消息加解密密钥(EncodingAESKey)」中填写与微信开发者平台「消息与事件推送」一致的值',
 			});
 		}
 		const { appid } = await ctx.getCredentials(OFFICIAL_ACCOUNT_CREDENTIAL);

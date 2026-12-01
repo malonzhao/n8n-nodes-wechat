@@ -61,18 +61,18 @@ Wechat OfficialAccount API 与 Wechat Work API 凭证会自动获取、缓存并
 
 **Wechat OfficialAccount API**：用于两个公众号节点。
 
-- 填写公众号的 AppID 与 AppSecret。
+- 填写开发者ID(appid) 与开发者密码(secret)，即公众号的 AppID 与 AppSecret。
 - 需要把 n8n 服务器的出口 IP 加入公众号的 IP 白名单，否则接口返回 errcode 40164。
 
 **Wechat Work API**：用于 Wechat Work 节点的应用消息、素材管理、客户联系与通用接口，Wechat Work Trigger 可选。
 
-- 填写企业ID(CorpID)、自建应用的 Secret 与 AgentId；AgentId 只在发送应用消息时必填。
+- 填写企业ID(corpid)、应用Secret(corpsecret) 与应用ID(agentid)；应用ID(agentid) 只在发送应用消息时必填。
 - 需要在自建应用的「企业可信IP」中加入 n8n 服务器的出口 IP，否则接口返回 errcode 60020。
 - 调用客户联系接口还需要「客户联系」的 Secret，或把自建应用设为可调用接口的应用，否则接口返回 errcode 48002。
 
 **Wechat Work Message Push API**：只用于「消息推送（原群机器人）」。
 
-- 填写内部群聊「消息推送」Webhook 地址中的 key，也可以直接粘贴完整地址。
+- 在消息推送Key(key) 中填写内部群聊「消息推送」Webhook 地址中的 key，也可以直接粘贴完整地址。
 
 获取步骤与排查方法见[公众号凭证](docs/official-account.md#凭证)和[企业微信凭证](docs/wechat-work.md#凭证)。
 
@@ -82,7 +82,7 @@ Wechat OfficialAccount API 与 Wechat Work API 凭证会自动获取、缓存并
 
 1. 在工作流中添加 Trigger，填写令牌(Token) 与消息加解密密钥(EncodingAESKey)，并激活工作流。
 2. 把 Trigger 的生产环境 Webhook URL 填到平台后台，令牌与密钥填成与节点一致：
-   - 公众号：「设置与开发」-「基本配置」-「服务器配置」，数据格式选择 XML。
+   - 公众号：微信开发者平台「我的业务」-「公众号」-「消息与事件推送」，数据格式选择 XML。
    - 企业微信：自建应用详情页的「接收消息」-「设置API接收」。
 3. 在后台保存。保存时平台会发起一次 URL 验证，所以必须先激活工作流。
 

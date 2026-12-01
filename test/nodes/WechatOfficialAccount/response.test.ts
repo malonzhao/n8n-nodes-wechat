@@ -343,7 +343,7 @@ describe('公众号 v2 被动回复：前置条件', () => {
 					],
 				},
 			),
-			'上游 Trigger Wechat OfficialAccount Trigger 的 EncodingAESKey 无效',
+			'上游 Trigger Wechat OfficialAccount Trigger 的「消息加解密密钥(EncodingAESKey)」无效',
 		);
 		expect((error as unknown as { description: string }).description).toContain(
 			'消息加解密密钥(EncodingAESKey)',

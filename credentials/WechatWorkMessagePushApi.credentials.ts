@@ -25,10 +25,9 @@ export class WechatWorkMessagePushApi implements ICredentialType {
 	properties: INodeProperties[] = [
 		// eslint-disable-next-line @n8n/community-nodes/credential-unnecessary-password
 		{
-			displayName: '消息推送Key(Webhook Key)',
+			displayName: '消息推送Key(key)',
 			name: 'key',
-			description:
-				'在内部群聊右上角「···」→「消息推送」中点击对应的消息推送，复制 Webhook 地址中 key= 后面的 36 位字符，也可以直接粘贴完整地址；不是智能机器人的 BotID 或 Secret',
+			hint: '在内部群聊右上角「···」→「消息推送」中点击对应的消息推送，复制 Webhook 地址中 key= 后面的 36 位字符，也可以直接粘贴完整地址；不是智能机器人的 BotID 或 Secret',
 			type: 'string',
 			typeOptions: { password: true },
 			default: '',
@@ -58,7 +57,7 @@ export class WechatWorkMessagePushApi implements ICredentialType {
 					key: 'errcode',
 					value: 93000,
 					message:
-						'凭证测试失败：errcode=93000，key 无效。请填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID 或 Secret',
+						'凭证测试失败：errcode=93000，key 无效。请在「消息推送Key(key)」中填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID 或 Secret',
 				},
 			},
 		],

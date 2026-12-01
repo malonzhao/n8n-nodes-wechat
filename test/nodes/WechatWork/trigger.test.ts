@@ -78,6 +78,16 @@ describe('Wechat Work Trigger 描述', () => {
 		expect(description.credentials).toEqual([{ name: 'wechatWorkApi', required: false }]);
 	});
 
+	it('配置项显示名按管理后台配置项书写，说明写在 hint 中', () => {
+		expect(prop('token').displayName).toBe('令牌(Token)');
+		expect(prop('token').hint).toContain('最长 32 位');
+		expect(prop('aesKey').displayName).toBe('消息加解密密钥(EncodingAESKey)');
+		expect(prop('aesKey').hint).toContain('43 个字符');
+		for (const name of ['token', 'aesKey', 'responseMode']) {
+			expect(prop(name).description).toBeUndefined();
+		}
+	});
+
 	it('说明文字描述企业微信回调，webhook path 为 wechat-work', () => {
 		expect(description.description).toBe(
 			'接收企业微信自建应用推送的消息与事件回调并触发工作流，不支持智能机器人 API 模式的回调',
@@ -181,7 +191,7 @@ describe('Wechat Work Trigger 消息回调（POST）', () => {
 		});
 		const { call, response } = run(request);
 		await expect(call()).rejects.toThrow(NodeOperationError);
-		await expect(call()).rejects.toThrow(/EncodingAESKey 无效/);
+		await expect(call()).rejects.toThrow(/「消息加解密密钥\(EncodingAESKey\)」无效/);
 		expect(response.send).not.toHaveBeenCalled();
 	});
 
@@ -291,8 +301,12 @@ describe('Wechat Work Trigger 激活时校验配置', () => {
 			{ token: 'QDG6eK', aesKey: `${AES_KEY.slice(0, 42)}-` },
 			/只能包含字母、数字/,
 		],
-		['Token 为空', { token: '', aesKey: AES_KEY }, /Token 不能为空/],
-		['Token 带首尾空格', { token: ' QDG6eK ', aesKey: AES_KEY }, /Token 不能包含空格或换行/],
+		['Token 为空', { token: '', aesKey: AES_KEY }, /「令牌\(Token\)」不能为空/],
+		[
+			'Token 带首尾空格',
+			{ token: ' QDG6eK ', aesKey: AES_KEY },
+			/「令牌\(Token\)」不能包含空格或换行/,
+		],
 	])('%s 时激活失败并说明原因', async (_, parameters, reason) => {
 		const error = await methods.create.call(hookContext(parameters)).catch((e) => e);
 		expect(error).toBeInstanceOf(NodeOperationError);

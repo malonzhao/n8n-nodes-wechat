@@ -144,7 +144,9 @@ describe('被动回复', () => {
 
 	it('回复图文：文章数量为 0 时报错且不应答', async () => {
 		const { execute, sendResponse } = run('respondNews', { newsArticles: {} });
-		await expect(execute()).rejects.toThrow('「文章列表(Articles)」需要 1 到 8 篇文章，当前为 0 篇');
+		await expect(execute()).rejects.toThrow(
+			'「文章列表(Articles)」需要 1 到 8 篇文章，当前为 0 篇',
+		);
 		expect(sendResponse).not.toHaveBeenCalled();
 	});
 
@@ -213,7 +215,9 @@ describe('被动回复', () => {
 			{ replyContent: 'x' },
 			{ parentNodes: [triggerNode({ responseMode: 'passive', aesKey: 'short' })] },
 		);
-		await expect(execute()).rejects.toThrow('上游 Trigger 的 EncodingAESKey 无效');
+		await expect(execute()).rejects.toThrow(
+			'上游 Trigger 的「消息加解密密钥(EncodingAESKey)」无效',
+		);
 		expect(sendResponse).not.toHaveBeenCalled();
 	});
 

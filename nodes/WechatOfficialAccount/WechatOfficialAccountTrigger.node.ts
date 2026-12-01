@@ -52,7 +52,8 @@ const decryptOrThrow = (ctx: IWebhookFunctions, text: string, aesKey: string) =>
 		return WechatCrypto.decryptMessage(text, aesKey);
 	} catch (error) {
 		throw new NodeOperationError(ctx.getNode(), `回调解密失败：${error.message}`, {
-			description: '请确认节点中的消息加解密密钥(EncodingAESKey)与公众号后台服务器配置中的一致',
+			description:
+				'请确认节点的「消息加解密密钥(EncodingAESKey)」与微信开发者平台「消息与事件推送」中的 EncodingAESKey 一致',
 		});
 	}
 };
@@ -92,7 +93,7 @@ export const validateOfficialAccountConfig = (
 	aesKey: unknown,
 ): string | undefined => {
 	if (typeof token !== 'string' || !/^[A-Za-z0-9]{3,32}$/.test(token)) {
-		const rule = 'Token 只能是 3–32 位英文字母或数字';
+		const rule = '「令牌(Token)」只能是 3–32 位英文字母或数字';
 		if (token === undefined || token === null || token === '') return `${rule}，当前为空`;
 		if (typeof token !== 'string') return `${rule}，当前不是文本`;
 		if (/\s/.test(token)) return `${rule}，当前包含空格或换行`;
@@ -139,13 +140,17 @@ async function webhookV1(this: IWebhookFunctions): Promise<IWebhookResponseData>
 		return { workflowData: [this.helpers.returnJsonArray(body.xml)] };
 	}
 	if (encrypt_type !== 'aes') {
-		throw new NodeOperationError(this.getNode(), '当前配置的加密方式与公众号配置的不一致');
+		throw new NodeOperationError(
+			this.getNode(),
+			'节点的「消息加解密方式」与公众号后台配置的不一致',
+		);
 	}
 	if (!WechatCrypto.checkSignature(msg_signature, token, timestamp, nonce, encrypt)) {
 		throw new NodeOperationError(this.getNode(), '加密签名无效');
 	}
 	const aesKey = this.getNodeParameter('aesKey', 0) as string;
-	if (!aesKey) throw new NodeOperationError(this.getNode(), '消息加解密密钥(EncodingAESKey)缺失');
+	if (!aesKey)
+		throw new NodeOperationError(this.getNode(), '「消息加解密密钥(EncodingAESKey)」缺失');
 	try {
 		const obj = xml2obj(WechatCrypto.decrypt(encrypt, aesKey)).xml;
 		const data = Object.keys(obj).reduce(
@@ -165,14 +170,20 @@ const verifyUrl = (ctx: IWebhookFunctions, query: CallbackQuery): IWebhookRespon
 	if (!signature || !timestamp || !nonce) {
 		return reject(
 			ctx,
-			'URL 验证请求缺少 signature、timestamp 或 nonce，请确认请求来自公众号后台的服务器配置验证',
+			'URL 验证请求缺少 signature、timestamp 或 nonce，请确认请求来自微信开发者平台「消息与事件推送」的 URL 验证',
 		);
 	}
 	if (!echostr) {
-		return reject(ctx, 'URL 验证请求缺少 echostr，请确认请求来自公众号后台的服务器配置验证');
+		return reject(
+			ctx,
+			'URL 验证请求缺少 echostr，请确认请求来自微信开发者平台「消息与事件推送」的 URL 验证',
+		);
 	}
 	if (!WechatCrypto.checkSignature(signature, token, timestamp, nonce)) {
-		return reject(ctx, 'URL 验证签名错误，请确认节点中的令牌(Token)与公众号后台服务器配置中的一致');
+		return reject(
+			ctx,
+			'URL 验证签名错误，请确认节点的「令牌(Token)」与微信开发者平台「消息与事件推送」中的 Token 一致',
+		);
 	}
 	ctx.getResponseObject().status(200).type('text/plain').send(echostr);
 	return { noWebhookResponse: true };
@@ -199,13 +210,13 @@ async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData>
 	if (isJsonBody(request.headers?.['content-type'], raw)) {
 		return reject(
 			this,
-			'请求体是 JSON 格式，请在公众号后台「设置与开发 - 基本配置 - 服务器配置」中把数据格式改为 XML',
+			'请求体是 JSON 格式，请在微信开发者平台「消息与事件推送」中把数据格式改为 XML',
 		);
 	}
 	if (!hasXmlRoot(request.body)) {
 		return reject(
 			this,
-			'请求体不是以 <xml> 为根节点的 XML，请确认请求来自公众号后台配置的服务器地址，且数据格式为 XML',
+			'请求体不是以 <xml> 为根节点的 XML，请确认请求来自微信开发者平台「消息与事件推送」中配置的 URL，且数据格式为 XML',
 		);
 	}
 	const encrypted = query.encrypt_type === 'aes';
@@ -213,13 +224,13 @@ async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData>
 	if (encrypted && !expectEncrypted) {
 		return reject(
 			this,
-			'请求带有 encrypt_type=aes，公众号后台已开启兼容模式或安全模式，请把节点的消息加解密方式改为对应模式',
+			'请求带有 encrypt_type=aes，公众号后台已开启兼容模式或安全模式，请把节点的「消息加解密方式」改为对应模式',
 		);
 	}
 	if (!encrypted && expectEncrypted) {
 		return reject(
 			this,
-			'请求没有 encrypt_type=aes，公众号后台是明文模式，请把节点的消息加解密方式改为明文模式',
+			'请求没有 encrypt_type=aes，公众号后台是明文模式，请把节点的「消息加解密方式」改为明文模式',
 		);
 	}
 
@@ -229,13 +240,13 @@ async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData>
 		if (!signature || !timestamp || !nonce) {
 			return reject(
 				this,
-				'消息请求缺少 signature、timestamp 或 nonce，请确认请求来自公众号后台配置的服务器地址',
+				'消息请求缺少 signature、timestamp 或 nonce，请确认请求来自微信开发者平台「消息与事件推送」中配置的 URL',
 			);
 		}
 		if (!WechatCrypto.checkSignature(signature, token, timestamp, nonce)) {
 			return reject(
 				this,
-				'消息签名 signature 错误，请确认节点中的令牌(Token)与公众号后台服务器配置中的一致',
+				'消息签名 signature 错误，请确认节点的「令牌(Token)」与微信开发者平台「消息与事件推送」中的 Token 一致',
 			);
 		}
 		data = parseOrThrow(this, raw);
@@ -244,20 +255,20 @@ async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData>
 		if (!msg_signature || !timestamp || !nonce) {
 			return reject(
 				this,
-				'消息请求缺少 msg_signature、timestamp 或 nonce，请确认请求来自公众号后台配置的服务器地址',
+				'消息请求缺少 msg_signature、timestamp 或 nonce，请确认请求来自微信开发者平台「消息与事件推送」中配置的 URL',
 			);
 		}
 		const encrypt = readEncrypt(request.body);
 		if (!encrypt) {
 			return reject(
 				this,
-				'请求体缺少 Encrypt，请确认公众号后台的消息加解密方式为兼容模式或安全模式，且数据格式为 XML',
+				'请求体缺少 Encrypt，请确认微信开发者平台「消息与事件推送」中的消息加解密方式为兼容模式或安全模式，且数据格式为 XML',
 			);
 		}
 		if (!WechatCrypto.checkSignature(msg_signature, token, timestamp, nonce, encrypt)) {
 			return reject(
 				this,
-				'消息签名 msg_signature 错误，请确认节点中的令牌(Token)与公众号后台服务器配置中的一致',
+				'消息签名 msg_signature 错误，请确认节点的「令牌(Token)」与微信开发者平台「消息与事件推送」中的 Token 一致',
 			);
 		}
 		const aesKey = this.getNodeParameter('aesKey', '') as string;
@@ -266,7 +277,7 @@ async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData>
 		if (receiveId !== appid) {
 			return reject(
 				this,
-				`消息中的 AppID ${receiveId} 与凭证中的 AppID ${String(appid)} 不一致，请为 Trigger 选择当前公众号的凭证`,
+				`消息中的 AppID ${receiveId} 与凭证「开发者ID(appid)」中的 ${String(appid)} 不一致，请为 Trigger 选择当前公众号的凭证`,
 			);
 		}
 		data = parseOrThrow(this, message);
@@ -289,7 +300,7 @@ export class WechatOfficialAccountTrigger implements INodeType {
 			'={{($parameter["encryptType"] === "ciphertext" ? "安全模式" : $parameter["encryptType"] === "compatible" ? "兼容模式" : "明文模式") + ($parameter["responseMode"] === undefined ? "" : $parameter["responseMode"] === "passive" ? " · 被动回复" : " · 立即返回")}}',
 		description: '接收微信公众号推送的消息与事件回调并触发工作流',
 		activationMessage:
-			'把生产环境 Webhook URL 填写到公众号后台「设置与开发 - 基本配置 - 服务器配置」的服务器地址(URL)中，令牌(Token)、消息加解密密钥(EncodingAESKey) 与消息加解密方式须与节点一致，数据格式选择 XML。换用新的 Trigger 后 URL 会变化，需要更新服务器地址并重新验证。',
+			'把生产环境 Webhook URL 填写到微信开发者平台「我的业务 - 公众号 - 消息与事件推送」的 URL 中，Token、EncodingAESKey 与消息加解密方式须与节点的「令牌(Token)」「消息加解密密钥(EncodingAESKey)」「消息加解密方式」一致，数据格式选择 XML。换用新的 Trigger 后 URL 会变化，需要更新 URL 并重新验证',
 		defaults: { name: 'Wechat OfficialAccount Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
@@ -302,7 +313,7 @@ export class WechatOfficialAccountTrigger implements INodeType {
 				typeOptions: { password: true },
 				default: '',
 				required: true,
-				hint: '与公众号后台服务器配置中的令牌(Token)一致，3–32 位英文字母或数字',
+				hint: '与微信开发者平台「消息与事件推送」中的 Token 一致，只能是 3–32 位英文字母或数字',
 			},
 			{
 				displayName: '消息加解密方式',
@@ -314,6 +325,7 @@ export class WechatOfficialAccountTrigger implements INodeType {
 					{ name: '安全模式', value: 'ciphertext' },
 				],
 				default: 'plaintext',
+				hint: '与微信开发者平台「消息与事件推送」中的消息加解密方式一致，兼容模式与安全模式还需填写「消息加解密密钥(EncodingAESKey)」',
 			},
 			{
 				displayName: '消息加解密密钥(EncodingAESKey)',
@@ -327,6 +339,7 @@ export class WechatOfficialAccountTrigger implements INodeType {
 					},
 				},
 				default: '',
+				hint: '与微信开发者平台「消息与事件推送」中的 EncodingAESKey 一致，固定为 43 个字符',
 			},
 			{
 				displayName: '消息加解密密钥(EncodingAESKey)',
@@ -341,7 +354,7 @@ export class WechatOfficialAccountTrigger implements INodeType {
 				},
 				default: '',
 				required: true,
-				hint: '与公众号后台服务器配置中的 EncodingAESKey 一致，固定为 43 个字符',
+				hint: '与微信开发者平台「消息与事件推送」中的 EncodingAESKey 一致，固定为 43 个字符',
 			},
 			{
 				displayName: '响应方式',
@@ -402,7 +415,7 @@ export class WechatOfficialAccountTrigger implements INodeType {
 						`Wechat OfficialAccount Trigger 配置无效：${reason}`,
 						{
 							description:
-								'请从公众号后台「设置与开发 - 基本配置 - 服务器配置」中重新复制令牌(Token)与消息加解密密钥(EncodingAESKey)',
+								'请从微信开发者平台「消息与事件推送」中重新复制 Token 与 EncodingAESKey，填入「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」',
 						},
 					);
 				}

@@ -149,7 +149,7 @@ describe('Wechat OfficialAccount Trigger v1 表征', () => {
 			const { call } = run(cipherRequest({ query: { encrypt_type: undefined } }));
 			const promise = call();
 			await expect(promise).rejects.toThrow(NodeOperationError);
-			await expect(promise).rejects.toThrow('当前配置的加密方式与公众号配置的不一致');
+			await expect(promise).rejects.toThrow('节点的「消息加解密方式」与公众号后台配置的不一致');
 		});
 	});
 });
@@ -299,6 +299,23 @@ describe('Wechat OfficialAccount Trigger v2 描述', () => {
 		expect(v2.typeOptions).toEqual({ password: true });
 	});
 
+	it('配置项显示名按管理后台配置项书写，说明写在 hint 中，v1 的密钥也有 hint', () => {
+		const byName = (name: string) => description.properties.filter((p) => p.name === name);
+		const [token] = byName('token');
+		const [encryptType] = byName('encryptType');
+		expect(token.displayName).toBe('令牌(Token)');
+		expect(token.hint).toContain('3–32 位英文字母或数字');
+		expect(encryptType.displayName).toBe('消息加解密方式');
+		expect(encryptType.hint).toContain('「消息与事件推送」');
+		for (const aesKey of byName('aesKey')) {
+			expect(aesKey.displayName).toBe('消息加解密密钥(EncodingAESKey)');
+			expect(aesKey.hint).toContain('43 个字符');
+			expect(aesKey.description).toBeUndefined();
+		}
+		expect(token.description).toBeUndefined();
+		expect(encryptType.description).toBeUndefined();
+	});
+
 	it('webhook path 不变，POST 的 responseMode 以 immediate 判定', () => {
 		const [setup, post] = description.webhooks ?? [];
 		expect(setup).toMatchObject({
@@ -318,7 +335,9 @@ describe('Wechat OfficialAccount Trigger v2 描述', () => {
 		expect(description.description).toBe('接收微信公众号推送的消息与事件回调并触发工作流');
 		expect(description.description).not.toMatch(/Server-Sent Events|SSE/);
 		expect(description.activationMessage).not.toMatch(/Server-Sent Events|SSE/);
-		expect(description.activationMessage).toContain('设置与开发 - 基本配置 - 服务器配置');
+		expect(description.activationMessage).toContain(
+			'微信开发者平台「我的业务 - 公众号 - 消息与事件推送」',
+		);
 		expect(description.activationMessage).toContain('XML');
 	});
 
@@ -349,11 +368,11 @@ describe('Wechat OfficialAccount Trigger 激活校验', () => {
 		const promise = activate({ token, encryptType: 'plaintext' });
 		await expect(promise).rejects.toThrow(NodeOperationError);
 		await expect(promise).rejects.toThrow(
-			`Wechat OfficialAccount Trigger 配置无效：Token 只能是 3–32 位英文字母或数字，${detail}`,
+			`Wechat OfficialAccount Trigger 配置无效：「令牌(Token)」只能是 3–32 位英文字母或数字，${detail}`,
 		);
 		await expect(promise).rejects.toMatchObject({
 			description:
-				'请从公众号后台「设置与开发 - 基本配置 - 服务器配置」中重新复制令牌(Token)与消息加解密密钥(EncodingAESKey)',
+				'请从微信开发者平台「消息与事件推送」中重新复制 Token 与 EncodingAESKey，填入「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」',
 		});
 	});
 
@@ -361,7 +380,7 @@ describe('Wechat OfficialAccount Trigger 激活校验', () => {
 		const promise = activate({ token: TOKEN, encryptType: 'ciphertext', aesKey: AES_KEY.slice(1) });
 		await expect(promise).rejects.toThrow(NodeOperationError);
 		await expect(promise).rejects.toThrow(
-			'Wechat OfficialAccount Trigger 配置无效：EncodingAESKey 无效：应为 43 个字符，实际为 42 个字符',
+			'Wechat OfficialAccount Trigger 配置无效：「消息加解密密钥(EncodingAESKey)」无效：应为 43 个字符，实际为 42 个字符',
 		);
 	});
 
@@ -371,12 +390,14 @@ describe('Wechat OfficialAccount Trigger 激活校验', () => {
 			encryptType: 'ciphertext',
 			aesKey: `${AES_KEY.slice(1)}-`,
 		});
-		await expect(promise).rejects.toThrow('EncodingAESKey 无效：只能包含字母、数字、+ 与 /');
+		await expect(promise).rejects.toThrow(
+			'「消息加解密密钥(EncodingAESKey)」无效：只能包含字母、数字、+ 与 /',
+		);
 	});
 
 	it('v2 兼容模式同样校验 aesKey', async () => {
 		await expect(activate({ token: TOKEN, encryptType: 'compatible', aesKey: '' })).rejects.toThrow(
-			'EncodingAESKey 无效：应为 43 个字符，实际为 0 个字符',
+			'「消息加解密密钥(EncodingAESKey)」无效：应为 43 个字符，实际为 0 个字符',
 		);
 	});
 
@@ -404,13 +425,13 @@ describe('Wechat OfficialAccount Trigger 激活校验', () => {
 		expect(validateOfficialAccountConfig(TOKEN, 'ciphertext', AES_KEY)).toBeUndefined();
 		expect(validateOfficialAccountConfig('a'.repeat(32), 'plaintext', undefined)).toBeUndefined();
 		expect(validateOfficialAccountConfig(undefined, 'plaintext', undefined)).toBe(
-			'Token 只能是 3–32 位英文字母或数字，当前为空',
+			'「令牌(Token)」只能是 3–32 位英文字母或数字，当前为空',
 		);
 	});
 
 	it('validateOfficialAccountConfig 在 Token 不是文本时说明类型不对', () => {
 		expect(validateOfficialAccountConfig(123456, 'plaintext', undefined)).toBe(
-			'Token 只能是 3–32 位英文字母或数字，当前不是文本',
+			'「令牌(Token)」只能是 3–32 位英文字母或数字，当前不是文本',
 		);
 	});
 });
@@ -430,7 +451,7 @@ describe('Wechat OfficialAccount Trigger v2 URL 验证', () => {
 			method: 'GET',
 			query: signedQuery({ signature: 'wrong', echostr: 'echo-123' }),
 		});
-		await expectRejected(fake, 'URL 验证签名错误，请确认节点中的令牌(Token)');
+		await expectRejected(fake, 'URL 验证签名错误，请确认节点的「令牌(Token)」');
 	});
 
 	it('缺少签名参数时返回 403', async () => {
@@ -464,7 +485,7 @@ describe('Wechat OfficialAccount Trigger v2 明文模式', () => {
 
 	it('signature 错误时返回 403', async () => {
 		const fake = runV2(plainV2Request(TEXT_XML, signedQuery({ signature: 'wrong' })));
-		await expectRejected(fake, '消息签名 signature 错误，请确认节点中的令牌(Token)');
+		await expectRejected(fake, '消息签名 signature 错误，请确认节点的「令牌(Token)」');
 	});
 
 	it('回调内容不是 XML 时抛 NodeOperationError', async () => {
@@ -494,7 +515,7 @@ describe('Wechat OfficialAccount Trigger v2 加密模式', () => {
 		const fake = runV2(
 			cipherV2Request({ msgSignature: wecomSign(TOKEN, TIMESTAMP, NONCE, 'other') }),
 		);
-		await expectRejected(fake, '消息签名 msg_signature 错误，请确认节点中的令牌(Token)');
+		await expectRejected(fake, '消息签名 msg_signature 错误，请确认节点的「令牌(Token)」');
 	});
 
 	it.each([
@@ -583,7 +604,7 @@ describe('Wechat OfficialAccount Trigger v2 加密模式', () => {
 		const fake = runV2(cipherV2Request({ appId: 'wx456' }));
 		await expectRejected(
 			fake,
-			'消息中的 AppID wx456 与凭证中的 AppID wx123 不一致，请为 Trigger 选择当前公众号的凭证',
+			'消息中的 AppID wx456 与凭证「开发者ID(appid)」中的 wx123 不一致，请为 Trigger 选择当前公众号的凭证',
 		);
 	});
 
@@ -608,7 +629,8 @@ describe('Wechat OfficialAccount Trigger v2 加密模式', () => {
 		await expect(promise).rejects.toThrow(NodeOperationError);
 		await expect(promise).rejects.toThrow('回调解密失败：');
 		await expect(promise).rejects.toMatchObject({
-			description: '请确认节点中的消息加解密密钥(EncodingAESKey)与公众号后台服务器配置中的一致',
+			description:
+				'请确认节点的「消息加解密密钥(EncodingAESKey)」与微信开发者平台「消息与事件推送」中的 EncodingAESKey 一致',
 		});
 		expect(fake.response.send).not.toHaveBeenCalled();
 	});
@@ -624,7 +646,7 @@ describe('Wechat OfficialAccount Trigger v2 请求前置检查', () => {
 		const fake = runV2(plainV2Request(TEXT_XML, signedQuery({ encrypt_type: 'aes' })));
 		await expectRejected(
 			fake,
-			'公众号后台已开启兼容模式或安全模式，请把节点的消息加解密方式改为对应模式',
+			'公众号后台已开启兼容模式或安全模式，请把节点的「消息加解密方式」改为对应模式',
 		);
 	});
 
@@ -633,7 +655,7 @@ describe('Wechat OfficialAccount Trigger v2 请求前置检查', () => {
 			...plainV2Request(),
 			parameters: { encryptType: 'ciphertext', aesKey: AES_KEY },
 		});
-		await expectRejected(fake, '公众号后台是明文模式，请把节点的消息加解密方式改为明文模式');
+		await expectRejected(fake, '公众号后台是明文模式，请把节点的「消息加解密方式」改为明文模式');
 	});
 
 	it('配置为兼容模式但请求不带 encrypt_type 时返回 403', async () => {
@@ -641,7 +663,7 @@ describe('Wechat OfficialAccount Trigger v2 请求前置检查', () => {
 			...plainV2Request(),
 			parameters: { encryptType: 'compatible', aesKey: AES_KEY },
 		});
-		await expectRejected(fake, '公众号后台是明文模式，请把节点的消息加解密方式改为明文模式');
+		await expectRejected(fake, '公众号后台是明文模式，请把节点的「消息加解密方式」改为明文模式');
 	});
 
 	it('content-type 为 JSON 时返回 403，提示改为 XML', async () => {
@@ -649,7 +671,10 @@ describe('Wechat OfficialAccount Trigger v2 请求前置检查', () => {
 			...plainV2Request('{"ToUserName":"gh_abc"}'),
 			headers: { 'content-type': 'application/json; charset=utf-8' },
 		});
-		await expectRejected(fake, '请求体是 JSON 格式，请在公众号后台');
+		await expectRejected(
+			fake,
+			'请求体是 JSON 格式，请在微信开发者平台「消息与事件推送」中把数据格式改为 XML',
+		);
 		expect(fake.logger.warn).toHaveBeenCalledWith(expect.stringContaining('数据格式改为 XML'));
 	});
 

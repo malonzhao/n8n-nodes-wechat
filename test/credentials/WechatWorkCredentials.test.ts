@@ -23,6 +23,19 @@ describe('Wechat Work API 凭证', () => {
 		expect(JSON.stringify(cred.properties)).not.toMatch(/开发者ID|开发者密码/);
 	});
 
+	it('可见字段显示名带接口字段名，说明写在 hint 中并给出查看入口', () => {
+		const byName = Object.fromEntries(cred.properties.map((p) => [p.name, p]));
+		expect(byName.corpid.displayName).toBe('企业ID(corpid)');
+		expect(byName.corpsecret.displayName).toBe('应用Secret(corpsecret)');
+		expect(byName.agentid.displayName).toBe('应用ID(agentid)');
+		for (const name of ['corpid', 'corpsecret', 'agentid']) {
+			expect(byName[name].description).toBeUndefined();
+		}
+		expect(byName.corpid.hint).toContain('「我的企业 - 企业信息」');
+		expect(byName.corpsecret.hint).toContain('「应用管理 - 应用 - 自建」');
+		expect(byName.agentid.hint).toContain('发送应用消息时必填');
+	});
+
 	it('preAuthentication 调用 gettoken 并返回 token 与过期时间', async () => {
 		const httpRequest = jest
 			.fn()
@@ -88,13 +101,16 @@ describe('Wechat Work Message Push API 凭证', () => {
 		expect(cred.documentationUrl).toContain('99110');
 		expect(cred.properties.map((p) => p.name)).toEqual(['key']);
 		const [prop] = cred.properties;
-		expect(prop.displayName).toBe('消息推送Key(Webhook Key)');
+		expect(prop.displayName).toBe('消息推送Key(key)');
 		expect(prop.typeOptions?.password).toBe(true);
 		expect(prop.required).toBe(true);
-		expect(prop.description).toContain('「消息推送」');
-		expect(prop.description).toContain('36 位');
-		expect(prop.description).toContain('完整地址');
-		expect(prop.description).toContain('不是智能机器人的 BotID 或 Secret');
+		expect(prop.description).toBeUndefined();
+		expect(prop.hint).toContain('右上角「···」→「消息推送」');
+		expect(prop.hint).toContain('Webhook 地址');
+		expect(prop.hint).toContain('「消息推送」');
+		expect(prop.hint).toContain('36 位');
+		expect(prop.hint).toContain('完整地址');
+		expect(prop.hint).toContain('不是智能机器人的 BotID 或 Secret');
 		expect(JSON.stringify(cred.properties)).not.toContain('群机器人');
 	});
 
@@ -178,7 +194,7 @@ describe('Wechat Work Message Push API 凭证', () => {
 					key: 'errcode',
 					value: 93000,
 					message:
-						'凭证测试失败：errcode=93000，key 无效。请填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID 或 Secret',
+						'凭证测试失败：errcode=93000，key 无效。请在「消息推送Key(key)」中填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID 或 Secret',
 				},
 			},
 		]);

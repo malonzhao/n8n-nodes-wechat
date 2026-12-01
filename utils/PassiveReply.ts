@@ -74,7 +74,7 @@ export const findUniqueUpstreamTrigger = (
 		throw new NodeOperationError(node, `上游有多个 ${triggerName}：${names}`, {
 			itemIndex,
 			description:
-				'无法确定使用哪个 Trigger 的 Token 与 EncodingAESKey，请把「被动回复」拆到各个 Trigger 各自的分支中',
+				'无法确定使用哪个 Trigger 的「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」，请把「被动回复」拆到各个 Trigger 各自的分支中',
 		});
 	}
 	const [trigger] = triggers;
@@ -82,7 +82,7 @@ export const findUniqueUpstreamTrigger = (
 		throw new NodeOperationError(node, `无法读取上游 Trigger ${trigger.name} 的参数`, {
 			itemIndex,
 			description:
-				'当前 n8n 版本无法读取上游 Trigger 的参数，被动回复需要从中获取 Token 与 EncodingAESKey',
+				'当前 n8n 版本无法读取上游 Trigger 的参数，「被动回复」需要从中获取「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」',
 		});
 	}
 	return trigger as UpstreamTrigger;

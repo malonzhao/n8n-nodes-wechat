@@ -45,7 +45,8 @@ const decryptOrThrow = (ctx: IWebhookFunctions, text: string, aesKey: string) =>
 		return WechatCrypto.decryptMessage(text, aesKey);
 	} catch (error) {
 		throw new NodeOperationError(ctx.getNode(), `回调解密失败：${error.message}`, {
-			description: '请确认节点中的 EncodingAESKey 与企业微信后台应用「接收消息」配置中的一致',
+			description:
+				'请确认节点的「消息加解密密钥(EncodingAESKey)」与企业微信后台自建应用「接收消息」-「设置API接收」中的 EncodingAESKey 一致',
 		});
 	}
 };
@@ -58,13 +59,13 @@ const checkReceiveId = async (
 	if (!ctx.getNode().credentials?.[API_CREDENTIAL]) return undefined;
 	const { corpid } = await ctx.getCredentials(API_CREDENTIAL);
 	if (receiveId === corpid) return undefined;
-	return `receiveid ${receiveId} 与凭证中的 corpid ${corpid} 不一致`;
+	return `receiveid ${receiveId} 与凭证「企业ID(corpid)」中的 ${corpid} 不一致`;
 };
 
 /** 校验 Token 与 EncodingAESKey 的格式，返回第一个不合规的原因，全部合规时返回 undefined。 */
 export const validateCallbackConfig = (token: unknown, aesKey: unknown): string | undefined => {
-	if (typeof token !== 'string' || !token) return 'Token 不能为空';
-	if (/\s/.test(token)) return 'Token 不能包含空格或换行';
+	if (typeof token !== 'string' || !token) return '「令牌(Token)」不能为空';
+	if (/\s/.test(token)) return '「令牌(Token)」不能包含空格或换行';
 	try {
 		WechatCrypto.parseAesKey(aesKey as string);
 	} catch (error) {
@@ -84,7 +85,7 @@ export class WechatWorkTrigger implements INodeType {
 		description:
 			'接收企业微信自建应用推送的消息与事件回调并触发工作流，不支持智能机器人 API 模式的回调',
 		activationMessage:
-			'把生产环境 Webhook URL 填写到企业微信后台自建应用「接收消息」的 URL 中，并填写与节点一致的 Token 与 EncodingAESKey。',
+			'把生产环境 Webhook URL 填写到企业微信后台自建应用「接收消息」-「设置API接收」的 URL 中，Token 与 EncodingAESKey 须与节点的「令牌(Token)」「消息加解密密钥(EncodingAESKey)」一致',
 		defaults: { name: 'Wechat Work Trigger' },
 		inputs: [],
 		outputs: [NodeConnectionTypes.Main],
@@ -97,7 +98,7 @@ export class WechatWorkTrigger implements INodeType {
 				typeOptions: { password: true },
 				default: '',
 				required: true,
-				hint: '与企业微信后台应用「接收消息」配置中的 Token 一致',
+				hint: '与企业微信后台自建应用「接收消息」-「设置API接收」中的 Token 一致，由英文字母或数字组成，最长 32 位',
 			},
 			{
 				displayName: '消息加解密密钥(EncodingAESKey)',
@@ -106,7 +107,7 @@ export class WechatWorkTrigger implements INodeType {
 				typeOptions: { password: true },
 				default: '',
 				required: true,
-				hint: '与企业微信后台应用「接收消息」配置中的 EncodingAESKey 一致，固定为 43 个字符',
+				hint: '与企业微信后台自建应用「接收消息」-「设置API接收」中的 EncodingAESKey 一致，固定为 43 个字符',
 			},
 			{
 				displayName: '响应方式',
@@ -157,7 +158,7 @@ export class WechatWorkTrigger implements INodeType {
 				if (reason) {
 					throw new NodeOperationError(this.getNode(), `Wechat Work Trigger 配置无效：${reason}`, {
 						description:
-							'请从企业微信后台自建应用「接收消息」-「设置API接收」中重新复制 Token 与 EncodingAESKey',
+							'请从企业微信后台自建应用「接收消息」-「设置API接收」中重新复制 Token 与 EncodingAESKey，填入「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」',
 					});
 				}
 				return true;

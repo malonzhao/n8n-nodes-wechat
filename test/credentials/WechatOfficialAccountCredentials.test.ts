@@ -17,6 +17,17 @@ describe('Wechat OfficialAccount API 凭证', () => {
 		expect(byName.sessionToken.typeOptions?.expirable).toBe(true);
 	});
 
+	it('可见字段显示名带接口字段名，说明写在 hint 中并给出获取入口', () => {
+		const byName = Object.fromEntries(cred.properties.map((p) => [p.name, p]));
+		expect(byName.appid.displayName).toBe('开发者ID(appid)');
+		expect(byName.secret.displayName).toBe('开发者密码(secret)');
+		for (const name of ['appid', 'secret']) {
+			expect(byName[name].description).toBeUndefined();
+			expect(byName[name].hint).toContain('微信开发者平台「我的业务」');
+		}
+		expect(byName.secret.hint).toContain('开发密钥');
+	});
+
 	it('preAuthentication 以 JSON 调用 stable_token，不带 force_refresh，qs 中没有 secret', async () => {
 		const httpRequest = jest.fn().mockResolvedValue({ access_token: 'T', expires_in: 7200 });
 		const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
