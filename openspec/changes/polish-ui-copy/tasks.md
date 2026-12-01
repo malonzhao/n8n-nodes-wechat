@@ -105,4 +105,4 @@
 
 ## Workflow follow-up
 
-- PR 合并后归档本 change，并确认 `ui-copy` 与 10 个修改过的 spec 已同步到 `openspec/specs/`。
+- PR 合并后归档本 change，并确认 `ui-copy` 与 11 个修改过的 spec 已同步到 `openspec/specs/`。

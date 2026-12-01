@@ -64,6 +64,7 @@
 - `official-account/user`：「获取标签下粉丝列表」改为「获取标签下用户列表」。
 - `official-account/credentials`：凭证字段显示名改为 `开发者ID(appid)`、`开发者密码(secret)`。
 - `wechat-work/credentials`：消息推送凭证字段显示名改为 `消息推送Key(key)`。
+- `wechat-work/callback`：被动回复场景中的操作名「被动回复 - 文本」等改为「回复文本消息」「回复图文消息」。
 
 ## Impact
 
