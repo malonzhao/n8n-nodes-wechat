@@ -67,7 +67,7 @@ const properties: INodeProperties[] = [
 		hint: '填写后优先跳转小程序，微信客户端版本不支持跳转小程序时打开「模板跳转链接(url)」',
 		options: [
 			{ displayName: '小程序AppID(appid)', name: 'appid', type: 'string', default: '' },
-			{ displayName: '小程序跳转路径(pagepath)', name: 'pagepath', type: 'string', default: '' },
+			{ displayName: '小程序页面路径(pagepath)', name: 'pagepath', type: 'string', default: '' },
 		],
 	},
 	{
@@ -122,14 +122,14 @@ const readTemplateData = (ctx: IExecuteFunctions, itemIndex: number): IDataObjec
 		try {
 			data = jsonParse(raw);
 		} catch (error) {
-			throw new NodeOperationError(ctx.getNode(), '模板内容(data) 不是合法的 JSON 对象', {
+			throw new NodeOperationError(ctx.getNode(), '「模板内容(data)」不是合法的 JSON 对象', {
 				itemIndex,
 				description: `解析错误：${error.message}；格式示例：${TEMPLATE_DATA_EXAMPLE}`,
 			});
 		}
 	}
 	if (!isPlainObject(data)) {
-		throw new NodeOperationError(ctx.getNode(), '模板内容(data) 需要是 JSON 对象', {
+		throw new NodeOperationError(ctx.getNode(), '「模板内容(data)」需要是 JSON 对象', {
 			itemIndex,
 			description: `格式示例：${TEMPLATE_DATA_EXAMPLE}`,
 		});

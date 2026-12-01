@@ -373,16 +373,17 @@ const isFilled = (value: unknown): boolean =>
 const findMissingField = (msgtype: string, content: unknown): string | undefined => {
 	if (msgtype === 'msgmenu') {
 		const list = readField(content, ['list']);
-		if (!Array.isArray(list) || !list.length) return '菜单内容(list)';
+		if (!Array.isArray(list) || !list.length) return '「菜单内容(list)」';
 		for (let i = 0; i < list.length; i++) {
 			const missing = MENU_ITEM_FIELDS.find(([key]) => !isFilled(readField(list[i], [key])));
-			if (missing) return `第 ${i + 1} 个菜单内容的${missing[1]}`;
+			if (missing) return `第 ${i + 1} 个「菜单内容」的「${missing[1]}」`;
 		}
 		return undefined;
 	}
-	return (REQUIRED_FIELDS[msgtype] ?? []).find(
+	const label = (REQUIRED_FIELDS[msgtype] ?? []).find(
 		([path]) => !isFilled(readField(content, path)),
 	)?.[1];
+	return label === undefined ? undefined : `「${label}」`;
 };
 
 /** 返回消息类型在表单中的选项名，找不到时返回消息类型本身。 */

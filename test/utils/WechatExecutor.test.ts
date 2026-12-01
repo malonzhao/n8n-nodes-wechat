@@ -266,8 +266,9 @@ describe('共用执行器：通用接口校验', () => {
 		const { ctx } = createFakeContext({ parameters: { method: 'GET', path: 'cgi-bin/x' } });
 		expect(() => buildGenericApiRequest(ctx, 0, '/cgi-bin/ticket/getticket')).toThrow(
 			expect.objectContaining({
-				message: '接口路径需以 / 开头，且不能是完整地址',
-				description: '例如 /cgi-bin/ticket/getticket，节点会把它拼接到凭证中的接口基础地址之后',
+				message: '「接口路径」需以 / 开头，且不能是完整地址',
+				description:
+					'例如 /cgi-bin/ticket/getticket，节点会把它拼接到接口域名之后（公众号为 https://api.weixin.qq.com，企业微信为 https://qyapi.weixin.qq.com）',
 			}),
 		);
 	});

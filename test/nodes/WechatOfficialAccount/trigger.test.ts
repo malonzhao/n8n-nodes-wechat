@@ -149,7 +149,9 @@ describe('Wechat OfficialAccount Trigger v1 表征', () => {
 			const { call } = run(cipherRequest({ query: { encrypt_type: undefined } }));
 			const promise = call();
 			await expect(promise).rejects.toThrow(NodeOperationError);
-			await expect(promise).rejects.toThrow('节点的「消息加解密方式」与公众号后台配置的不一致');
+			await expect(promise).rejects.toThrow(
+				'节点的「消息加解密方式」与微信开发者平台「消息与事件推送」中配置的不一致',
+			);
 		});
 	});
 });
@@ -646,7 +648,7 @@ describe('Wechat OfficialAccount Trigger v2 请求前置检查', () => {
 		const fake = runV2(plainV2Request(TEXT_XML, signedQuery({ encrypt_type: 'aes' })));
 		await expectRejected(
 			fake,
-			'公众号后台已开启兼容模式或安全模式，请把节点的「消息加解密方式」改为对应模式',
+			'微信开发者平台「消息与事件推送」已开启兼容模式或安全模式，请把节点的「消息加解密方式」改为对应模式',
 		);
 	});
 
@@ -655,7 +657,10 @@ describe('Wechat OfficialAccount Trigger v2 请求前置检查', () => {
 			...plainV2Request(),
 			parameters: { encryptType: 'ciphertext', aesKey: AES_KEY },
 		});
-		await expectRejected(fake, '公众号后台是明文模式，请把节点的「消息加解密方式」改为明文模式');
+		await expectRejected(
+			fake,
+			'微信开发者平台「消息与事件推送」中是明文模式，请把节点的「消息加解密方式」改为明文模式',
+		);
 	});
 
 	it('配置为兼容模式但请求不带 encrypt_type 时返回 403', async () => {
@@ -663,7 +668,10 @@ describe('Wechat OfficialAccount Trigger v2 请求前置检查', () => {
 			...plainV2Request(),
 			parameters: { encryptType: 'compatible', aesKey: AES_KEY },
 		});
-		await expectRejected(fake, '公众号后台是明文模式，请把节点的「消息加解密方式」改为明文模式');
+		await expectRejected(
+			fake,
+			'微信开发者平台「消息与事件推送」中是明文模式，请把节点的「消息加解密方式」改为明文模式',
+		);
 	});
 
 	it('content-type 为 JSON 时返回 403，提示改为 XML', async () => {

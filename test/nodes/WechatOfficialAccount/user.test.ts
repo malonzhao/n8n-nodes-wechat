@@ -144,7 +144,7 @@ describe('公众号 v2 用户管理：标签ID 转为数值', () => {
 	});
 
 	it.each([...TAGID_OPERATIONS.map(([operation]) => operation)])(
-		'%s 的 tagid 为 abc 时在本地报错，指出标签ID(tagid) 必须是整数，且没有发出请求',
+		'%s 的 tagid 为 abc 时在本地报错，指出「标签ID(tagid)」必须是整数，且没有发出请求',
 		async (operation) => {
 			const httpRequestWithAuthentication = respond({ errcode: 0 });
 			const { ctx } = createOfficialAccountContext({
@@ -155,7 +155,7 @@ describe('公众号 v2 用户管理：标签ID 转为数值', () => {
 			const error = await run(ctx).catch((e) => e);
 
 			expect(error).toBeInstanceOf(NodeOperationError);
-			expect(error.message).toBe('标签ID(tagid) 必须是整数：abc');
+			expect(error.message).toBe('「标签ID(tagid)」必须是整数：abc');
 			expect(error.description).toBeTruthy();
 			expect(error.context.itemIndex).toBe(0);
 			expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
@@ -163,7 +163,7 @@ describe('公众号 v2 用户管理：标签ID 转为数值', () => {
 	);
 
 	it.each([...TAG_OPERATIONS.map(([operation]) => operation)])(
-		'%s 的 tag.id 为 1.5 时在本地报错，指出标签ID(id) 必须是整数，且没有发出请求',
+		'%s 的 tag.id 为 1.5 时在本地报错，指出「标签ID(id)」必须是整数，且没有发出请求',
 		async (operation) => {
 			const httpRequestWithAuthentication = respond({ errcode: 0 });
 			const { ctx } = createOfficialAccountContext({
@@ -174,7 +174,7 @@ describe('公众号 v2 用户管理：标签ID 转为数值', () => {
 			const error = await run(ctx).catch((e) => e);
 
 			expect(error).toBeInstanceOf(NodeOperationError);
-			expect(error.message).toBe('标签ID(id) 必须是整数：1.5');
+			expect(error.message).toBe('「标签ID(id)」必须是整数：1.5');
 			expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 		},
 	);
@@ -264,7 +264,7 @@ describe('公众号 v2 用户管理：逐项执行与报错', () => {
 		]);
 		expect(output).toHaveLength(2);
 		expect(output[0].pairedItem).toEqual({ item: 0 });
-		expect(output[0].json.error).toBe('标签ID(id) 必须是整数：x1');
+		expect(output[0].json.error).toBe('「标签ID(id)」必须是整数：x1');
 		expect(output[0].json.description).toBeTruthy();
 		expect(output[1]).toEqual({ json: { errcode: 0, errmsg: 'ok' }, pairedItem: { item: 1 } });
 	});

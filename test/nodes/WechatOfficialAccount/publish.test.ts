@@ -283,7 +283,7 @@ describe('公众号 v2 发布管理：删除发布的范围', () => {
 
 			expect(error).toBeInstanceOf(NodeOperationError);
 			expect(error.message).toBe(
-				`删除范围为「指定文章」时，文章位置(index) 必须不小于 1：${index}`,
+				`删除范围为「指定文章」时，「文章位置(index)」必须不小于 1：${index}`,
 			);
 			expect(error.description).toContain('请把「删除范围」选为「全部文章」');
 			expect(error.context.itemIndex).toBe(0);
@@ -307,7 +307,7 @@ describe('公众号 v2 发布管理：删除发布的范围', () => {
 		const error = await run(ctx).catch((e) => e);
 
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('文章位置(index) 必须是整数：1.5');
+		expect(error.message).toBe('「文章位置(index)」必须是整数：1.5');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });

@@ -4,7 +4,8 @@ export const option: INodePropertyOptions = {
 	name: '获取临时素材',
 	value: 'getTempMedia',
 	action: '获取临时素材',
-	description: '下载的文件输出到二进制字段 data，media_id 无效或过期时按接口错误报错',
+	description:
+		'下载的文件输出到二进制字段 data，「媒体文件ID(media_id)」无效或过期时按接口错误报错',
 	routing: {
 		request: {
 			method: 'GET',

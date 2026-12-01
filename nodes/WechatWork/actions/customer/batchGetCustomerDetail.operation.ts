@@ -48,7 +48,7 @@ export const buildRequest = (ctx: IExecuteFunctions, itemIndex: number): IHttpRe
 	if (!useridList.length || useridList.length > MAX_USERIDS) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			`成员UserID列表(userid_list) 需填写 1 到 ${MAX_USERIDS} 个，当前为 ${useridList.length} 个`,
+			`「成员UserID列表(userid_list)」需填写 1 到 ${MAX_USERIDS} 个，当前为 ${useridList.length} 个`,
 			{ itemIndex, description: '超过 100 个成员时请拆分为多个 item 分批查询' },
 		);
 	}

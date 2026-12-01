@@ -207,7 +207,7 @@ describe('公众号通用接口：路径与 access_token 校验', () => {
 		const { httpRequestWithAuthentication, ctx, execute } = run({ path });
 		const error = await execute().catch((e) => e);
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('接口路径需以 / 开头，且不能是完整地址');
+		expect(error.message).toBe('「接口路径」需以 / 开头，且不能是完整地址');
 		expect(error.description).toContain('/cgi-bin/ticket/getticket');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 		expect(ctx.getCredentials).not.toHaveBeenCalled();
@@ -232,9 +232,9 @@ describe('公众号通用接口：路径与 access_token 校验', () => {
 
 describe('公众号通用接口：请求体校验', () => {
 	it.each([
-		['{expire_seconds:60', '请求体不是合法的 JSON 对象'],
-		['[1,2]', '请求体需要是 JSON 对象'],
-	])('请求体为 %s 时报「%s」，不读凭证、不发请求', async (jsonBody, message) => {
+		['{expire_seconds:60', '「JSON 请求体」不是合法的 JSON 对象'],
+		['[1,2]', '「JSON 请求体」需要是 JSON 对象'],
+	])('请求体为 %s 时报错：%s，不读凭证、不发请求', async (jsonBody, message) => {
 		const { httpRequestWithAuthentication, ctx, execute } = run({
 			method: 'POST',
 			path: '/cgi-bin/qrcode/create',
@@ -346,7 +346,7 @@ describe('公众号通用接口：响应处理', () => {
 		expect(output).toHaveLength(2);
 		expect(output[0]).toEqual({
 			json: {
-				error: '接口路径需以 / 开头，且不能是完整地址',
+				error: '「接口路径」需以 / 开头，且不能是完整地址',
 				description: expect.stringContaining('/cgi-bin/ticket/getticket'),
 			},
 			pairedItem: { item: 0 },

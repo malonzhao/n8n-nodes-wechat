@@ -83,8 +83,8 @@
 
 ## 7. 集成验收
 
-- [ ] 7.1 全量运行 `npm run lint`（0 个错误，只允许 `icon-prefer-themed-variants` 警告）、`npx tsc --noEmit`、`npm test`，记录输出
-- [ ] 7.2 全仓检查残留：重新导出全部 UI 文案，确认以下问题都已清理：
+- [x] 7.1 全量运行 `npm run lint`（0 个错误，只允许 `icon-prefer-themed-variants` 警告）、`npx tsc --noEmit`、`npm test`，记录输出
+- [x] 7.2 全仓检查残留：重新导出全部 UI 文案，确认以下问题都已清理：
   - 英文说明，lint 锁定的描述与专有名词除外；
   - 不带括号却有对应接口字段的显示名；
   - 带括号的本地参数；
@@ -92,7 +92,7 @@
 
   验证：导出结果逐条无残留
 
-- [ ] 7.3 `npm run dev` 后在本地 n8n（`http://localhost:5678`）实测：
+- [x] 7.3 `npm run dev` 后在本地 n8n（`http://localhost:5678`）实测：
   - 公众号 v1、v2 与企业微信节点在各资源、操作之间切换时，画布副标题正确；
   - 参数显示名、hint 与操作说明正常显示；
   - 三个凭证表单和两个 Trigger 表单正常；
@@ -100,7 +100,7 @@
 
   验证：截图或操作记录附在 PR 描述中
 
-- [ ] 7.4 由新上下文的 `reviewer` 对照 `specs/ui-copy` 与 design.md 审查全部 diff，修正发现的问题。验证：reviewer 结论中没有未处理的问题
+- [x] 7.4 由新上下文的 `reviewer` 对照 `specs/ui-copy` 与 design.md 审查全部 diff，修正发现的问题。验证：reviewer 结论中没有未处理的问题
 - [ ] 7.5 编写 PR 描述，写明 D4 改名对照、按 D9 核实后改正的文案与依据的文档页、本地实测结果。验证：PR 描述包含这三项
 
 ## Workflow follow-up

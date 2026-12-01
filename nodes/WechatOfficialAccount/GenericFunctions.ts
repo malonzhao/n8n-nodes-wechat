@@ -134,9 +134,9 @@ export const toInteger = (
 				? Number(text)
 				: NaN;
 	if (Number.isSafeInteger(parsed)) return parsed;
-	throw new NodeOperationError(ctx.getNode(), `${fieldLabel} 必须是整数：${String(value)}`, {
+	throw new NodeOperationError(ctx.getNode(), `「${fieldLabel}」必须是整数：${String(value)}`, {
 		itemIndex,
-		description: `请把${fieldLabel}填写为整数，例如 123，不要包含小数点、字母或其他字符`,
+		description: `请把「${fieldLabel}」填写为整数，例如 123，不要包含小数点、字母或其他字符`,
 	});
 };
 

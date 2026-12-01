@@ -330,7 +330,7 @@ export const buildTemplateCard: MessageBuilder = async (ctx, itemIndex) => {
 		try {
 			card = jsonParse(raw);
 		} catch (error) {
-			throw new NodeOperationError(ctx.getNode(), '模板卡片内容(template_card) 不是合法 JSON', {
+			throw new NodeOperationError(ctx.getNode(), '「模板卡片内容(template_card)」不是合法 JSON', {
 				itemIndex,
 				description: error.message,
 			});
@@ -339,7 +339,7 @@ export const buildTemplateCard: MessageBuilder = async (ctx, itemIndex) => {
 	if (!isPlainObject(card)) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			'模板卡片内容(template_card) 不是合法 JSON：需要是一个 JSON 对象',
+			'「模板卡片内容(template_card)」不是合法 JSON：需要是一个 JSON 对象',
 			{
 				itemIndex,
 			},

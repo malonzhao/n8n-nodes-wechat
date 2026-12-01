@@ -142,7 +142,7 @@ async function webhookV1(this: IWebhookFunctions): Promise<IWebhookResponseData>
 	if (encrypt_type !== 'aes') {
 		throw new NodeOperationError(
 			this.getNode(),
-			'节点的「消息加解密方式」与公众号后台配置的不一致',
+			'节点的「消息加解密方式」与微信开发者平台「消息与事件推送」中配置的不一致',
 		);
 	}
 	if (!WechatCrypto.checkSignature(msg_signature, token, timestamp, nonce, encrypt)) {
@@ -224,13 +224,13 @@ async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData>
 	if (encrypted && !expectEncrypted) {
 		return reject(
 			this,
-			'请求带有 encrypt_type=aes，公众号后台已开启兼容模式或安全模式，请把节点的「消息加解密方式」改为对应模式',
+			'请求带有 encrypt_type=aes，微信开发者平台「消息与事件推送」已开启兼容模式或安全模式，请把节点的「消息加解密方式」改为对应模式',
 		);
 	}
 	if (!encrypted && expectEncrypted) {
 		return reject(
 			this,
-			'请求没有 encrypt_type=aes，公众号后台是明文模式，请把节点的「消息加解密方式」改为明文模式',
+			'请求没有 encrypt_type=aes，微信开发者平台「消息与事件推送」中是明文模式，请把节点的「消息加解密方式」改为明文模式',
 		);
 	}
 

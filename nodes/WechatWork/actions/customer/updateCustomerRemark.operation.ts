@@ -16,7 +16,7 @@ export const option: INodePropertyOptions = {
 	value: 'updateCustomerRemark',
 	action: '修改客户备注',
 	description:
-		'备注名、描述、备注企业名称、备注手机号列表与备注图片不能同时为空，未填写的字段保持不变',
+		'「备注名(remark)」「描述(description)」「备注企业名称(remark_company)」「备注手机号列表(remark_mobiles)」与「备注图片媒体文件ID(remark_pic_mediaid)」不能同时为空，未填写的字段保持不变',
 };
 
 const properties: INodeProperties[] = [

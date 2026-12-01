@@ -19,7 +19,7 @@ import {
 } from '../../helpers/displayNameConsistency';
 import { createOfficialAccountContext } from '../../helpers/officialAccount';
 
-/** 参与一致性检查的资源，后续资源在此追加。 */
+/** 参与一致性检查的公众号资源。 */
 const RESOURCES = [
 	'comment',
 	'customerService',

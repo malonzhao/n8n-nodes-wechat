@@ -61,7 +61,7 @@ export const description: INodeProperties[] = [
 		default: '={{$json.tousername}}',
 		required: true,
 		displayOptions: { show: { resource: ['response'] } },
-		hint: '企业的 CorpID，默认取 Trigger 输出中的 tousername，同时用作加密的 receiveid',
+		hint: '与凭证中的「企业ID(corpid)」相同，默认取 Trigger 输出中的 tousername，同时用作加密的 receiveid',
 	},
 	...respondText.description,
 	...respondImage.description,

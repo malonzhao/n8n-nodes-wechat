@@ -117,7 +117,7 @@ const properties: INodeProperties[] = [
 						default: '',
 						required: true,
 						displayOptions: { show: { article_type: ['news', 'newspic'] } },
-						hint: '支持 HTML 标签，必须少于 2 万字符且小于 1MB，JS 会被去除；正文中的图片须使用「上传图文消息图片」返回的 URL，外部图片链接会被过滤；图片消息只支持纯文本和商品等特殊标签，商品不超过 50 个',
+						hint: '支持 HTML 标签，必须少于 2 万字符且小于 1MB，JS 会被去除；正文中的图片须使用「上传图文消息图片」返回的链接，外部图片链接会被过滤；图片消息只支持纯文本和商品等特殊标签，商品不超过 50 个',
 					},
 					{
 						displayName: '原文地址(content_source_url)',
@@ -275,7 +275,7 @@ export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
 			? body.articles
 			: [];
 	if (!articles.length) {
-		throw new NodeOperationError(ctx.getNode(), '更新草稿时没有填写图文素材集合(articles)', {
+		throw new NodeOperationError(ctx.getNode(), '更新草稿时没有填写「图文素材集合(articles)」', {
 			itemIndex,
 			description: '请在「图文素材集合(articles)」中添加一篇要更新的文章',
 		});
@@ -283,7 +283,7 @@ export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
 	if (articles.length > 1) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			`「更新草稿」每次只能更新一篇文章，图文素材集合(articles) 中填写了 ${articles.length} 篇`,
+			`「更新草稿」每次只能更新一篇文章，「图文素材集合(articles)」中填写了 ${articles.length} 篇`,
 			{
 				itemIndex,
 				description:

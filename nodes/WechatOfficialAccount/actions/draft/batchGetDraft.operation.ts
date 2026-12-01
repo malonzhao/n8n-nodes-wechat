@@ -25,7 +25,7 @@ const properties: INodeProperties[] = [
 		'开启后从第一篇草稿开始按「数量(count)」逐页获取，每篇草稿输出为一个 item；关闭时只请求一页并原样输出响应',
 	),
 	hideWhenReturnAll({
-		displayName: '开始位置(offset)',
+		displayName: '起始位置(offset)',
 		name: 'offset',
 		type: 'number',
 		typeOptions: { minValue: 0 },

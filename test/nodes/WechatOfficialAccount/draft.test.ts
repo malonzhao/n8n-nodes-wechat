@@ -212,7 +212,7 @@ describe('公众号 v2 草稿管理：更新草稿的文章结构', () => {
 
 		expect(error).toBeInstanceOf(NodeOperationError);
 		expect(error.message).toBe(
-			'「更新草稿」每次只能更新一篇文章，图文素材集合(articles) 中填写了 2 篇',
+			'「更新草稿」每次只能更新一篇文章，「图文素材集合(articles)」中填写了 2 篇',
 		);
 		expect(error.context.itemIndex).toBe(0);
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
@@ -237,7 +237,7 @@ describe('公众号 v2 草稿管理：更新草稿的文章结构', () => {
 		const error = await run(ctx).catch((e) => e);
 
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('更新草稿时没有填写图文素材集合(articles)');
+		expect(error.message).toBe('更新草稿时没有填写「图文素材集合(articles)」');
 		expect(error.description).toBe('请在「图文素材集合(articles)」中添加一篇要更新的文章');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
@@ -480,7 +480,7 @@ describe('公众号 v2 草稿管理：新增与更新草稿的逐项执行与报
 			{ json: { errcode: 0, errmsg: 'ok' }, pairedItem: { item: 0 } },
 			{
 				json: {
-					error: '「更新草稿」每次只能更新一篇文章，图文素材集合(articles) 中填写了 2 篇',
+					error: '「更新草稿」每次只能更新一篇文章，「图文素材集合(articles)」中填写了 2 篇',
 					description:
 						'请只保留一篇文章，并用「文章位置(index)」指定要更新的位置；需要更新多篇时，请为每篇文章各执行一次',
 				},

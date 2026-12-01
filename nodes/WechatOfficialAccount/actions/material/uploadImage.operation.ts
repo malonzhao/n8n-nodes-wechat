@@ -4,7 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '上传图文消息图片',
 	value: 'uploadImage',
 	action: '上传图文消息图片',
-	description: '仅支持 jpg、png 格式且小于 1MB，返回的 URL 用于草稿正文，不占用素材库的数量上限',
+	description: '仅支持 jpg、png 格式且小于 1MB，返回的链接用于草稿正文，不占用素材库的数量上限',
 	routing: {
 		request: {
 			method: 'POST',

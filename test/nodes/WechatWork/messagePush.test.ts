@@ -194,7 +194,7 @@ describe('消息推送：图文与模板卡片', () => {
 			msgtype: 'template_card',
 			template_card: value,
 		});
-		await expect(execute()).rejects.toThrow('模板卡片内容(template_card) 不是合法 JSON');
+		await expect(execute()).rejects.toThrow('「模板卡片内容(template_card)」不是合法 JSON');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });

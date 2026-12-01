@@ -166,17 +166,17 @@ describe('公众号 v2 留言管理：数值字段转为数值', () => {
 		const error = await run(ctx).catch((e) => e);
 
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe(`${label}(user_comment_id) 必须是整数：abc`);
+		expect(error.message).toBe(`「${label}(user_comment_id)」必须是整数：abc`);
 		expect(error.description).toBeTruthy();
 		expect(error.context.itemIndex).toBe(0);
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 
 	it.each([
-		['msg_data_id', '1.5', '消息数据ID(msg_data_id) 必须是整数：1.5'],
-		['index', 1.5, '图文索引(index) 必须是整数：1.5'],
-		['begin', '1e3', '起始位置(begin) 必须是整数：1e3'],
-		['count', '十', '获取数目(count) 必须是整数：十'],
+		['msg_data_id', '1.5', '「消息数据ID(msg_data_id)」必须是整数：1.5'],
+		['index', 1.5, '「图文索引(index)」必须是整数：1.5'],
+		['begin', '1e3', '「起始位置(begin)」必须是整数：1e3'],
+		['count', '十', '「获取数目(count)」必须是整数：十'],
 	])('获取文章留言列表的 %s 为 %s 时在本地报错，且没有发出请求', async (field, value, message) => {
 		const httpRequestWithAuthentication = respond({ errcode: 0 });
 		const { ctx } = createOfficialAccountContext({
@@ -327,7 +327,7 @@ describe('公众号 v2 留言管理：逐项执行与报错', () => {
 			{ item: 1 },
 			{ item: 2 },
 		]);
-		expect(output[1].json.error).toBe('消息数据ID(msg_data_id) 必须是整数：bad');
+		expect(output[1].json.error).toBe('「消息数据ID(msg_data_id)」必须是整数：bad');
 		expect(output[2].json).toEqual({ errcode: 0, errmsg: 'ok', n: 3 });
 	});
 
@@ -378,7 +378,7 @@ describe('公众号共用的 toInteger', () => {
 				}
 			})();
 			expect(error).toBeInstanceOf(NodeOperationError);
-			expect(error.message).toBe(`留言ID(user_comment_id) 必须是整数：${String(value)}`);
+			expect(error.message).toBe(`「留言ID(user_comment_id)」必须是整数：${String(value)}`);
 			expect(error.context.itemIndex).toBe(3);
 			expect(error.description).toBeTruthy();
 		},

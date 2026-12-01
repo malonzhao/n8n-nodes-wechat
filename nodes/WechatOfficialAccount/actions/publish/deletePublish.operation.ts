@@ -85,7 +85,7 @@ export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
 	if (index === undefined || index < 1) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			`删除范围为「指定文章」时，文章位置(index) 必须不小于 1：${String(body.index ?? '')}`,
+			`删除范围为「指定文章」时，「文章位置(index)」必须不小于 1：${String(body.index ?? '')}`,
 			{
 				itemIndex,
 				description:

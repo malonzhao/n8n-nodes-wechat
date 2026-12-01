@@ -21,7 +21,7 @@ const properties: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		required: true,
-		hint: '「上传临时素材」返回的 media_id，上传 3 天后失效；也可填写用户发来的图片、语音、视频消息中的 MediaId',
+		hint: '「上传临时素材」返回的 media_id，上传 3 天后失效；也可填写 Trigger 输出中的 mediaid（用户发来的图片、语音、视频消息）',
 	},
 ];
 

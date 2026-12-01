@@ -12,7 +12,7 @@ export const option: INodePropertyOptions = {
 	name: '删除留言',
 	value: 'deleteComment',
 	action: '删除留言',
-	description: '留言ID 需先通过「获取文章留言列表」获得',
+	description: '「留言ID(user_comment_id)」需先通过「获取文章留言列表」获得',
 	routing: {
 		request: {
 			method: 'POST',

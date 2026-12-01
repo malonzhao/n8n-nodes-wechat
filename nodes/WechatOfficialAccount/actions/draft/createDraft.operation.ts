@@ -96,7 +96,7 @@ const properties: INodeProperties[] = [
 						default: '',
 						required: true,
 						displayOptions: { show: { article_type: ['news', 'newspic'] } },
-						hint: '支持 HTML 标签，必须少于 2 万字符且小于 1MB，JS 会被去除；正文中的图片须使用「上传图文消息图片」返回的 URL，外部图片链接会被过滤；图片消息只支持纯文本和商品等特殊标签，商品不超过 50 个',
+						hint: '支持 HTML 标签，必须少于 2 万字符且小于 1MB，JS 会被去除；正文中的图片须使用「上传图文消息图片」返回的链接，外部图片链接会被过滤；图片消息只支持纯文本和商品等特殊标签，商品不超过 50 个',
 					},
 					{
 						displayName: '原文地址(content_source_url)',
