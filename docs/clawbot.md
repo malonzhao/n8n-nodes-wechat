@@ -4,11 +4,24 @@ Wechat ClawBot 节点的参数、输出与限制。项目介绍与功能概览�
 
 ClawBot 是微信面向个人用户的插件：用个人微信扫码绑定后，可以在微信私聊中与自己部署的服务对话。本包通过腾讯的 iLink Bot 协议（`https://ilinkai.weixin.qq.com`）接入，协议依据是官方插件 `@tencent-weixin/openclaw-weixin` 2.4.10 的源码与协议文档。
 
+- [快速上手](#快速上手)
 - [凭证](#凭证)
 - [扫码绑定](#扫码绑定)
 - [接收消息](#接收消息)
 - [发送消息](#发送消息)
 - [限制与已知问题](#限制与已知问题)
+
+## 快速上手
+
+按以下步骤，在个人微信里与 n8n 中的 AI Agent 对话。每一步的参数与排查见对应章节。
+
+1. **安装**：按 README 的[安装](../README.md#安装)步骤安装 `n8n-nodes-wechat`，节点列表中会出现 Wechat ClawBot 与 Wechat ClawBot Trigger。
+2. **扫码绑定**：新建一个手动工作流，用 Wechat ClawBot 节点「登录」资源中的「获取登录二维码」与「查询扫码状态」，用个人微信扫码并确认，直到输出 `status` 为 `confirmed`。见[扫码绑定](#扫码绑定)。
+3. **新建凭证**：把 `confirmed` 输出中的 `bot_token`、`baseurl`、`ilink_user_id` 填入 Wechat ClawBot API 凭证，点击「测试」通过后，删除扫码的那次执行记录。见[凭证](#凭证)。
+4. **搭建对话工作流**：按 `Wechat ClawBot Trigger → 设置输入状态 → AI Agent → 发送文本消息` 连接节点，AI Agent 的提示词引用 `{{ $json.item_list[0].text_item?.text ?? $json.item_list[0].voice_item?.text }}`，「发送文本消息」的「文本内容(text)」引用 AI Agent 的输出，接收方与上下文令牌都留空，然后激活工作流。Trigger 主动拉取消息，不需要公网地址或 Webhook URL。见[接收消息](#接收消息)与[发送消息](#发送消息)。
+5. **主动发送（可选）**：在同一个工作流中加入定时触发器，后接「发送文本消息」，接收方与上下文令牌同样留空。用户需要在绑定后给 ClawBot 发过消息，否则消息可能不会送达。见[接收方与上下文令牌](#接收方与上下文令牌)。
+
+上手前请先了解：同一个微信号同一时间只能绑定一个宿主，为 n8n 扫码会使 OpenClaw 等其他宿主的绑定失效；一个凭证只配一个 Trigger；令牌失效时需要重新扫码并更新凭证。详见[一个凭证只配一个 Trigger](#一个凭证只配一个-trigger)、[令牌失效](#令牌失效)与[限制与已知问题](#限制与已知问题)。
 
 ## 凭证
 

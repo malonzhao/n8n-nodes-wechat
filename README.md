@@ -104,7 +104,7 @@ Wechat ClawBot Trigger 不需要 Webhook URL，激活后由 n8n 主动以长轮�
 
 ### ClawBot 的回复与主动发送
 
-Wechat ClawBot 的「消息」资源中，接收方与上下文令牌都可以留空：放在 Wechat ClawBot Trigger 下游时，自动回复触发本次执行的那条消息；由定时触发器等其他方式触发时，发给凭证中的扫码用户，并使用同一工作流中 Trigger 缓存的上下文令牌。绑定后用户还没有给 ClawBot 发过消息时，主动发送的接口可能返回成功但消息不会送达，详见 [ClawBot 文档](docs/clawbot.md)。
+Wechat ClawBot 的「消息」资源中，接收方与上下文令牌都可以留空：放在 Wechat ClawBot Trigger 下游时，自动回复触发本次执行的那条消息；由定时触发器等其他方式触发时，发给凭证中的扫码用户，并使用同一工作流中 Trigger 缓存的上下文令牌。绑定后用户还没有给 ClawBot 发过消息时，主动发送的接口可能返回成功但消息不会送达，详见 [ClawBot 文档](docs/clawbot.md)。首次接入的完整步骤见 ClawBot 文档的[快速上手](docs/clawbot.md#快速上手)。
 
 ### 立即返回与被动回复
 
