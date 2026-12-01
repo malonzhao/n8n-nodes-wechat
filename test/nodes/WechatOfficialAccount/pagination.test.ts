@@ -597,7 +597,7 @@ describe('公众号返回全部：表单', () => {
 		},
 	);
 
-	it('获取关注用户列表的提示说明每页 1 万条且粉丝多时会输出同等数量的 item', () => {
+	it('获取关注用户列表的提示说明每页 1 万条且关注用户多时会输出同等数量的 item', () => {
 		const [returnAll] = findProperties('user', 'getFans', 'returnAll');
 		expect(returnAll.hint).toContain('1 万');
 		expect(returnAll.hint).toContain('同等数量的 item');

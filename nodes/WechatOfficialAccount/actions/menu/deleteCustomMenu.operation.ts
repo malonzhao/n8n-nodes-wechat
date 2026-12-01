@@ -4,6 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '删除自定义菜单',
 	value: 'deleteCustomMenu',
 	action: '删除自定义菜单',
+	description: '同时删除默认菜单与全部个性化菜单；未认证的订阅号不可用',
 	routing: {
 		request: {
 			method: 'GET',

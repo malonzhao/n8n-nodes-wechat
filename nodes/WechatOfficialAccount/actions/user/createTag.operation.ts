@@ -4,6 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '创建标签',
 	value: 'createTag',
 	action: '创建标签',
+	description: '仅已认证的公众号可用，一个公众号最多创建 100 个标签',
 	routing: {
 		request: {
 			method: 'POST',
@@ -17,16 +18,16 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '标签信息',
+		displayName: '标签信息(tag)',
 		name: 'tag',
 		type: 'collection',
 		default: { name: '' },
 		options: [
 			{
-				displayName: '标签名',
+				displayName: '标签名(name)',
 				name: 'name',
 				type: 'string',
-				hint: '注意：名称应在30个字符以内',
+				hint: '30 个字符以内',
 				default: '',
 			},
 		],

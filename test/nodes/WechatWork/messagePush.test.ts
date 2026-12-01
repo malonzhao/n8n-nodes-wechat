@@ -194,7 +194,7 @@ describe('消息推送：图文与模板卡片', () => {
 			msgtype: 'template_card',
 			template_card: value,
 		});
-		await expect(execute()).rejects.toThrow('模板卡片内容不是合法 JSON');
+		await expect(execute()).rejects.toThrow('「模板卡片内容(template_card)」不是合法 JSON');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });
@@ -313,7 +313,7 @@ describe('消息推送：key 无效', () => {
 		const error = await execute().catch((e) => e);
 		expect(error.message).toMatch(/93000.*invalid webhook url/);
 		expect(error.description).toBe(
-			'key 无效：请填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID、Secret、Token 或 EncodingAESKey；如果 key 无误，请确认该消息推送没有被移出群聊或停用',
+			'key 无效：请在凭证的「消息推送Key(key)」中填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID、Secret、Token 或 EncodingAESKey；如果 key 无误，请确认该消息推送没有被移出群聊或停用',
 		);
 	});
 });

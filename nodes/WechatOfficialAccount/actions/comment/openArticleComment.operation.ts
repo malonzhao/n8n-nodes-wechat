@@ -9,9 +9,10 @@ import { toIntegerFields } from '../../GenericFunctions';
 import { RequestBuilder } from '../../WechatOfficialAccount.type';
 
 export const option: INodePropertyOptions = {
-	name: '打开已群发文章评论',
+	name: '打开文章留言',
 	value: 'openArticleComment',
-	action: '打开已群发文章评论',
+	action: '打开文章留言',
+	description: '仅适用于已群发的文章，公众号需具备留言功能权限',
 	routing: {
 		request: {
 			method: 'POST',
@@ -26,19 +27,19 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '消息数据ID',
+		displayName: '消息数据ID(msg_data_id)',
 		name: 'msg_data_id',
 		type: 'string',
 		required: true,
 		default: '',
-		hint: '注意：是群发返回的msg_data_id',
+		hint: '群发消息接口返回的 msg_data_id',
 	},
 	{
-		displayName: '图文索引',
+		displayName: '图文索引(index)',
 		name: 'index',
 		type: 'number',
 		default: 0,
-		hint: '注意：多图文时，用来指定第几篇图文，从0开始，不带默认操作该msg_data_id的第一篇图文',
+		hint: '多图文消息中要操作的文章序号，从 0 开始，0 表示第一篇',
 	},
 ];
 

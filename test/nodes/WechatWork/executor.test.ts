@@ -564,7 +564,9 @@ describe('getErrcodeHint：48002 按资源区分', () => {
 			resource: 'customer',
 		});
 		const generic = getErrcodeHint(48002, { credentialType: 'wechatWorkApi', resource: 'generic' });
-		expect(customer).toContain('客户联系接口需使用「客户联系」Secret');
+		expect(customer).toContain(
+			'客户联系接口需在凭证的「应用Secret(corpsecret)」中填写「客户联系」Secret',
+		);
 		expect(customer).not.toContain('有权调用该接口');
 		expect(customer).not.toContain('通讯录');
 		expect(generic).toContain('有权调用该接口');

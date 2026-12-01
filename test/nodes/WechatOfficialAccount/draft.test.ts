@@ -41,11 +41,11 @@ describe('公众号草稿管理：删除草稿的请求方式（v1 与 v2 共用
 });
 
 describe('公众号草稿管理：必填字段（v1 与 v2 共用）', () => {
-	it('更新草稿的媒体ID 为必填', () => {
+	it('更新草稿的媒体文件ID 为必填', () => {
 		expect(findProperty('draft', 'updateDraft', 'media_id').required).toBe(true);
 	});
 
-	it('新增草稿中图文消息的封面媒体ID 为必填，且只在图文消息下显示', () => {
+	it('新增草稿中图文消息的封面媒体文件ID 为必填，且只在图文消息下显示', () => {
 		const articles = findProperty('draft', 'createDraft', 'articles');
 		const thumb = findNestedProperty(articles, 'thumb_media_id');
 		expect(thumb).toMatchObject({
@@ -69,7 +69,7 @@ describe('公众号草稿管理：删除孤立的 getProductionDom', () => {
 });
 
 describe('公众号 v2 草稿管理：逐项执行与报错', () => {
-	it('删除草稿时 2 个 item 按各自的媒体ID 逐项请求，输出带 pairedItem', async () => {
+	it('删除草稿时 2 个 item 按各自的媒体文件ID 逐项请求，输出带 pairedItem', async () => {
 		const httpRequestWithAuthentication = respond(
 			{ errcode: 0, errmsg: 'ok', n: 1 },
 			{ errcode: 0, errmsg: 'ok', n: 2 },
@@ -212,7 +212,7 @@ describe('公众号 v2 草稿管理：更新草稿的文章结构', () => {
 
 		expect(error).toBeInstanceOf(NodeOperationError);
 		expect(error.message).toBe(
-			'「更新草稿」每次只能更新一篇文章，图文素材集合(articles) 中填写了 2 篇',
+			'「更新草稿」每次只能更新一篇文章，「图文素材集合(articles)」中填写了 2 篇',
 		);
 		expect(error.context.itemIndex).toBe(0);
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
@@ -237,7 +237,7 @@ describe('公众号 v2 草稿管理：更新草稿的文章结构', () => {
 		const error = await run(ctx).catch((e) => e);
 
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('更新草稿时没有填写图文素材集合(articles)');
+		expect(error.message).toBe('更新草稿时没有填写「图文素材集合(articles)」');
 		expect(error.description).toBe('请在「图文素材集合(articles)」中添加一篇要更新的文章');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
@@ -480,7 +480,7 @@ describe('公众号 v2 草稿管理：新增与更新草稿的逐项执行与报
 			{ json: { errcode: 0, errmsg: 'ok' }, pairedItem: { item: 0 } },
 			{
 				json: {
-					error: '「更新草稿」每次只能更新一篇文章，图文素材集合(articles) 中填写了 2 篇',
+					error: '「更新草稿」每次只能更新一篇文章，「图文素材集合(articles)」中填写了 2 篇',
 					description:
 						'请只保留一篇文章，并用「文章位置(index)」指定要更新的位置；需要更新多篇时，请为每篇文章各执行一次',
 				},

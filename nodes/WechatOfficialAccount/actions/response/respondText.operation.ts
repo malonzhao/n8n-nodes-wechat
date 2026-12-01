@@ -11,23 +11,25 @@ export const option: INodePropertyOptions = {
 	name: '回复文本消息',
 	value: 'respondText',
 	action: '回复文本消息',
+	description:
+		'须在 5 秒内应答上游 Wechat OfficialAccount Trigger 收到的这次消息，v2 Trigger 的「响应方式」需设为「被动回复」',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '接收方账号(ToUserName)',
+		displayName: '接收方(ToUserName)',
 		name: 'ToUserName',
 		type: 'string',
 		default: '={{$json.fromusername}}',
-		description: '用户OpenID',
+		hint: '用户的 OpenID，默认取 Trigger 输出中的 fromusername',
 		required: true,
 	},
 	{
-		displayName: '开发者微信号(FromUserName)',
+		displayName: '发送方(FromUserName)',
 		name: 'FromUserName',
 		type: 'string',
 		default: '={{$json.tousername}}',
-		description: '公众号原始ID',
+		hint: '公众号的原始 ID，默认取 Trigger 输出中的 tousername',
 		required: true,
 	},
 	{
@@ -45,11 +47,11 @@ const properties: INodeProperties[] = [
 		required: true,
 	},
 	{
-		displayName: '文本信息(Text)',
+		displayName: '文本内容(Content)',
 		name: 'Content',
 		type: 'string',
 		default: '',
-		description: '支持内容换行展示',
+		hint: '回复给用户的文字，支持换行',
 	},
 ];
 

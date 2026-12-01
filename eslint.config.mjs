@@ -12,6 +12,12 @@ export default defineConfig(
 		},
 	},
 	{
+		files: ['nodes/**/*.ts'],
+		rules: {
+			'n8n-nodes-base/node-param-display-name-miscased': 'off',
+		},
+	},
+	{
 		files: ['nodes/**/*Trigger.node.ts'],
 		rules: {
 			'@n8n/community-nodes/webhook-lifecycle-complete': 'off',

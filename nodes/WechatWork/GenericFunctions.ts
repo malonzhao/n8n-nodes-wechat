@@ -47,7 +47,7 @@ export const TOKEN_INVALID_ERRCODES = [40014, 42001];
 export const ERRCODE_HINTS: ErrcodeHints = {
 	93000: {
 		credentialType: MESSAGE_PUSH_CREDENTIAL,
-		hint: 'key 无效：请填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID、Secret、Token 或 EncodingAESKey；如果 key 无误，请确认该消息推送没有被移出群聊或停用',
+		hint: 'key 无效：请在凭证的「消息推送Key(key)」中填写内部群聊「消息推送」Webhook 地址中 key= 后面的 36 位字符，不要填写智能机器人的 BotID、Secret、Token 或 EncodingAESKey；如果 key 无误，请确认该消息推送没有被移出群聊或停用',
 	},
 	45009: {
 		credentialType: MESSAGE_PUSH_CREDENTIAL,
@@ -56,11 +56,11 @@ export const ERRCODE_HINTS: ErrcodeHints = {
 	48002: [
 		{
 			resource: 'customer',
-			hint: '接口无权限调用：客户联系接口需使用「客户联系」Secret，或在企业微信后台把该自建应用配置为客户联系的可调用应用',
+			hint: '接口无权限调用：客户联系接口需在凭证的「应用Secret(corpsecret)」中填写「客户联系」Secret，或在企业微信后台把该自建应用配置为客户联系的可调用应用',
 		},
 		{
 			resource: 'generic',
-			hint: '接口无权限调用：请确认凭证中的 Secret 有权调用该接口，例如通讯录接口需使用「通讯录同步」Secret，客户联系接口需使用「客户联系」Secret 或把自建应用设为可调用应用；部分接口还需要在管理后台为应用授权',
+			hint: '接口无权限调用：请确认凭证「应用Secret(corpsecret)」中填写的 Secret 有权调用该接口，例如通讯录接口需使用「通讯录同步」Secret，客户联系接口需使用「客户联系」Secret 或把自建应用设为可调用应用；部分接口还需要在管理后台为应用授权',
 		},
 	],
 	60020: {

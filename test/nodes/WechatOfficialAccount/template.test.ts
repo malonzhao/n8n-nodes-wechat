@@ -100,13 +100,13 @@ describe('公众号 v2 发送模板消息：模板内容', () => {
 		});
 	});
 
-	it('内容不是合法 JSON 时在本地报错，说明「模板内容」不是合法的 JSON 对象，且未发请求', async () => {
+	it('内容不是合法 JSON 时在本地报错，说明「模板内容(data)」不是合法的 JSON 对象，且未发请求', async () => {
 		const { httpRequestWithAuthentication, execute } = run({ parameters: { data: '{thing1:' } });
 
 		const error = await execute().catch((e) => e);
 
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('「模板内容」不是合法的 JSON 对象');
+		expect(error.message).toBe('「模板内容(data)」不是合法的 JSON 对象');
 		expect(error.description).toContain('解析错误');
 		expect(error.description).toContain('格式示例');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
@@ -124,7 +124,7 @@ describe('公众号 v2 发送模板消息：模板内容', () => {
 		const error = await execute().catch((e) => e);
 
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('「模板内容」需要是 JSON 对象');
+		expect(error.message).toBe('「模板内容(data)」需要是 JSON 对象');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 

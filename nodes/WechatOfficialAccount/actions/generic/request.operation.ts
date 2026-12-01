@@ -52,7 +52,7 @@ const properties: INodeProperties[] = [
 		default: '',
 		required: true,
 		placeholder: '/cgi-bin/ticket/getticket',
-		hint: '以 / 开头，相对于凭证中的接口基础地址；access_token 由节点自动附加',
+		hint: '以 / 开头，拼接在 https://api.weixin.qq.com 之后；access_token 由节点自动附加',
 	},
 	{
 		displayName: '查询参数',

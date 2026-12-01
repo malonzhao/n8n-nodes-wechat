@@ -4,6 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '获取标签',
 	value: 'getTags',
 	action: '获取标签',
+	description: '仅已认证的公众号可用，返回已创建的全部标签及每个标签下的用户数',
 	routing: {
 		request: {
 			method: 'GET',

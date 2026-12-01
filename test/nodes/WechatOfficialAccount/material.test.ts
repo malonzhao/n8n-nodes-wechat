@@ -10,7 +10,7 @@ import {
 } from '../../helpers/officialAccount';
 
 describe('公众号素材管理：临时素材的上传类型（v1 与 v2 共用）', () => {
-	it('类型选项包含图片、语音、视频与缩略图(Thumb)，news 选项保留且 hint 注明接口不支持', () => {
+	it('类型选项包含图片、语音、视频与缩略图，news 选项保留且 hint 注明接口不支持图文', () => {
 		const type = findProperty('material', 'uploadTempMedia', 'type');
 		const options = type.options as INodePropertyOptions[];
 		expect(options.map((option) => option.value)).toEqual([
@@ -20,9 +20,9 @@ describe('公众号素材管理：临时素材的上传类型（v1 与 v2 共用
 			'thumb',
 			'news',
 		]);
-		expect(options).toContainEqual({ name: '缩略图(Thumb)', value: 'thumb' });
+		expect(options).toContainEqual(expect.objectContaining({ name: '缩略图', value: 'thumb' }));
 		expect(type.default).toBe('image');
-		expect(type.hint).toContain('不支持图文(news)');
+		expect(type.hint).toContain('临时素材接口不支持图文');
 	});
 
 	it.each([1, 2])(
@@ -60,17 +60,17 @@ describe('公众号素材管理：临时素材的上传类型（v1 与 v2 共用
 	);
 });
 
-/** 按媒体ID 操作素材的 4 个操作。 */
+/** 按媒体文件ID 操作素材的 4 个操作。 */
 const MEDIA_ID_OPERATIONS = ['getMaterial', 'deleteMaterial', 'getMedia', 'getHDVoice'];
 
 describe('公众号素材管理：必填字段（v1 与 v2 共用）', () => {
-	it.each(MEDIA_ID_OPERATIONS)('%s 的媒体ID 为必填', (operation) => {
+	it.each(MEDIA_ID_OPERATIONS)('%s 的媒体文件ID 为必填', (operation) => {
 		expect(findProperty('material', operation, 'media_id').required).toBe(true);
 	});
 });
 
 describe('公众号 v2 素材管理：逐项执行与报错', () => {
-	it('删除永久素材时 2 个 item 按各自的媒体ID 逐项请求，输出带 pairedItem', async () => {
+	it('删除永久素材时 2 个 item 按各自的媒体文件ID 逐项请求，输出带 pairedItem', async () => {
 		const httpRequestWithAuthentication = respond(
 			{ errcode: 0, errmsg: 'ok', n: 1 },
 			{ errcode: 0, errmsg: 'ok', n: 2 },

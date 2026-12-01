@@ -4,7 +4,8 @@ export const option: INodePropertyOptions = {
 	name: '获取临时素材',
 	value: 'getTempMedia',
 	action: '获取临时素材',
-	description: '按 media_id 下载临时素材，输出到二进制字段 data',
+	description:
+		'下载的文件输出到二进制字段 data，「媒体文件ID(media_id)」无效或过期时按接口错误报错',
 	routing: {
 		request: {
 			method: 'GET',
@@ -16,12 +17,12 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '媒体文件ID',
+		displayName: '媒体文件ID(media_id)',
 		name: 'media_id',
 		type: 'string',
 		default: '',
 		required: true,
-		hint: '通过「上传临时素材」或回调消息获得的 media_id，有效期 3 天；下载的文件输出到二进制字段 "data"',
+		hint: '「上传临时素材」返回的 media_id，或 Trigger 输出中的 mediaid，3 天内有效',
 	},
 ];
 

@@ -343,17 +343,17 @@ describe('公众号 v2 被动回复：前置条件', () => {
 					],
 				},
 			),
-			'上游 Trigger Wechat OfficialAccount Trigger 的 EncodingAESKey 无效',
+			'上游 Trigger Wechat OfficialAccount Trigger 的「消息加解密密钥(EncodingAESKey)」无效',
 		);
 		expect((error as unknown as { description: string }).description).toContain(
 			'消息加解密密钥(EncodingAESKey)',
 		);
 	});
 
-	it('接收方账号(ToUserName)为空时报错', async () => {
+	it('接收方(ToUserName)为空时报错', async () => {
 		await expectRejection(
 			run('respondText', { Content: 'x', ToUserName: '' }),
-			'接收方账号(ToUserName)与开发者微信号(FromUserName)不能为空',
+			'「接收方(ToUserName)」与「发送方(FromUserName)」不能为空',
 		);
 	});
 });

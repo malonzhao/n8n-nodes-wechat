@@ -661,9 +661,9 @@ export const parseGenericPath = (
 ): { url: string; qs: IDataObject } => {
 	const path = String(ctx.getNodeParameter('path', itemIndex, '')).trim();
 	if (!isRelativePath(path)) {
-		throw new NodeOperationError(ctx.getNode(), '接口路径需以 / 开头，且不能是完整地址', {
+		throw new NodeOperationError(ctx.getNode(), '「接口路径」需以 / 开头，且不能是完整地址', {
 			itemIndex,
-			description: `例如 ${examplePath}，节点会把它拼接到凭证中的接口基础地址之后`,
+			description: `例如 ${examplePath}，节点会把它拼接到接口域名之后（公众号为 https://api.weixin.qq.com，企业微信为 https://qyapi.weixin.qq.com）`,
 		});
 	}
 	const separator = path.indexOf('?');
@@ -699,7 +699,7 @@ export const assertNoAccessToken = (
 	if (Object.keys(qs).some((key) => key.toLowerCase() === 'access_token')) {
 		throw new NodeOperationError(ctx.getNode(), '不需要填写 access_token', {
 			itemIndex,
-			description: 'access_token 由节点根据凭证自动附加，请从接口路径与查询参数中删除',
+			description: 'access_token 由节点根据凭证自动附加，请从「接口路径」与「查询参数」中删除',
 		});
 	}
 };
@@ -712,14 +712,14 @@ export const readGenericJsonBody = (ctx: IExecuteFunctions, itemIndex: number): 
 		try {
 			body = jsonParse(raw);
 		} catch (error) {
-			throw new NodeOperationError(ctx.getNode(), '请求体不是合法的 JSON 对象', {
+			throw new NodeOperationError(ctx.getNode(), '「JSON 请求体」不是合法的 JSON 对象', {
 				itemIndex,
 				description: error.message,
 			});
 		}
 	}
 	if (!isPlainObject(body)) {
-		throw new NodeOperationError(ctx.getNode(), '请求体需要是 JSON 对象', { itemIndex });
+		throw new NodeOperationError(ctx.getNode(), '「JSON 请求体」需要是 JSON 对象', { itemIndex });
 	}
 	return body as IDataObject;
 };

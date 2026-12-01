@@ -4,7 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '撤回应用消息',
 	value: 'recallAppMessage',
 	action: '撤回应用消息',
-	description: '按 msgid 撤回 24 小时内发送的应用消息',
+	description: '只能撤回 24 小时内发送的应用消息，微信插件端收到的消息不会被撤回',
 	routing: {
 		request: {
 			method: 'POST',
@@ -16,7 +16,7 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '消息ID(MsgId)',
+		displayName: '消息ID(msgid)',
 		name: 'msgid',
 		type: 'string',
 		default: '',

@@ -4,6 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '查询自定义菜单状态',
 	value: 'getCustomMenuInfo',
 	action: '查询自定义菜单状态',
+	description: '可查询通过接口或公众平台官网设置的当前菜单及菜单是否开启，未认证的账号也可调用',
 	routing: {
 		request: {
 			method: 'GET',

@@ -4,7 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '获取客户列表',
 	value: 'getCustomerList',
 	action: '获取客户列表',
-	description: '按成员 UserID 获取该成员添加的全部客户 external_userid',
+	description: '返回该成员添加的全部客户的 external_userid，只能查询应用可见范围内的成员',
 	routing: {
 		request: {
 			method: 'GET',
@@ -16,12 +16,12 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '成员 UserID',
+		displayName: '成员UserID(userid)',
 		name: 'userid',
 		type: 'string',
 		default: '',
 		required: true,
-		hint: '需是已配置客户联系功能的成员',
+		hint: '须是已配置客户联系功能的成员，可通过「获取配置了客户联系功能的成员列表」获得',
 	},
 ];
 

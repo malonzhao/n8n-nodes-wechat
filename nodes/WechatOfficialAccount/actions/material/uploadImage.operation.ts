@@ -1,9 +1,10 @@
 import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
 
 export const option: INodePropertyOptions = {
-	name: '上传图文消息图片(uploadImage)',
+	name: '上传图文消息图片',
 	value: 'uploadImage',
 	action: '上传图文消息图片',
+	description: '仅支持 jpg、png 格式且小于 1MB，返回的链接用于草稿正文，不占用素材库的数量上限',
 	routing: {
 		request: {
 			method: 'POST',
@@ -15,12 +16,12 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '媒体文件(Media)',
+		displayName: '二进制字段',
 		name: 'mediaBINARY_PROPERTY_NAME',
 		type: 'string',
 		default: 'data',
 		required: true,
-		hint: '注意：填入左侧输入面板含有二进制文件字段名称，默认为 "data"',
+		hint: '输入 item 中存放要上传文件的二进制字段名，默认为 data',
 	},
 ];
 

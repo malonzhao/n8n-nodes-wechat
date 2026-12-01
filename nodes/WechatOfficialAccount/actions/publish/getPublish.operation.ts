@@ -11,6 +11,7 @@ export const option: INodePropertyOptions = {
 	name: '查询发布状态',
 	value: 'getPublish',
 	action: '查询发布状态',
+	description: '查询「发布草稿」提交的发布任务，发布成功时返回 article_id',
 	routing: {
 		request: {
 			method: 'POST',
@@ -21,7 +22,14 @@ export const option: INodePropertyOptions = {
 };
 
 const properties: INodeProperties[] = [
-	{ displayName: '发布任务ID', name: 'publish_id', type: 'number', default: '', required: true },
+	{
+		displayName: '发布任务ID(publish_id)',
+		name: 'publish_id',
+		type: 'number',
+		default: '',
+		required: true,
+		hint: '「发布草稿」返回的 publish_id',
+	},
 ];
 
 export const description: INodeProperties[] = updateDisplayOptions(

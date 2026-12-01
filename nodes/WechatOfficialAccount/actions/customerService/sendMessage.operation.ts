@@ -13,6 +13,7 @@ export const option: INodePropertyOptions = {
 	name: '发送客服消息',
 	value: 'sendMessage',
 	action: '发送客服消息',
+	description: '仅已认证的公众号可用，只能在用户最近一次互动后的 48 小时内发送',
 	routing: {
 		request: {
 			method: 'POST',
@@ -39,29 +40,30 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '客服信息',
+		displayName: '客服信息(customservice)',
 		name: 'customservice',
 		type: 'collection',
 		default: { kf_account: '' },
 		options: [
 			{
-				displayName: '客服账号',
+				displayName: '客服账号(kf_account)',
 				name: 'kf_account',
 				type: 'string',
-				hint: '注意：是完整客服账号，格式为：账号前缀@公众号微信号，例：test1@test',
+				hint: '需要以指定客服账号发送时填写，格式为 账号前缀@公众号微信号，例如 test1@test',
 				default: '',
 			},
 		],
 	},
 	{
-		displayName: '用户OpenID',
+		displayName: '用户OpenID(touser)',
 		name: 'touser',
 		type: 'string',
 		required: true,
 		default: '',
+		hint: '用户在本公众号下的 OpenID，例如 Trigger 输出中的 fromusername',
 	},
 	{
-		displayName: '消息类型',
+		displayName: '消息类型(msgtype)',
 		name: 'msgtype',
 		type: 'options',
 		required: true,
@@ -76,113 +78,200 @@ const properties: INodeProperties[] = [
 			{ name: '图文消息(跳转到外链)', value: 'news' },
 			{ name: '图文消息(跳转到图文消息页面)', value: 'mpnewsarticle' },
 			{ name: '菜单消息', value: 'msgmenu' },
-			{ name: '卡券信息', value: 'wxcard' },
+			{ name: '卡券消息', value: 'wxcard' },
 			{ name: '小程序消息', value: 'miniprogrampage' },
 		],
 	},
 	{
-		displayName: '文本消息',
+		displayName: '文本消息(text)',
 		name: 'text',
 		type: 'collection',
 		default: { content: '' },
-		options: [{ displayName: '内容', name: 'content', type: 'string', default: '' }],
+		options: [{ displayName: '内容(content)', name: 'content', type: 'string', default: '' }],
 		displayOptions: { show: { msgtype: ['text'] } },
 	},
 	{
-		displayName: '图片消息',
+		displayName: '图片消息(image)',
 		name: 'image',
 		type: 'collection',
 		default: { media_id: '' },
-		options: [{ displayName: '媒体ID', name: 'media_id', type: 'string', default: '' }],
+		options: [
+			{
+				displayName: '媒体文件ID(media_id)',
+				name: 'media_id',
+				type: 'string',
+				default: '',
+				hint: '在「素材管理」中上传图片后返回的 media_id',
+			},
+		],
 		displayOptions: { show: { msgtype: ['image'] } },
 	},
 	{
-		displayName: '语音消息',
+		displayName: '语音消息(voice)',
 		name: 'voice',
 		type: 'collection',
 		default: { media_id: '' },
-		options: [{ displayName: '媒体ID', name: 'media_id', type: 'string', default: '' }],
+		options: [
+			{
+				displayName: '媒体文件ID(media_id)',
+				name: 'media_id',
+				type: 'string',
+				default: '',
+				hint: '在「素材管理」中上传语音后返回的 media_id',
+			},
+		],
 		displayOptions: { show: { msgtype: ['voice'] } },
 	},
 	{
-		displayName: '视频消息',
+		displayName: '视频消息(video)',
 		name: 'video',
 		type: 'collection',
 		default: { media_id: '', thumb_media_id: '', title: '', description: '' },
 		options: [
-			{ displayName: '媒体ID', name: 'media_id', type: 'string', default: '' },
-			{ displayName: '缩略图媒体ID', name: 'thumb_media_id', type: 'string', default: '' },
-			{ displayName: '标题', name: 'title', type: 'string', default: '' },
-			{ displayName: '描述', name: 'description', type: 'string', default: '' },
+			{
+				displayName: '媒体文件ID(media_id)',
+				name: 'media_id',
+				type: 'string',
+				default: '',
+				hint: '在「素材管理」中上传视频后返回的 media_id',
+			},
+			{
+				displayName: '缩略图媒体文件ID(thumb_media_id)',
+				name: 'thumb_media_id',
+				type: 'string',
+				default: '',
+				hint: '在「素材管理」中上传缩略图后返回的 media_id',
+			},
+			{ displayName: '标题(title)', name: 'title', type: 'string', default: '' },
+			{ displayName: '描述(description)', name: 'description', type: 'string', default: '' },
 		],
 		displayOptions: { show: { msgtype: ['video'] } },
 	},
 	{
-		displayName: '音乐消息',
+		displayName: '音乐消息(music)',
 		name: 'music',
 		type: 'collection',
 		default: { title: '', description: '', musicurl: '', hqmusicurl: '', thumb_media_id: '' },
 		// eslint-disable-next-line n8n-nodes-base/node-param-collection-type-unsorted-items
 		options: [
-			{ displayName: '标题', name: 'title', type: 'string', default: '' },
-			{ displayName: '描述', name: 'description', type: 'string', default: '' },
-			{ displayName: '音乐链接', name: 'musicurl', type: 'string', default: '' },
-			{ displayName: '高质量音乐链接', name: 'hqmusicurl', type: 'string', default: '' },
-			{ displayName: '缩略图媒体ID', name: 'thumb_media_id', type: 'string', default: '' },
+			{ displayName: '标题(title)', name: 'title', type: 'string', default: '' },
+			{ displayName: '描述(description)', name: 'description', type: 'string', default: '' },
+			{ displayName: '音乐链接(musicurl)', name: 'musicurl', type: 'string', default: '' },
+			{
+				displayName: '高质量音乐链接(hqmusicurl)',
+				name: 'hqmusicurl',
+				type: 'string',
+				default: '',
+			},
+			{
+				displayName: '缩略图媒体文件ID(thumb_media_id)',
+				name: 'thumb_media_id',
+				type: 'string',
+				default: '',
+				hint: '在「素材管理」中上传缩略图后返回的 media_id',
+			},
 		],
 		displayOptions: { show: { msgtype: ['music'] } },
 	},
 	{
-		displayName: '图文消息(跳转到外链)',
+		displayName: '图文消息(news)',
 		name: 'news',
 		type: 'fixedCollection',
 		typeOptions: { multipleValues: true },
 		default: { articles: [{ title: '', description: '', picurl: '', url: '' }] },
-		description: '图文消息条数限制在1条以内',
+		hint: '最多 1 条图文',
 		options: [
 			{
 				displayName: '图文消息',
 				name: 'articles',
 				values: [
-					{ displayName: '标题', name: 'title', type: 'string', default: '', required: true },
-					{ displayName: '描述', name: 'description', type: 'string', default: '', required: true },
-					{ displayName: '封面Url', name: 'picurl', type: 'string', default: '', required: true },
-					{ displayName: '跳转Url', name: 'url', type: 'string', default: '', required: true },
+					{
+						displayName: '标题(title)',
+						name: 'title',
+						type: 'string',
+						default: '',
+						required: true,
+					},
+					{
+						displayName: '描述(description)',
+						name: 'description',
+						type: 'string',
+						default: '',
+						required: true,
+					},
+					{
+						displayName: '封面链接(picurl)',
+						name: 'picurl',
+						type: 'string',
+						default: '',
+						required: true,
+						hint: '封面图片的链接地址',
+					},
+					{
+						displayName: '跳转链接(url)',
+						name: 'url',
+						type: 'string',
+						default: '',
+						required: true,
+						hint: '用户点击图文消息后打开的链接地址',
+					},
 				],
 			},
 		],
 		displayOptions: { show: { msgtype: ['news'] } },
 	},
 	{
-		displayName: '图文消息(跳转到图文消息页面)',
+		displayName: '图文消息(mpnewsarticle)',
 		name: 'mpnewsarticle',
 		type: 'collection',
 		default: { article_id: '' },
-		options: [{ displayName: '文章ID', name: 'article_id', type: 'string', default: '' }],
+		options: [
+			{
+				displayName: '文章ID(article_id)',
+				name: 'article_id',
+				type: 'string',
+				default: '',
+				hint: '在「发布管理」中发布文章后获得的 article_id',
+			},
+		],
 		displayOptions: { show: { msgtype: ['mpnewsarticle'] } },
 	},
 	{
-		displayName: '菜单消息',
+		displayName: '菜单消息(msgmenu)',
 		name: 'msgmenu',
 		type: 'collection',
 		default: { head_content: '', list: { list: [{ id: '', content: '' }] }, tail_content: '' },
 		options: [
-			{ displayName: '菜单描述', name: 'head_content', type: 'string', default: '' },
-			{ displayName: '菜单结尾', name: 'tail_content', type: 'string', default: '' },
 			{
-				displayName: '菜单内容',
+				displayName: '菜单描述(head_content)',
+				name: 'head_content',
+				type: 'string',
+				default: '',
+				hint: '显示在菜单项前面的文字',
+			},
+			{
+				displayName: '菜单结尾(tail_content)',
+				name: 'tail_content',
+				type: 'string',
+				default: '',
+				hint: '显示在菜单项后面的文字',
+			},
+			{
+				displayName: '菜单内容(list)',
 				name: 'list',
 				type: 'fixedCollection',
 				typeOptions: { multipleValues: true },
-				placeholder: '添加菜单消息',
+				placeholder: '添加菜单项',
+				hint: '至少添加一个菜单项，菜单值与菜单项文字都留空的菜单项不会发送',
 				default: { list: [{ id: '', content: '' }] },
 				options: [
 					{
 						displayName: '菜单内容',
 						name: 'list',
 						values: [
-							{ displayName: '菜单值', name: 'id', type: 'string', default: '' },
-							{ displayName: '菜单项', name: 'content', type: 'string', default: '' },
+							// eslint-disable-next-line n8n-nodes-base/node-param-display-name-miscased-id
+							{ displayName: '菜单值(id)', name: 'id', type: 'string', default: '' },
+							{ displayName: '菜单项文字(content)', name: 'content', type: 'string', default: '' },
 						],
 					},
 				],
@@ -191,28 +280,34 @@ const properties: INodeProperties[] = [
 		displayOptions: { show: { msgtype: ['msgmenu'] } },
 	},
 	{
-		displayName: '卡券消息',
+		displayName: '卡券消息(wxcard)',
 		name: 'wxcard',
 		type: 'collection',
 		default: { card_id: '' },
-		options: [{ displayName: '卡券ID', name: 'card_id', type: 'string', default: '' }],
+		options: [{ displayName: '卡券ID(card_id)', name: 'card_id', type: 'string', default: '' }],
 		displayOptions: { show: { msgtype: ['wxcard'] } },
 	},
 	{
-		displayName: '小程序消息',
+		displayName: '小程序消息(miniprogrampage)',
 		name: 'miniprogrampage',
 		type: 'collection',
 		default: { title: '', appid: '', pagepath: '', thumb_media_id: '' },
 		options: [
-			{ displayName: '小程序卡片标题', name: 'title', type: 'string', default: '' },
-			{ displayName: '小程序APPID', name: 'appid', type: 'string', default: '' },
-			{ displayName: '小程序页面路径', name: 'pagepath', type: 'string', default: '' },
+			{ displayName: '小程序卡片标题(title)', name: 'title', type: 'string', default: '' },
+			{ displayName: '小程序AppID(appid)', name: 'appid', type: 'string', default: '' },
 			{
-				displayName: '封面媒体ID',
+				displayName: '小程序页面路径(pagepath)',
+				name: 'pagepath',
+				type: 'string',
+				default: '',
+				hint: '与小程序 app.json 中的页面路径一致，可带参数，例如 pages/index/index?foo=bar',
+			},
+			{
+				displayName: '封面媒体文件ID(thumb_media_id)',
 				name: 'thumb_media_id',
 				type: 'string',
 				default: '',
-				hint: '建议：大小为 520*416',
+				hint: '在「素材管理」中上传图片后返回的 media_id，建议尺寸为 520*416',
 			},
 		],
 		displayOptions: { show: { msgtype: ['miniprogrampage'] } },
@@ -230,34 +325,34 @@ type RequiredField = [path: Array<string | number>, label: string];
 /** 各消息类型在本地校验的必填字段，只列出新旧两版接口文档都标为必填的内容。 */
 const REQUIRED_FIELDS: Record<string, RequiredField[]> = {
 	text: [[['content'], '内容(content)']],
-	image: [[['media_id'], '媒体ID(media_id)']],
-	voice: [[['media_id'], '媒体ID(media_id)']],
+	image: [[['media_id'], '媒体文件ID(media_id)']],
+	voice: [[['media_id'], '媒体文件ID(media_id)']],
 	video: [
-		[['media_id'], '媒体ID(media_id)'],
-		[['thumb_media_id'], '缩略图媒体ID(thumb_media_id)'],
+		[['media_id'], '媒体文件ID(media_id)'],
+		[['thumb_media_id'], '缩略图媒体文件ID(thumb_media_id)'],
 	],
 	music: [
 		[['musicurl'], '音乐链接(musicurl)'],
-		[['thumb_media_id'], '缩略图媒体ID(thumb_media_id)'],
+		[['thumb_media_id'], '缩略图媒体文件ID(thumb_media_id)'],
 	],
 	news: [
 		[['articles', 0, 'title'], '标题(title)'],
-		[['articles', 0, 'url'], '跳转Url(url)'],
+		[['articles', 0, 'url'], '跳转链接(url)'],
 	],
 	mpnewsarticle: [[['article_id'], '文章ID(article_id)']],
 	wxcard: [[['card_id'], '卡券ID(card_id)']],
 	miniprogrampage: [
 		[['title'], '小程序卡片标题(title)'],
-		[['appid'], '小程序APPID(appid)'],
+		[['appid'], '小程序AppID(appid)'],
 		[['pagepath'], '小程序页面路径(pagepath)'],
-		[['thumb_media_id'], '封面媒体ID(thumb_media_id)'],
+		[['thumb_media_id'], '封面媒体文件ID(thumb_media_id)'],
 	],
 };
 
 /** 菜单消息中每个菜单项必填的字段及其「显示名(接口字段名)」。 */
 const MENU_ITEM_FIELDS: Array<[key: string, label: string]> = [
 	['id', '菜单值(id)'],
-	['content', '菜单项(content)'],
+	['content', '菜单项文字(content)'],
 ];
 
 /** 按路径读取消息内容中的字段，路径中途不是对象或数组时返回 undefined。 */
@@ -278,16 +373,17 @@ const isFilled = (value: unknown): boolean =>
 const findMissingField = (msgtype: string, content: unknown): string | undefined => {
 	if (msgtype === 'msgmenu') {
 		const list = readField(content, ['list']);
-		if (!Array.isArray(list) || !list.length) return '菜单内容(list)';
+		if (!Array.isArray(list) || !list.length) return '「菜单内容(list)」';
 		for (let i = 0; i < list.length; i++) {
 			const missing = MENU_ITEM_FIELDS.find(([key]) => !isFilled(readField(list[i], [key])));
-			if (missing) return `第 ${i + 1} 个菜单内容的${missing[1]}`;
+			if (missing) return `第 ${i + 1} 个「菜单内容」的「${missing[1]}」`;
 		}
 		return undefined;
 	}
-	return (REQUIRED_FIELDS[msgtype] ?? []).find(
+	const label = (REQUIRED_FIELDS[msgtype] ?? []).find(
 		([path]) => !isFilled(readField(content, path)),
 	)?.[1];
+	return label === undefined ? undefined : `「${label}」`;
 };
 
 /** 返回消息类型在表单中的选项名，找不到时返回消息类型本身。 */

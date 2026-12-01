@@ -4,7 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '上传临时素材',
 	value: 'uploadTempMedia',
 	action: '上传临时素材',
-	description: '上传图片、语音、视频或文件，获得 3 天内有效的 media_id',
+	description: '返回的 media_id 3 天内有效，可用于应用消息与被动回复，不能用于消息推送',
 	routing: {
 		request: {
 			method: 'POST',
@@ -17,7 +17,7 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '素材类型',
+		displayName: '素材类型(type)',
 		name: 'type',
 		type: 'options',
 		default: 'image',
@@ -38,7 +38,7 @@ const properties: INodeProperties[] = [
 		type: 'string',
 		default: 'data',
 		required: true,
-		hint: '填写左侧输入面板中待上传文件所在的二进制字段名，默认为 "data"；上传后得到的 media_id 有效期 3 天',
+		hint: '输入 item 中存放要上传文件的二进制字段名，默认为 data；文件须大于 5 字节',
 	},
 ];
 

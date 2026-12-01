@@ -11,23 +11,25 @@ export const option: INodePropertyOptions = {
 	name: '回复图片消息',
 	value: 'respondImage',
 	action: '回复图片消息',
+	description:
+		'须在 5 秒内应答上游 Wechat OfficialAccount Trigger 收到的这次消息，v2 Trigger 的「响应方式」需设为「被动回复」',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '接收方账号(ToUserName)',
+		displayName: '接收方(ToUserName)',
 		name: 'ToUserName',
 		type: 'string',
 		default: '={{$json.fromusername}}',
-		description: '用户OpenID',
+		hint: '用户的 OpenID，默认取 Trigger 输出中的 fromusername',
 		required: true,
 	},
 	{
-		displayName: '开发者微信号(FromUserName)',
+		displayName: '发送方(FromUserName)',
 		name: 'FromUserName',
 		type: 'string',
 		default: '={{$json.tousername}}',
-		description: '公众号原始ID',
+		hint: '公众号的原始 ID，默认取 Trigger 输出中的 tousername',
 		required: true,
 	},
 	{
@@ -45,11 +47,11 @@ const properties: INodeProperties[] = [
 		required: true,
 	},
 	{
-		displayName: '媒体ID',
+		displayName: '媒体文件ID(MediaId)',
 		name: 'MediaId',
 		type: 'string',
 		default: '',
-		description: '素材管理接口获得',
+		hint: '在「素材管理」中上传图片素材后返回的 media_id',
 	},
 ];
 

@@ -10,9 +10,10 @@ import { toInteger } from '../../GenericFunctions';
 import { RequestBuilder } from '../../WechatOfficialAccount.type';
 
 export const option: INodePropertyOptions = {
-	name: '删除发布文章',
+	name: '删除已发布文章',
 	value: 'deletePublish',
-	action: '删除发布文章',
+	action: '删除已发布文章',
+	description: '删除后不可恢复',
 	routing: {
 		request: {
 			method: 'POST',
@@ -24,11 +25,12 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '文章ID',
+		displayName: '文章ID(article_id)',
 		name: 'article_id',
 		type: 'string',
 		default: '',
 		required: true,
+		hint: '发布成功后的 article_id，可在「查询发布状态」或「获取已发布文章列表」的响应中获得',
 	},
 	{
 		displayName: '删除范围',
@@ -42,15 +44,15 @@ const properties: INodeProperties[] = [
 		displayOptions: { show: { '@version': [2] } },
 	},
 	{
-		displayName: '文章位置',
+		displayName: '文章位置(index)',
 		name: 'index',
 		type: 'number',
 		default: 0,
-		hint: '说明：是指要删除的文章在图文消息中的位置，第一篇编号为1，该字段不填或填0会删除全部文章',
+		hint: '要删除的文章在这次发布中的位置，第一篇为 1；填 0 会删除这次发布的全部文章',
 		displayOptions: { show: { '@version': [1] } },
 	},
 	{
-		displayName: '文章位置',
+		displayName: '文章位置(index)',
 		name: 'index',
 		type: 'number',
 		required: true,
@@ -83,11 +85,11 @@ export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
 	if (index === undefined || index < 1) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			`删除范围为「指定文章」时，文章位置(index) 必须不小于 1：${String(body.index ?? '')}`,
+			`删除范围为「指定文章」时，「文章位置(index)」必须不小于 1：${String(body.index ?? '')}`,
 			{
 				itemIndex,
 				description:
-					'文章位置从 1 开始，第一篇为 1；要删除这次发布的全部文章，请把删除范围选为「全部文章」',
+					'文章位置从 1 开始，第一篇为 1；要删除这次发布的全部文章，请把「删除范围」选为「全部文章」',
 			},
 		);
 	}

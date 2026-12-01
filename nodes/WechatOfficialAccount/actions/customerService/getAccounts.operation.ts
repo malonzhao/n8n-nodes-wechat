@@ -4,6 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '获取所有客服账号',
 	value: 'getAccounts',
 	action: '获取所有客服账号',
+	description: '仅已认证的公众号可用，输出包括客服绑定的微信号与绑定邀请的状态',
 	routing: {
 		request: {
 			method: 'GET',

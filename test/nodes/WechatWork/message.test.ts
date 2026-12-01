@@ -100,7 +100,7 @@ describe('应用消息：AgentId', () => {
 		const { httpRequestWithAuthentication, execute } = send({}, { agentid });
 		const error = await execute().catch((e) => e);
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toContain('凭证中填写应用ID(AgentId)');
+		expect(error.message).toContain('凭证中填写「应用ID(agentid)」');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });
@@ -228,7 +228,7 @@ describe('应用消息：消息类型', () => {
 		});
 		const error = await execute().catch((e) => e);
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toContain('模板卡片内容不是合法 JSON');
+		expect(error.message).toContain('「模板卡片内容(template_card)」不是合法 JSON');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });

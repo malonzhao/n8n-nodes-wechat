@@ -71,7 +71,7 @@
 
 #### Scenario: 录入消息推送 key
 - **WHEN** 用户新建 `Wechat Work Message Push API` 凭证
-- **THEN** 表单只有「消息推送Key(Webhook Key)」一个字段，以密码框显示，说明中包含获取入口与 36 位格式
+- **THEN** 表单只有「消息推送Key(key)」一个字段，以密码框显示，说明中包含获取入口与 36 位格式
 
 #### Scenario: 粘贴完整 Webhook 地址
 - **WHEN** 用户在 key 字段中填入 `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=693a91f6-7xxx-4bc4-97a0-0ec2sifa5aaa`

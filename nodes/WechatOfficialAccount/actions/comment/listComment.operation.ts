@@ -10,9 +10,10 @@ import { Pagination, RequestBuilder } from '../../WechatOfficialAccount.type';
 import { hideWhenReturnAll, returnAllProperty } from '../pagination';
 
 export const option: INodePropertyOptions = {
-	name: '查看指定文章的评论数据',
+	name: '获取文章留言列表',
 	value: 'listComment',
-	action: '查看指定文章的评论数据',
+	action: '获取文章留言列表',
+	description: '仅适用于已群发的文章，每次最多获取 49 条留言',
 	routing: {
 		request: {
 			method: 'POST',
@@ -30,49 +31,50 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '消息数据ID',
+		displayName: '消息数据ID(msg_data_id)',
 		name: 'msg_data_id',
 		type: 'string',
 		required: true,
 		default: '',
-		hint: '注意：是群发返回的msg_data_id',
+		hint: '群发消息接口返回的 msg_data_id',
 	},
 	{
-		displayName: '图文索引',
+		displayName: '图文索引(index)',
 		name: 'index',
 		type: 'number',
 		default: 0,
-		hint: '注意：多图文时，用来指定第几篇图文，从0开始，不带默认操作该msg_data_id的第一篇图文',
+		hint: '多图文消息中要操作的文章序号，从 0 开始，0 表示第一篇',
 	},
 	returnAllProperty(
-		'开启后从第一条评论开始按「获取数目」逐页获取，每条评论输出为一个 item；关闭时只请求一页并原样输出响应',
+		'开启后从第一条留言开始按「获取数目(count)」逐页获取，每条留言输出为一个 item；关闭时只请求一页并原样输出响应',
 	),
 	hideWhenReturnAll({
-		displayName: '起始位置',
+		displayName: '起始位置(begin)',
 		name: 'begin',
 		type: 'number',
 		required: true,
 		default: 0,
+		hint: '从第几条留言开始获取，0 表示第一条',
 	}),
 	{
-		displayName: '获取数目',
+		displayName: '获取数目(count)',
 		name: 'count',
 		type: 'number',
 		required: true,
 		typeOptions: { minValue: 1, maxValue: 49 },
 		default: 49,
-		hint: '注意：取值范围为 1 到 49，50 及以上会被接口拒绝',
+		hint: '每次获取的留言条数，取值范围为 1 到 49，50 及以上会被接口拒绝',
 	},
 	{
-		displayName: '评论类型',
+		displayName: '留言类型(type)',
 		name: 'type',
 		type: 'options',
 		required: true,
 		default: 0,
 		options: [
-			{ name: '普通评论&精选评论', value: 0 },
-			{ name: '普通评论', value: 1 },
-			{ name: '精选评论', value: 2 },
+			{ name: '全部留言', value: 0, description: '普通留言与精选留言' },
+			{ name: '普通留言', value: 1 },
+			{ name: '精选留言', value: 2 },
 		],
 	},
 ];

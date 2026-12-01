@@ -7,20 +7,22 @@ import {
 } from 'n8n-workflow';
 
 export const option: INodePropertyOptions = {
-	name: '回复文本',
+	name: '回复文本消息',
 	value: 'respondText',
-	action: '被动回复文本消息',
+	action: '回复文本消息',
+	description:
+		'须在 5 秒内应答上游 Wechat Work Trigger 收到的这次回调，Trigger 的「响应方式」需设为「被动回复」',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '消息内容',
+		displayName: '文本内容(Content)',
 		name: 'replyContent',
 		type: 'string',
 		typeOptions: { rows: 4 },
 		default: '',
 		required: true,
-		hint: '最长 2048 字节',
+		hint: '回复给成员的文字，最长 2048 字节，超过会被截断',
 	},
 ];
 

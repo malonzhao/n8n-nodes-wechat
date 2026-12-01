@@ -44,7 +44,7 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '消息类型',
+		displayName: '消息类型(msgtype)',
 		name: 'msgtype',
 		type: 'options',
 		default: 'text',
@@ -61,7 +61,7 @@ const properties: INodeProperties[] = [
 		],
 	},
 	{
-		displayName: '消息内容',
+		displayName: '消息内容(content)',
 		name: 'content',
 		type: 'string',
 		typeOptions: { rows: 4 },
@@ -71,7 +71,7 @@ const properties: INodeProperties[] = [
 		hint: '文本最长 2048 字节，Markdown 与 MarkdownV2 最长 4096 字节，必须是 UTF-8 编码；MarkdownV2 不支持 <@userid> 与字体颜色',
 	},
 	{
-		displayName: '@ 成员 UserID 列表',
+		displayName: '提醒成员列表(mentioned_list)',
 		name: 'mentioned_list',
 		type: 'string',
 		default: '',
@@ -80,7 +80,7 @@ const properties: INodeProperties[] = [
 		hint: '多个 UserID 用逗号分隔，填写 @all 提醒群内所有人；不填则不提醒',
 	},
 	{
-		displayName: '@ 成员手机号列表',
+		displayName: '提醒手机号列表(mentioned_mobile_list)',
 		name: 'mentioned_mobile_list',
 		type: 'string',
 		default: '',
@@ -95,10 +95,10 @@ const properties: INodeProperties[] = [
 		default: 'data',
 		required: true,
 		displayOptions: { show: { msgtype: ['image'] } },
-		hint: '填写左侧输入面板中图片所在的二进制字段名，默认为 "data"；图片不能超过 2MB，支持 JPG、PNG 格式',
+		hint: '输入 item 中存放图片的二进制字段名，默认为 data；图片不能超过 2MB，支持 JPG、PNG 格式',
 	},
 	{
-		displayName: '文章列表',
+		displayName: '文章列表(articles)',
 		name: 'articles',
 		type: 'fixedCollection',
 		placeholder: '添加文章',
@@ -112,7 +112,7 @@ const properties: INodeProperties[] = [
 				name: 'article',
 				values: [
 					{
-						displayName: '标题',
+						displayName: '标题(title)',
 						name: 'title',
 						type: 'string',
 						default: '',
@@ -120,14 +120,14 @@ const properties: INodeProperties[] = [
 						hint: '不超过 128 个字节，超过会自动截断',
 					},
 					{
-						displayName: '描述',
+						displayName: '描述(description)',
 						name: 'description',
 						type: 'string',
 						default: '',
 						hint: '不超过 512 个字节，超过会自动截断',
 					},
 					{
-						displayName: '跳转链接',
+						displayName: '跳转链接(url)',
 						name: 'url',
 						type: 'string',
 						default: '',
@@ -135,7 +135,7 @@ const properties: INodeProperties[] = [
 						hint: '点击文章后跳转的链接',
 					},
 					{
-						displayName: '图片链接',
+						displayName: '图片链接(picurl)',
 						name: 'picurl',
 						type: 'string',
 						default: '',
@@ -163,10 +163,10 @@ const properties: INodeProperties[] = [
 		default: 'data',
 		required: true,
 		displayOptions: { show: { msgtype: ['file', 'voice'], mediaSource: ['binary'] } },
-		hint: '填写左侧输入面板中文件所在的二进制字段名，默认为 "data"；执行时先上传再发送，文件不超过 20MB；语音只支持 AMR 格式，不超过 2MB 且播放长度不超过 60 秒',
+		hint: '输入 item 中存放文件的二进制字段名，默认为 data；执行时先上传再发送，文件不超过 20MB；语音只支持 AMR 格式，不超过 2MB 且播放长度不超过 60 秒',
 	},
 	{
-		displayName: '媒体文件ID',
+		displayName: '媒体文件ID(media_id)',
 		name: 'media_id',
 		type: 'string',
 		default: '',
@@ -175,7 +175,7 @@ const properties: INodeProperties[] = [
 		hint: '只能使用同一个消息推送上传得到的 media_id，3 天内有效；「素材管理」上传得到的 media_id 不能用于消息推送',
 	},
 	{
-		displayName: '模板卡片内容',
+		displayName: '模板卡片内容(template_card)',
 		name: 'template_card',
 		type: 'json',
 		default: '{}',
@@ -283,15 +283,19 @@ export const buildNews: MessageBuilder = async (ctx, itemIndex) => {
 	if (article.length < 1 || article.length > MAX_ARTICLES) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			`图文消息需要 1 到 ${MAX_ARTICLES} 篇文章，当前为 ${article.length} 篇`,
+			`「文章列表(articles)」需要 1 到 ${MAX_ARTICLES} 篇文章，当前为 ${article.length} 篇`,
 			{ itemIndex },
 		);
 	}
 	article.forEach((a, index) => {
 		if (!a.title || !a.url) {
-			throw new NodeOperationError(ctx.getNode(), `第 ${index + 1} 篇文章缺少标题或跳转链接`, {
-				itemIndex,
-			});
+			throw new NodeOperationError(
+				ctx.getNode(),
+				`第 ${index + 1} 篇文章缺少「标题(title)」或「跳转链接(url)」`,
+				{
+					itemIndex,
+				},
+			);
 		}
 	});
 	return {
@@ -326,16 +330,20 @@ export const buildTemplateCard: MessageBuilder = async (ctx, itemIndex) => {
 		try {
 			card = jsonParse(raw);
 		} catch (error) {
-			throw new NodeOperationError(ctx.getNode(), '模板卡片内容不是合法 JSON', {
+			throw new NodeOperationError(ctx.getNode(), '「模板卡片内容(template_card)」不是合法 JSON', {
 				itemIndex,
 				description: error.message,
 			});
 		}
 	}
 	if (!isPlainObject(card)) {
-		throw new NodeOperationError(ctx.getNode(), '模板卡片内容不是合法 JSON：需要是一个 JSON 对象', {
-			itemIndex,
-		});
+		throw new NodeOperationError(
+			ctx.getNode(),
+			'「模板卡片内容(template_card)」不是合法 JSON：需要是一个 JSON 对象',
+			{
+				itemIndex,
+			},
+		);
 	}
 	return { payload: card };
 };
