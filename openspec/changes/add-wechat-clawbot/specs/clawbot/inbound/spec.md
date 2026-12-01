@@ -92,7 +92,7 @@ Trigger 每收到一条用户消息，SHALL 把该消息的 `context_token` 按�
 
 ### Requirement: 令牌失效处理
 
-长轮询返回 `ret` 或 `errcode` 为 -14 时，Trigger SHALL 报告一个说明需要在「登录」资源中重新扫码并更新凭证的错误，然后暂停收取一小时再重试；暂停期间工作流停用时 MUST 立即结束暂停。
+长轮询返回 `ret` 或 `errcode` 为 -14 时，Trigger SHALL 报告一个说明需要在「登录」资源中重新扫码并更新凭证的错误，然后暂停收取一小时再重试；暂停期间工作流停用时 MUST 立即完成停用；凭证换上新的 bot_token 后，重新激活或测试的 Trigger MUST 立即恢复收取，不再等待原暂停期。
 
 #### Scenario: 令牌失效
 
@@ -103,6 +103,11 @@ Trigger 每收到一条用户消息，SHALL 把该消息的 `context_token` 按�
 
 - **WHEN** Trigger 处于令牌失效后的暂停期，用户停用工作流
 - **THEN** 停用立即完成，不需要等待暂停结束
+
+#### Scenario: 更新令牌后恢复
+
+- **WHEN** Trigger 处于令牌失效后的暂停期，用户重新扫码并把新的 bot_token 填入凭证，再重新激活工作流
+- **THEN** Trigger 立即开始长轮询，不等待原暂停期结束
 
 ### Requirement: 其他失败退避
 
