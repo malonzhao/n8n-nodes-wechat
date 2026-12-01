@@ -63,7 +63,7 @@ docs/                               两组节点的参数、输出与限制说�
   - 需要拆分列表、本地校验或组装嵌套 body 时，写 `buildRequest(ctx, itemIndex)`；
   - 不是单个 HTTP 请求的流程，才写 `execute(ctx, itemIndex)`。
 - 空的可选字段用 `pruneEmpty` 剔除。分页只声明 `pagination`，复用 `actions/customer/pagination.ts` 的 `pageProperties`、`readPageParams`、`cursorPagination`。
-- 触发器用 programmatic 的 `webhook()`；服务端只支持拉取时用 `trigger()` 长轮询，并在 `closeFunction` 中中断请求。
+- 触发器用 programmatic 的 `webhook()`；服务端只支持拉取时用 `trigger()` 长轮询，并在 `closeFunction` 中中断请求。n8n 只在调用 `trigger()` 期间持有表达式引擎，`trigger()` 返回后的后台循环不能求值表达式：参数在 `trigger()` 中同步读取，请求用 `helpers.httpRequest` 并自行附加鉴权头，不用 `httpRequestWithAuthentication`。
 - 操作直接输出接口的原始响应，不加 `{ deleted: true }`、Simplify；ID 由用户填写，不用 Resource Locator 或 `loadOptions`。
 - 逐项处理：
   - 用 `getNodeParameter(name, itemIndex)` 读取参数；

@@ -202,11 +202,14 @@ const postIlink = async (
 			request.abort();
 		});
 		onDispatch?.();
-		const response = await ctx.helpers.httpRequestWithAuthentication.call(ctx, CREDENTIAL_TYPE, {
+		const response = await ctx.helpers.httpRequest({
 			method: 'POST',
 			baseURL,
 			url,
-			headers: buildIlinkHeaders(credentials),
+			headers: {
+				...buildIlinkHeaders(credentials),
+				Authorization: `Bearer ${String(credentials.bot_token ?? '').trim()}`,
+			},
 			body: withBaseInfo(body, credentials),
 			json: true,
 			encoding: 'arraybuffer',
@@ -428,7 +431,8 @@ export class WechatClawBotTrigger implements INodeType {
 		credentials: [{ name: CREDENTIAL_TYPE, required: true }],
 		properties: [
 			{
-				displayName: '同一凭证只应由一个 Trigger 收取消息，手动测试或多个工作流同时收取会分走消息',
+				displayName:
+					'同一凭证只应由一个 Trigger 收取消息，手动测试或多个工作流同时收取时，同一条消息可能被重复处理',
 				name: 'singleConsumerNotice',
 				type: 'notice',
 				default: '',

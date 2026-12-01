@@ -115,6 +115,7 @@ trigger():
 
 - 令牌失效的暂停状态记在进程内的 `Map<credentialId, { pausedUntil, tokenHash }>` 中，不放在 Trigger 实例里；`tokenHash` 是失效 bot_token 的 sha256，每次判断时与当前凭证比对，令牌已更换就清除暂停，避免用户更新凭证后仍要等一小时。原因：n8n 收到 `emitError` 后会移除该工作流的 Trigger（调用 `closeFunction`）、登记激活错误、执行错误工作流，并在 1 秒后排队重新激活（本机 n8n 2.49.9 `active-workflow-manager.js` 已确认）。所以循环在每次请求前先检查该凭证是否处于暂停期，是则 `sleep` 到期再请求；返回 -14 时先写入 `pausedUntil = now + 1h` 再 `emitError`。这样 n8n 重新激活出的新实例会继续等待，一小时内只报告一次错误、不再请求接口。n8n 重启后暂停状态丢失，会立即重试一次。
 - 循环在 `trigger()` 返回后异步运行，`trigger()` 本身立即返回 `closeFunction`，保证激活不被阻塞。
+- 循环中的请求用 `helpers.httpRequest`，由节点从 `getCredentials` 读出 bot_token 自行附加 `Authorization` 请求头，不用 `httpRequestWithAuthentication`。原因：n8n 2.x 的表达式引擎只在激活期间（调用 `trigger()` 时）为该工作流持有隔离上下文，`trigger()` 返回后即释放；`httpRequestWithAuthentication` 每次都要求值凭证 `authenticate` 中的 `={{...}}` 表达式，后台循环里会报 `No bridge acquired for this context`（本地 n8n 2.49.9 实测）。读取凭证本身不涉及表达式求值。同理，节点参数只在 `trigger()` 中同步读取一次。
 - 网络异常（含 DNS、TLS）与非 0 的 `ret` 走同一套退避；`sleep` 监听 abort 信号，所以停用可以立即完成。
 - 手动测试模式下不发上下线通知，避免影响正式运行的在线状态；收到第一条消息后 `emit`，由 n8n 关闭 Trigger。
 - 每次只取 `item_list[0].type` 来判断消息类型。官方插件每条消息只有一个内容项；出现多个时以第一个为准，原始 `item_list` 照样完整输出。
@@ -174,6 +175,15 @@ trigger():
 - 收到的用户消息结构：`seq`、`message_id`（uint64，按字符串输出）、`from_user_id`、`to_user_id`、`client_id`、`create_time_ms`、`update_time_ms`、`delete_time_ms`、`session_id`、`group_id`、`message_type`（1）、`message_state`（2）、`item_list`、`context_token`、`root_id`、`parent_id`；文本项为 `{ type: 1, create_time_ms, update_time_ms, is_completed, msg_id: "v1:…", button_item_list, at_bot_username_list, text_item: { text } }`。
 - 附带观察：首次以空游标调用 `getupdates`，约 18 秒后返回 0 条消息，响应只有 `sync_buf`（已废弃字段）与新的 `get_updates_buf`，没有 `ret` 与 `longpolling_timeout_ms`；之后每次空闲挂起约 18 秒。
 
+本地 n8n 2.49.9 实测（任务 4.5，工作流「ClawBot 对话链路（实测）」）：
+
+- n8n 运行时约束：Trigger 后台循环最初用 `httpRequestWithAuthentication`，激活后每次请求都报 `No bridge acquired for this context`。原因是 n8n 2.x 的表达式引擎只在调用 `trigger()` 期间持有隔离上下文，而 `authenticate` 的 `={{...}}` 需要求值。改为 `helpers.httpRequest` 并由节点附加 `Authorization` 后恢复正常，见 D6。
+- 第 2 项补充：新绑定的 bot 之前从未被拉取过的消息，在以空游标首次调用时会被下发（修复前用户发出的 3 条消息在修复后的首次长轮询中被收到）；已被拉取过的消息不会因游标置空而重发。
+- 第 5 项：符合预期。`emit` 后游标写入节点静态数据、上下文令牌写入全局静态数据；重启 n8n 前后静态数据一致，重启后从已存游标继续，没有重复触发。
+- 文本、语音（`item_list[0].type` 为 3，`voice_item.text` 为转写文本）都能触发；「设置输入状态 → 发送文本消息 → 取消输入」在接收方与上下文令牌都留空时送达；9000 个字符的回复拆成 3 条送达。
+- 停用耗时约 43 毫秒，激活约 92 毫秒，上下线通知没有失败日志。
+- 第 9 项：与预期不同。正式运行期间在编辑器里测试 Trigger，用户发送的第一条消息被手动测试与正式运行**各收到一次**（两者用同一游标长轮询），手动测试结束后的第二条只进入正式运行。也就是消息会被重复处理而不是被分走。据此把 spec `clawbot/inbound`「手动测试」与 Trigger 说明改为「同一条消息可能被重复处理」；多个不同工作流同时收取的情况未实测。
+
 ### D13 项目规则调整
 
 `CLAUDE.md` 修改：
@@ -189,7 +199,7 @@ trigger():
 - [bot_token 失效后只能人工重新扫码] → Trigger 用 `emitError` 交给 n8n 的错误工作流告警；文档给出重新扫码的步骤。
 - [「查询扫码状态」的输出含明文 bot_token，会留在执行记录里] → 提示中建议复制后删除该次执行记录，文档建议把登录流程放在单独的手动工作流里。
 - [上下文令牌明文存在工作流静态数据里] → 单独拿到它没有用，发送还需要 bot_token；只保留最近 50 个用户。
-- [同一凭证有多个消费者时消息被分走] → Trigger 说明与文档提示一个凭证只配一个 Trigger。
+- [同一凭证有多个消费者时同一条消息被重复处理（D12 第 9 项实测）] → Trigger 说明与文档提示一个凭证只配一个 Trigger。
 - [24 小时窗口限制了主动发送] → 文档写明前提；失败时的错误提示引导用户先发一条消息。
 - [执行器扩展可能影响已有节点] → `protocol` 全部可选；公众号与企业微信的现有单元测试不改，必须全部通过。
 - [官方插件和协议还在快速迭代] → 默认值所依据的插件版本写进 `docs/clawbot.md`；升级时对照官方的 CHANGELOG 复核。

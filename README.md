@@ -100,7 +100,7 @@ Wechat OfficialAccount API 与 Wechat Work API 凭证会自动获取、缓存并
    - 企业微信：自建应用详情页的「接收消息」-「设置API接收」。
 3. 在后台保存。保存时平台会发起一次 URL 验证，所以必须先激活工作流。
 
-Wechat ClawBot Trigger 不需要 Webhook URL，激活后由 n8n 主动以长轮询收取消息。同一凭证只应由一个 Trigger 收取，手动测试 Trigger 或多个工作流同时收取会分走消息。
+Wechat ClawBot Trigger 不需要 Webhook URL，激活后由 n8n 主动以长轮询收取消息。同一凭证只应由一个 Trigger 收取，手动测试 Trigger 或多个工作流同时收取时，同一条消息可能被重复处理。
 
 ### ClawBot 的回复与主动发送
 

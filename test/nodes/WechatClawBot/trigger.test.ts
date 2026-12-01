@@ -108,7 +108,7 @@ describe('伪造 Trigger 上下文', () => {
 			responses: { '/a': [{ body: { ret: 0 } }, { error: new Error('boom') }] },
 		});
 		const call = (url: string, extra: Partial<IHttpRequestOptions> = {}) =>
-			fake.ctx.helpers.httpRequestWithAuthentication.call(fake.ctx, 'wechatClawBotApi', {
+			fake.ctx.helpers.httpRequest.call(fake.ctx, {
 				url,
 				...extra,
 			});
@@ -143,7 +143,8 @@ describe('ClawBot Trigger：描述', () => {
 		const [notice, messageTypes] = description.properties;
 		expect(notice).toMatchObject({
 			type: 'notice',
-			displayName: '同一凭证只应由一个 Trigger 收取消息，手动测试或多个工作流同时收取会分走消息',
+			displayName:
+				'同一凭证只应由一个 Trigger 收取消息，手动测试或多个工作流同时收取时，同一条消息可能被重复处理',
 		});
 		expect(messageTypes).toMatchObject({
 			displayName: '消息类型',
@@ -173,13 +174,12 @@ describe('ClawBot Trigger：描述', () => {
 
 describe('ClawBot Trigger：长轮询接收消息', () => {
 	it('先发送启动通知，再以空游标发起长轮询，请求构造正确', async () => {
-		const { httpRequestWithAuthentication, requestsTo } = await start();
-		expect(httpRequestWithAuthentication.mock.calls.map(([, r]) => r.url)).toEqual([
-			NOTIFY_START,
-			GET_UPDATES,
-		]);
+		const { httpRequest, requestsTo } = await start();
+		expect(httpRequest.mock.calls.map(([r]) => r.url)).toEqual([NOTIFY_START, GET_UPDATES]);
 		const [request] = requestsTo(GET_UPDATES);
-		expect(httpRequestWithAuthentication.mock.calls[1][0]).toBe('wechatClawBotApi');
+		expect(request.headers).toMatchObject({
+			Authorization: `Bearer ${credentials.wechatClawBotApi.bot_token}`,
+		});
 		expect(request).toMatchObject({
 			method: 'POST',
 			baseURL: 'https://ilinkai.weixin.qq.com',
@@ -392,14 +392,11 @@ describe('ClawBot Trigger：令牌失效', () => {
 		await jest.advanceTimersByTimeAsync(1000);
 		const second = await start({ staticData });
 		await jest.advanceTimersByTimeAsync(HOUR - 1001);
-		expect(first.httpRequestWithAuthentication).toHaveBeenCalledTimes(2);
-		expect(second.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(first.httpRequest).toHaveBeenCalledTimes(2);
+		expect(second.httpRequest).not.toHaveBeenCalled();
 		expect(second.emitError).not.toHaveBeenCalled();
 		await jest.advanceTimersByTimeAsync(1);
-		expect(second.httpRequestWithAuthentication.mock.calls.map(([, r]) => r.url)).toEqual([
-			NOTIFY_START,
-			GET_UPDATES,
-		]);
+		expect(second.httpRequest.mock.calls.map(([r]) => r.url)).toEqual([NOTIFY_START, GET_UPDATES]);
 	});
 
 	it('暂停期间停用立即完成，之后不再请求', async () => {
@@ -538,7 +535,7 @@ describe('ClawBot Trigger：上下线通知与停用', () => {
 			credentials,
 			credentialId: CREDENTIAL_ID,
 		});
-		fake.httpRequestWithAuthentication.mockImplementation(async (_type, request) => {
+		fake.httpRequest.mockImplementation(async (request) => {
 			if (request.url !== GET_UPDATES) return rawBody({ ret: 0 });
 			await new Promise((resolve) => setTimeout(resolve, 5000));
 			return rawBody({ ret: 0, msgs: [userMessage()], get_updates_buf: 'late' });
@@ -563,16 +560,13 @@ describe('ClawBot Trigger：上下线通知与停用', () => {
 
 	it('手动测试模式不发上下线通知，照常收取并触发', async () => {
 		const message = userMessage();
-		const { close, emit, httpRequestWithAuthentication } = await start({
+		const { close, emit, httpRequest } = await start({
 			mode: 'manual',
 			responses: { [GET_UPDATES]: [updates([message])] },
 		});
 		await close();
 		expect(emit).toHaveBeenCalledWith([[{ json: message }]]);
-		expect(httpRequestWithAuthentication.mock.calls.map(([, r]) => r.url)).toEqual([
-			GET_UPDATES,
-			GET_UPDATES,
-		]);
+		expect(httpRequest.mock.calls.map(([r]) => r.url)).toEqual([GET_UPDATES, GET_UPDATES]);
 	});
 });
 
@@ -588,7 +582,7 @@ describe('ClawBot Trigger：更新令牌后恢复', () => {
 		await first.close();
 		const same = await start({ staticData });
 		await jest.advanceTimersByTimeAsync(HOUR - 1);
-		expect(same.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(same.httpRequest).not.toHaveBeenCalled();
 		expect(same.logger.warn).toHaveBeenCalledTimes(1);
 		const [[warning]] = same.logger.warn.mock.calls;
 		expect(warning).toContain(`暂停收取至 ${resumeAt}`);
@@ -602,10 +596,7 @@ describe('ClawBot Trigger：更新令牌后恢复', () => {
 		expect(first.emitError).toHaveBeenCalledTimes(1);
 		await first.close();
 		const renewed = await start({ staticData, botToken: 'NEW_TOKEN' });
-		expect(renewed.httpRequestWithAuthentication.mock.calls.map(([, r]) => r.url)).toEqual([
-			NOTIFY_START,
-			GET_UPDATES,
-		]);
+		expect(renewed.httpRequest.mock.calls.map(([r]) => r.url)).toEqual([NOTIFY_START, GET_UPDATES]);
 		expect(renewed.logger.warn).not.toHaveBeenCalled();
 	});
 
@@ -639,7 +630,7 @@ describe('ClawBot Trigger：激活后立即停用', () => {
 		await (response.closeFunction as () => Promise<void>)();
 		await flush();
 		await jest.advanceTimersByTimeAsync(HOUR);
-		expect(fake.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(fake.httpRequest).not.toHaveBeenCalled();
 		expect(fake.logger.warn).not.toHaveBeenCalled();
 	});
 
@@ -668,7 +659,7 @@ describe('ClawBot Trigger：激活后立即停用', () => {
 		release();
 		await flush();
 		await jest.advanceTimersByTimeAsync(HOUR);
-		expect(fake.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(fake.httpRequest).not.toHaveBeenCalled();
 		expect(fake.logger.warn).not.toHaveBeenCalled();
 		expect(fake.emitError).not.toHaveBeenCalled();
 	});

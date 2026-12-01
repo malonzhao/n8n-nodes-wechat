@@ -119,13 +119,16 @@ export const createFakeTriggerContext = (options: FakeTriggerOptions = {}) => {
 			{},
 		),
 	};
-	const httpRequestWithAuthentication = jest.fn(
-		async (_type: string, request: IHttpRequestOptions) => {
-			const url = request.url;
-			const script = queues[url]?.shift() ?? fallback[url] ?? { body: { ret: 0 } };
-			return await play(script, request);
-		},
-	);
+	const httpRequest = jest.fn(async (request: IHttpRequestOptions) => {
+		const url = request.url;
+		const script = queues[url]?.shift() ?? fallback[url] ?? { body: { ret: 0 } };
+		return await play(script, request);
+	});
+	const httpRequestWithAuthentication = jest.fn(async () => {
+		throw new Error(
+			'n8n 只在激活期间持有表达式引擎，Trigger 的后台请求不能使用 httpRequestWithAuthentication',
+		);
+	});
 	const emit = jest.fn();
 	const emitError = jest.fn();
 	const logger = { warn: jest.fn(), info: jest.fn(), debug: jest.fn(), error: jest.fn() };
@@ -148,11 +151,9 @@ export const createFakeTriggerContext = (options: FakeTriggerOptions = {}) => {
 		emit,
 		emitError,
 		logger,
-		helpers: { httpRequestWithAuthentication },
+		helpers: { httpRequest, httpRequestWithAuthentication },
 	} as unknown as ITriggerFunctions;
 	const requestsTo = (url: string): IHttpRequestOptions[] =>
-		httpRequestWithAuthentication.mock.calls
-			.map(([, request]) => request)
-			.filter((request) => request.url === url);
-	return { ctx, emit, emitError, httpRequestWithAuthentication, logger, staticData, requestsTo };
+		httpRequest.mock.calls.map(([request]) => request).filter((request) => request.url === url);
+	return { ctx, emit, emitError, httpRequest, logger, staticData, requestsTo };
 };

@@ -143,7 +143,7 @@ Trigger 激活时 SHALL 通知服务端客户端已启动，停用时 SHALL 通�
 
 ### Requirement: 手动测试
 
-用户在编辑器中测试 Trigger 时，Trigger SHALL 等待并输出下一条符合条件的消息。Trigger 说明 MUST 提示同一凭证只应由一个 Trigger 收取消息，测试或多个工作流同时收取会分走消息。
+用户在编辑器中测试 Trigger 时，Trigger SHALL 等待并输出下一条符合条件的消息。Trigger 说明 MUST 提示同一凭证只应由一个 Trigger 收取消息，手动测试或多个工作流同时收取时，同一条消息可能被每个 Trigger 各处理一次。
 
 #### Scenario: 测试 Trigger
 
