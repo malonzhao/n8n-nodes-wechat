@@ -34,14 +34,14 @@
 
 ```
 credentials/<Name>Api.credentials.ts
-nodes/<NodeName>/
+nodes/<NodeName>/                   WechatOfficialAccount、WechatWork、WechatClawBot
   <NodeName>.node.ts / <NodeName>Trigger.node.ts
   <NodeName>.type.ts                资源到操作的 NodeMap
   GenericFunctions.ts               执行器、请求封装、errcode 处理
   actions/<resource>/index.ts       操作选项与 description 汇总
   actions/<resource>/<operation>.operation.ts
-utils/                              两组节点共用代码
-utils/WechatExecutor.ts             两组节点共用的执行器与通用接口校验
+utils/                              多组节点共用代码
+utils/WechatExecutor.ts             三组节点共用的执行器与通用接口校验
 utils/CallbackParser.ts             两组 Trigger 共用的回调 XML 解析
 utils/PassiveReply.ts               两组节点共用的被动回复 XML 构造与上游 Trigger 查找
 test/                               镜像源码目录
@@ -57,13 +57,13 @@ docs/                               两组节点的参数、输出与限制说�
 
 新代码一律按企业微信的模式写。
 
-- `option.routing.request` 只声明 method、url 和 qs/body 的键名。取参、发请求、errcode 判定和 token 重放（企业微信 40014/42001，公众号另含 40001）交给共用执行器（企业微信 `executeWechatWork`、公众号 v2 `executeOfficialAccount`），不要改成纯 declarative。
+- `option.routing.request` 只声明 method、url 和 qs/body 的键名。取参、发请求、errcode 判定和 token 重放（企业微信 40014/42001，公众号另含 40001）交给共用执行器（企业微信 `executeWechatWork`、公众号 v2 `executeOfficialAccount`、ClawBot `executeClawBot`），不要改成纯 declarative。ClawBot 通过执行器的 `protocol` 扩展按 `ret`/`errcode` 判定错误，没有 token 重放。
 - 分发优先级为 `execute` > `buildRequest` > routing：
   - 简单请求只写 routing，参数 `name` 与接口字段同名；
   - 需要拆分列表、本地校验或组装嵌套 body 时，写 `buildRequest(ctx, itemIndex)`；
   - 不是单个 HTTP 请求的流程，才写 `execute(ctx, itemIndex)`。
 - 空的可选字段用 `pruneEmpty` 剔除。分页只声明 `pagination`，复用 `actions/customer/pagination.ts` 的 `pageProperties`、`readPageParams`、`cursorPagination`。
-- 触发器用 programmatic 的 `webhook()`。
+- 触发器用 programmatic 的 `webhook()`；服务端只支持拉取时用 `trigger()` 长轮询，并在 `closeFunction` 中中断请求。
 - 操作直接输出接口的原始响应，不加 `{ deleted: true }`、Simplify；ID 由用户填写，不用 Resource Locator 或 `loadOptions`。
 - 逐项处理：
   - 用 `getNodeParameter(name, itemIndex)` 读取参数；
@@ -90,7 +90,7 @@ docs/                               两组节点的参数、输出与限制说�
 ## 凭证
 
 - 凭证 `name` 必须与节点 `credentials[].name` 一致；secret、key、token、EncodingAESKey 等敏感字段加 `typeOptions: { password: true }`。
-- 认证信息用 `authenticate` 注入；需要先换取 token 的，用 `preAuthentication` 加 `expirable` 隐藏字段，参照 `WechatWorkApi`。
+- 认证信息用 `authenticate` 注入；需要先换取 token 的，用 `preAuthentication` 加 `expirable` 隐藏字段，参照 `WechatWorkApi`；令牌只能通过扫码取得时，由操作节点输出，用户自己填入凭证，参照 `WechatClawBotApi`。
 - 凭证测试只用凭证上的声明式 `test`，按 errcode 判定成败时用 `rules` 的 `responseSuccessBody`；不要用节点 `testedBy` 加 `methods.credentialTest`。
 - 按资源切换凭证用 `credentials[].displayOptions.show.resource`，新增资源时同步更新 `RESOURCE_CREDENTIALS`。
 
@@ -151,7 +151,7 @@ docs/                               两组节点的参数、输出与限制说�
 
 - 不得更改：节点 `name`、凭证 `name`、参数 `name`、选项 `value`、webhook path。
 - `utils/*` 只做向后兼容的扩展，不改已有方法的签名和语义。
-- 公众号节点 v1 执行路径冻结（包括只处理第 0 个 item），v2 与企业微信共用 `utils/WechatExecutor.ts`。例外：只允许经 OpenSpec 立项的共享层缺陷修复（如音乐回复改为 `<Music>`），并在 README「节点版本」中列出。
+- 公众号节点 v1 执行路径冻结（包括只处理第 0 个 item），v2、企业微信与 ClawBot 共用 `utils/WechatExecutor.ts`。例外：只允许经 OpenSpec 立项的共享层缺陷修复（如音乐回复改为 `<Music>`），并在 README「节点版本」中列出。
 - 新增依赖前先问，优先用 `n8n-workflow` 自带的工具和 Node 内置模块。
 - `package.json` 相对官方模板的以下偏离要保留：
   - `n8n.strict: false`；

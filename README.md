@@ -6,7 +6,7 @@
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.15-brightgreen)](https://nodejs.org/)
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-wechat)](https://www.npmjs.com/package/n8n-nodes-wechat)
 
-这是一个 n8n 社区节点包，让你在 n8n 工作流中使用微信公众号（订阅号、服务号）和企业微信：调用服务端接口，接收平台推送的消息与事件，并回复消息。
+这是一个 n8n 社区节点包，让你在 n8n 工作流中使用微信公众号（订阅号、服务号）、企业微信和个人微信的 ClawBot：调用服务端接口，接收平台推送的消息与事件，并回复消息。
 
 [n8n](https://n8n.io/) 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工作流自动化平台。
 
@@ -20,6 +20,8 @@
 | Wechat OfficialAccount Trigger | 接收公众号推送的消息与事件，支持明文、兼容、安全三种模式   |
 | Wechat Work                    | 调用企业微信服务端接口，向群聊推送消息，或被动回复成员消息 |
 | Wechat Work Trigger            | 接收企业微信自建应用的消息与事件回调                       |
+| Wechat ClawBot                 | 扫码绑定个人微信，以 ClawBot 身份给绑定者本人发消息        |
+| Wechat ClawBot Trigger         | 以长轮询接收绑定者在微信里发给 ClawBot 的私聊消息          |
 
 ### Wechat OfficialAccount
 
@@ -47,9 +49,16 @@
 | 通用接口               | 调用节点尚未覆盖的企业微信服务端接口，例如通讯录、审批、打卡                                         |
 | 被动回复               | 直接应答成员消息：文本、图片、语音、视频、图文                                                       |
 
-部分列表操作提供「返回全部」，开启后自动翻页。本包不支持企业微信的智能机器人。
+### Wechat ClawBot
 
-各操作的参数、输出与限制见[公众号文档](docs/official-account.md)和[企业微信文档](docs/wechat-work.md)。
+| 资源 | 能力                                                           |
+| ---- | -------------------------------------------------------------- |
+| 消息 | 给绑定者本人发送文本（超长时自动拆分）、输入状态与工具调用进度 |
+| 登录 | 获取登录二维码、查询扫码状态，取得填写凭证所需的令牌           |
+
+部分列表操作提供「返回全部」，开启后自动翻页。本包不支持企业微信的智能机器人；ClawBot 暂不支持收发图片、语音、文件等媒体内容，也不支持群聊和他人绑定。
+
+各操作的参数、输出与限制见[公众号文档](docs/official-account.md)、[企业微信文档](docs/wechat-work.md)和 [ClawBot 文档](docs/clawbot.md)。
 
 ## 安装
 
@@ -74,7 +83,12 @@ Wechat OfficialAccount API 与 Wechat Work API 凭证会自动获取、缓存并
 
 - 在消息推送Key(key) 中填写内部群聊「消息推送」Webhook 地址中的 key，也可以直接粘贴完整地址。
 
-获取步骤与排查方法见[公众号凭证](docs/official-account.md#凭证)和[企业微信凭证](docs/wechat-work.md#凭证)。
+**Wechat ClawBot API**：用于 Wechat ClawBot 的「消息」资源与 Wechat ClawBot Trigger，「登录」资源不需要凭证。
+
+- 填写 Bot令牌(bot_token)、接口地址(baseurl) 与扫码用户ID(ilink_user_id)，三者都来自「登录」资源中「查询扫码状态」的输出；插件版本(channel_version) 与 Bot标识(bot_agent) 一般留空。
+- 同一个微信号同一时间只能绑定一个 ClawBot 宿主：重新扫码后，之前的令牌（包括 OpenClaw 的绑定）立即失效。
+
+获取步骤与排查方法见[公众号凭证](docs/official-account.md#凭证)、[企业微信凭证](docs/wechat-work.md#凭证)和 [ClawBot 凭证](docs/clawbot.md#凭证)。
 
 ## 使用要点
 
@@ -85,6 +99,12 @@ Wechat OfficialAccount API 与 Wechat Work API 凭证会自动获取、缓存并
    - 公众号：微信开发者平台「我的业务」-「公众号」-「消息与事件推送」，数据格式选择 XML。
    - 企业微信：自建应用详情页的「接收消息」-「设置API接收」。
 3. 在后台保存。保存时平台会发起一次 URL 验证，所以必须先激活工作流。
+
+Wechat ClawBot Trigger 不需要 Webhook URL，激活后由 n8n 主动以长轮询收取消息。同一凭证只应由一个 Trigger 收取，手动测试 Trigger 或多个工作流同时收取会分走消息。
+
+### ClawBot 的回复与主动发送
+
+Wechat ClawBot 的「消息」资源中，接收方与上下文令牌都可以留空：放在 Wechat ClawBot Trigger 下游时，自动回复触发本次执行的那条消息；由定时触发器等其他方式触发时，发给凭证中的扫码用户，并使用同一工作流中 Trigger 缓存的上下文令牌。绑定后用户还没有给 ClawBot 发过消息时，主动发送的接口可能返回成功但消息不会送达，详见 [ClawBot 文档](docs/clawbot.md)。
 
 ### 立即返回与被动回复
 
@@ -125,10 +145,11 @@ v1 执行路径冻结，只做经立项的共享层缺陷修复，目前有：
 - Node.js 20.15 及以上。
 - 基于 `n8n-workflow` 1.120.x 开发与测试。
 - 界面文案与错误信息为中文。
+- ClawBot 节点使用腾讯 iLink Bot 协议，它不是公开的开放平台接口，本包依据官方插件 `@tencent-weixin/openclaw-weixin` 2.4.10 与其协议文档实现。服务端会校验插件版本，腾讯调整支持范围或终止该功能时节点可能失效；使用受《微信ClawBot功能使用条款》约束，只支持绑定者本人私聊。
 
 ## 相关资源
 
-- [公众号文档](docs/official-account.md)、[企业微信文档](docs/wechat-work.md)
+- [公众号文档](docs/official-account.md)、[企业微信文档](docs/wechat-work.md)、[ClawBot 文档](docs/clawbot.md)
 - [微信开放文档](https://developers.weixin.qq.com/doc/)
 - [企业微信开发者中心](https://developer.work.weixin.qq.com/document/path/90664)
 - [n8n 社区节点文档](https://docs.n8n.io/integrations/community-nodes/installation/)

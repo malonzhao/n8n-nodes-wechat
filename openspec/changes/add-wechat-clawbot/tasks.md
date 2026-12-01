@@ -44,8 +44,8 @@
 - [x] 5.3 实现「设置输入状态」（design D9）；验证：单元测试覆盖先取凭据再设置、两种状态的 `status` 取值、获取凭据失败时不调用设置接口、多个 item 逐项执行
 - [x] 5.4 实现「发送工具调用进度」（design D10）；验证：单元测试覆盖开始与结束两种请求体、三种调用结果的取值、未填写的 `tool_call_id` 与 `run_id` 不出现在请求中
 - [x] 5.5 把 ClawBot 节点纳入已有的界面文案检查（`test/helpers/displayNameConsistency.ts`、副标题测试），并按 `specs/ui-copy` 核对用词；验证：相关测试通过，节点、Trigger、凭证的说明与错误信息中只出现「ClawBot」与「上下文令牌」
-- [ ] 5.6 `docs/clawbot.md` 新增「发送消息」与「限制与已知问题」章节：三个操作的参数与输出、接收方与上下文令牌的取值顺序、主动发送的前提、拆分发送不可撤回、只支持本人私聊、协议依据的插件版本与失效风险、第 0 组中未能实测的事项；验证：文档中的参数显示名与界面逐字一致
-- [ ] 5.7 更新 `README.md`（功能概览、凭证、使用要点、兼容性）与 `CLAUDE.md`（design D13 的四处调整）；验证：`npx prettier --check README.md docs/clawbot.md CLAUDE.md` 通过，README 与 `docs/` 之间的链接和锚点有效
+- [x] 5.6 `docs/clawbot.md` 新增「发送消息」与「限制与已知问题」章节：三个操作的参数与输出、接收方与上下文令牌的取值顺序、主动发送的前提、拆分发送不可撤回、只支持本人私聊、协议依据的插件版本与失效风险、第 0 组中未能实测的事项；验证：文档中的参数显示名与界面逐字一致
+- [x] 5.7 更新 `README.md`（功能概览、凭证、使用要点、兼容性）与 `CLAUDE.md`（design D13 的四处调整）；验证：`npx prettier --check README.md docs/clawbot.md CLAUDE.md` 通过，README 与 `docs/` 之间的链接和锚点有效
 
 ## 6. 集成验收
 
