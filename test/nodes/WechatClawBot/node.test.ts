@@ -47,9 +47,28 @@ describe('Wechat ClawBot 节点描述', () => {
 		expect(second.noDataExpression).toBe(true);
 	});
 
-	it('资源下拉只有「登录」，默认选中', () => {
-		expect(resourceProp.default).toBe('login');
-		expect(optionsOf(resourceProp).map((o) => [o.value, o.name])).toEqual([['login', '登录']]);
+	it('资源下拉依次为「消息」「登录」，默认选中「消息」', () => {
+		expect(resourceProp.default).toBe('message');
+		expect(optionsOf(resourceProp).map((o) => [o.value, o.name])).toEqual([
+			['message', '消息'],
+			['login', '登录'],
+		]);
+	});
+
+	it('「消息」资源的操作依次为发送文本消息、设置输入状态、发送工具调用进度，name 与 action 相同', () => {
+		const [operation] = operationPropertiesOf(resourceModules.message.description);
+		expect(operation.default).toBe('sendText');
+		const options = optionsOf(operation);
+		expect(options.map((o) => [o.value, o.name])).toEqual([
+			['sendText', '发送文本消息'],
+			['setTyping', '设置输入状态'],
+			['sendToolCallProgress', '发送工具调用进度'],
+		]);
+		for (const option of options) {
+			expect(option.action).toBe(option.name);
+			expect(option.description).toBeTruthy();
+			expect(option.description).not.toMatch(/。$/);
+		}
 	});
 
 	it('「登录」资源不显示也不要求凭证，「消息」资源要求 Wechat ClawBot API 凭证', () => {
@@ -99,6 +118,18 @@ describe('Wechat ClawBot 画布副标题', () => {
 		expect(evaluateSubtitle(subtitle, { resource: 'login', operation: 'getQrcodeStatus' })).toBe(
 			'登录: 查询扫码状态',
 		);
+	});
+
+	it('「消息」资源的操作显示为「资源名: 操作名」', () => {
+		expect(evaluateSubtitle(subtitle, { resource: 'message', operation: 'sendText' })).toBe(
+			'消息: 发送文本消息',
+		);
+		expect(evaluateSubtitle(subtitle, { resource: 'message', operation: 'setTyping' })).toBe(
+			'消息: 设置输入状态',
+		);
+		expect(
+			evaluateSubtitle(subtitle, { resource: 'message', operation: 'sendToolCallProgress' }),
+		).toBe('消息: 发送工具调用进度');
 	});
 
 	it('资源或操作未知时回退为原始取值', () => {

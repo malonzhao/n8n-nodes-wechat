@@ -26,7 +26,7 @@
 - [x] 3.1 新增主节点 `WechatClawBot.node.ts`（资源、操作、按资源切换凭证、由选项生成的副标题）与图标，在 `package.json` 的 `n8n.nodes` 登记；验证：`npm run build` 与 `npm run lint` 通过，单元测试断言「登录」资源不要求凭证、副标题为「资源名: 操作名」
 - [x] 3.2 实现「获取登录二维码」（design D5）；验证：单元测试覆盖请求地址固定为默认接口地址、请求不带 `Authorization` 与 `base_info`、开启与关闭「要求数字校验」时的请求体、原样输出、接口失败时抛 `NodeApiError`、多个 item 逐项执行且带 `pairedItem`
 - [x] 3.3 实现「查询扫码状态」；验证：单元测试覆盖 `wait`、`confirmed`、`expired`、`binded_redirect` 的原样输出，客户端超时输出 `wait`，HTTP 失败报错，填写校验数字时带 `verify_code`，填写轮询地址时请求发往新地址，执行后凭证与静态数据不变
-- [ ] 3.4 `docs/clawbot.md` 新增「扫码绑定」章节：两个操作的参数与输出、各状态的含义与下一步、把 bot_token 填入凭证并删除执行记录、二维码不要交给第三方渲染；验证：按文档步骤在本地 n8n 完成一次绑定并得到可用凭证
+- [x] 3.4 `docs/clawbot.md` 新增「扫码绑定」章节：两个操作的参数与输出、各状态的含义与下一步、把 bot_token 填入凭证并删除执行记录、二维码不要交给第三方渲染；验证：按文档步骤在本地 n8n 完成一次绑定并得到可用凭证
 
 ## 4. Trigger（spec: clawbot/inbound）
 
@@ -39,11 +39,11 @@
 
 ## 5. 消息资源（spec: clawbot/outbound）
 
-- [ ] 5.1 实现接收方与上下文令牌的取值（design D7）；验证：单元测试覆盖参数优先、上游唯一 Trigger 的 `from_user_id` 与 `context_token`、接收方不同时改用缓存、回退到凭证的扫码用户ID、都没有时报错且不发请求、没有令牌时请求不带该字段
-- [ ] 5.2 实现「发送文本消息」与长文本拆分（design D8）；验证：单元测试覆盖请求体结构、每条消息的 `client_id` 各不相同、空文本报错、`run_id` 填与不填、9000 个字符拆成 3 条、emoji 位于边界不被拆开、关闭拆分时原样发送、`ret` 不为 0 时抛 `NodeApiError`、多个 item 逐项执行且带 `pairedItem`、「出错时继续」
-- [ ] 5.3 实现「设置输入状态」（design D9）；验证：单元测试覆盖先取凭据再设置、两种状态的 `status` 取值、获取凭据失败时不调用设置接口、多个 item 逐项执行
-- [ ] 5.4 实现「发送工具调用进度」（design D10）；验证：单元测试覆盖开始与结束两种请求体、三种调用结果的取值、未填写的 `tool_call_id` 与 `run_id` 不出现在请求中
-- [ ] 5.5 把 ClawBot 节点纳入已有的界面文案检查（`test/helpers/displayNameConsistency.ts`、副标题测试），并按 `specs/ui-copy` 核对用词；验证：相关测试通过，节点、Trigger、凭证的说明与错误信息中只出现「ClawBot」与「上下文令牌」
+- [x] 5.1 实现接收方与上下文令牌的取值（design D7）；验证：单元测试覆盖参数优先、上游唯一 Trigger 的 `from_user_id` 与 `context_token`、接收方不同时改用缓存、回退到凭证的扫码用户ID、都没有时报错且不发请求、没有令牌时请求不带该字段
+- [x] 5.2 实现「发送文本消息」与长文本拆分（design D8）；验证：单元测试覆盖请求体结构、每条消息的 `client_id` 各不相同、空文本报错、`run_id` 填与不填、9000 个字符拆成 3 条、emoji 位于边界不被拆开、关闭拆分时原样发送、`ret` 不为 0 时抛 `NodeApiError`、多个 item 逐项执行且带 `pairedItem`、「出错时继续」
+- [x] 5.3 实现「设置输入状态」（design D9）；验证：单元测试覆盖先取凭据再设置、两种状态的 `status` 取值、获取凭据失败时不调用设置接口、多个 item 逐项执行
+- [x] 5.4 实现「发送工具调用进度」（design D10）；验证：单元测试覆盖开始与结束两种请求体、三种调用结果的取值、未填写的 `tool_call_id` 与 `run_id` 不出现在请求中
+- [x] 5.5 把 ClawBot 节点纳入已有的界面文案检查（`test/helpers/displayNameConsistency.ts`、副标题测试），并按 `specs/ui-copy` 核对用词；验证：相关测试通过，节点、Trigger、凭证的说明与错误信息中只出现「ClawBot」与「上下文令牌」
 - [ ] 5.6 `docs/clawbot.md` 新增「发送消息」与「限制与已知问题」章节：三个操作的参数与输出、接收方与上下文令牌的取值顺序、主动发送的前提、拆分发送不可撤回、只支持本人私聊、协议依据的插件版本与失效风险、第 0 组中未能实测的事项；验证：文档中的参数显示名与界面逐字一致
 - [ ] 5.7 更新 `README.md`（功能概览、凭证、使用要点、兼容性）与 `CLAUDE.md`（design D13 的四处调整）；验证：`npx prettier --check README.md docs/clawbot.md CLAUDE.md` 通过，README 与 `docs/` 之间的链接和锚点有效
 

@@ -23,9 +23,12 @@ const nodeProperties: INodeProperties[] = [
 		displayName: '资源(Resource)',
 		name: 'resource',
 		type: 'options',
-		default: 'login',
+		default: 'message',
 		noDataExpression: true,
-		options: [{ name: '登录', value: 'login' }],
+		options: [
+			{ name: '消息', value: 'message' },
+			{ name: '登录', value: 'login' },
+		],
 	},
 	...properties,
 ];
