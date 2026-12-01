@@ -240,3 +240,34 @@ describe('ClawBot 执行器：Custom API Call', () => {
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });
+
+describe('ClawBot 执行器：请求体与 base_info', () => {
+	const built = (options: object) => ({
+		message: {
+			description: [],
+			send: {
+				option: { name: '发送', value: 'send' },
+				description: [],
+				buildRequest: () => options,
+			},
+		},
+	});
+
+	it('POST 请求没有请求体时补上只含 base_info 的请求体', async () => {
+		const { ctx, httpRequestWithAuthentication } = messageContext();
+		httpRequestWithAuthentication.mockResolvedValue(raw('{"ret":0}'));
+		await executeClawBot(ctx, built({ method: 'POST', url: '/ilink/bot/msg/notifystart' }));
+		expect(httpRequestWithAuthentication.mock.calls[0][1].body).toEqual({
+			base_info: { channel_version: DEFAULT_CHANNEL_VERSION, bot_agent: DEFAULT_BOT_AGENT },
+		});
+	});
+
+	it('GET 请求只补请求头，不加请求体', async () => {
+		const { ctx, httpRequestWithAuthentication } = messageContext();
+		httpRequestWithAuthentication.mockResolvedValue(raw('{"ret":0}'));
+		await executeClawBot(ctx, built({ method: 'GET', url: '/ilink/bot/demo', qs: { a: 1 } }));
+		const options = httpRequestWithAuthentication.mock.calls[0][1];
+		expect(options).not.toHaveProperty('body');
+		expect(options.headers).toMatchObject({ AuthorizationType: 'ilink_bot_token' });
+	});
+});

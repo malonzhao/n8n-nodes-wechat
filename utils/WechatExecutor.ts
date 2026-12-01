@@ -120,7 +120,7 @@ export type CustomApiCallError = (
 	itemIndex: number,
 ) => NodeOperationError;
 
-/** 静态鉴权凭证请求的协议扩展点，用于基础地址、请求改写、响应解析与错误判定不同于微信 errcode 约定的接口。 */
+/** 不同于微信 errcode 约定的接口协议扩展点，请求相关字段只作用于静态鉴权凭证，readErrcode 与 describeError 作用于整个执行器实例。 */
 export interface WechatExecutorProtocol {
 	resolveBaseURL?: (ctx: IExecuteFunctions, credentialType: string) => Promise<string> | string;
 	prepareRequest?: (
@@ -484,16 +484,26 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 		itemIndex?: number,
 	): IDataObject => {
 		const text = readResponseText(body);
-		if (text === undefined) return (body ?? {}) as IDataObject;
-		if (!text.trim()) return {};
-		try {
-			return protocol?.parseBody ? protocol.parseBody(text) : (JSON.parse(text) as IDataObject);
-		} catch (error) {
+		if (text === undefined && (body === undefined || body === null)) return {};
+		if (text !== undefined && !text.trim()) return {};
+		let parsed: unknown = body;
+		if (text !== undefined) {
+			try {
+				parsed = protocol?.parseBody ? protocol.parseBody(text) : JSON.parse(text);
+			} catch (error) {
+				throw new NodeOperationError(ctx.getNode(), nonJsonResponseMessage, {
+					itemIndex,
+					description: error.message,
+				});
+			}
+		}
+		if (!isPlainObject(parsed)) {
 			throw new NodeOperationError(ctx.getNode(), nonJsonResponseMessage, {
 				itemIndex,
-				description: error.message,
+				description: '响应不是 JSON 对象',
 			});
 		}
+		return parsed as IDataObject;
 	};
 
 	const requestWithProtocol = async (
@@ -505,20 +515,13 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 		const resolved = protocol?.resolveBaseURL
 			? await protocol.resolveBaseURL(ctx, credentialType)
 			: baseURL;
-		const merged: IHttpRequestOptions = {
-			baseURL: resolved,
-			json: true,
-			encoding: 'arraybuffer',
-			...options,
-		};
+		const merged: IHttpRequestOptions = { baseURL: resolved, json: true, ...options };
 		const prepared = protocol?.prepareRequest
 			? await protocol.prepareRequest(ctx, merged, credentialType)
 			: merged;
-		const body = await ctx.helpers.httpRequestWithAuthentication.call(
-			ctx,
-			credentialType,
-			prepared,
-		);
+		const final: IHttpRequestOptions = { ...prepared, encoding: 'arraybuffer' };
+		delete final.returnFullResponse;
+		const body = await ctx.helpers.httpRequestWithAuthentication.call(ctx, credentialType, final);
 		return { json: parseProtocolBody(ctx, body, itemIndex) };
 	};
 

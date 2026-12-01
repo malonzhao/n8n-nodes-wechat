@@ -815,7 +815,6 @@ describe('共用执行器：protocol 扩展', () => {
 			{
 				baseURL: 'https://resolved.invalid',
 				json: true,
-				encoding: 'arraybuffer',
 				method: 'POST',
 				url: '/cgi-bin/demo',
 				qs: {},
@@ -890,16 +889,63 @@ describe('共用执行器：protocol 扩展', () => {
 		expect(output[0].json).toEqual({ ret: 0, errcode: 50001 });
 	});
 
-	it('未列入 staticAuthCredentials 的凭证不经过 protocol', async () => {
+	it('未列入 staticAuthCredentials 的凭证不经过 protocol 的请求字段，错误判定仍用 readErrcode', async () => {
 		const { ctx, httpRequestWithAuthentication } = demoContext();
-		httpRequestWithAuthentication.mockResolvedValue(fullResponse({ errcode: 0 }));
-		await executorP.execute(ctx, resources);
+		httpRequestWithAuthentication.mockResolvedValue(fullResponse({ errcode: 0, ret: -14 }));
+		const error = await executorP.execute(ctx, resources).catch((e) => e);
 		expect(protocol.resolveBaseURL).not.toHaveBeenCalled();
 		expect(protocol.prepareRequest).not.toHaveBeenCalled();
 		expect(httpRequestWithAuthentication.mock.calls[0][1]).toMatchObject({
 			baseURL: 'https://a.invalid',
 			returnFullResponse: true,
 		});
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('Bot 接口返回错误：ret=-14，errmsg=');
+	});
+
+	it('调用方的 encoding 与 returnFullResponse 不会覆盖原始字节请求', async () => {
+		const executorRaw = createWechatExecutor(
+			makeConfig({
+				productName: 'Bot3',
+				resourceCredentials: { push: 'credStatic' },
+				staticAuthCredentials: ['credStatic'],
+				protocol: {
+					prepareRequest: (_ctx, options) => ({
+						...options,
+						encoding: 'json',
+						returnFullResponse: true,
+					}),
+				},
+			}),
+		);
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		httpRequestWithAuthentication.mockResolvedValue(Buffer.from('{"ret":0}'));
+		await executorRaw.execute(ctx, resources);
+		const options = httpRequestWithAuthentication.mock.calls[0][1];
+		expect(options.encoding).toBe('arraybuffer');
+		expect(options).not.toHaveProperty('returnFullResponse');
+	});
+
+	it('带偏移量的 TypedArray 响应按其视图范围解析', async () => {
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		const bytes = Buffer.from('xx{"ret":0,"big":7225616052734251018}yy');
+		httpRequestWithAuthentication.mockResolvedValue(
+			new Uint8Array(bytes.buffer, bytes.byteOffset + 2, bytes.length - 4),
+		);
+		const [output] = await executorP.execute(ctx, resources);
+		expect(output[0].json).toEqual({ ret: 0, big: '7225616052734251018' });
+	});
+
+	it.each([
+		['null', 'null'],
+		['数组', '[{"ret":0}]'],
+		['数字', '123'],
+	])('响应解析结果为%s时以非 JSON 信息报错', async (_name, text) => {
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		httpRequestWithAuthentication.mockResolvedValue(Buffer.from(text));
+		const error = await executorP.execute(ctx, resources).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('Bot 接口返回的内容不是 JSON');
 	});
 
 	it('protocol 各字段都省略时以 config.baseURL 请求并按 errcode 判定', async () => {

@@ -131,6 +131,20 @@ describe('ClawBot 协议层：消息 ID 无损解析', () => {
 		expect(parseIlinkJson(text)).toEqual({ text: '"message_id": 123', note: 'a\\"msg_id":1' });
 	});
 
+	it('消息 ID 为小数或指数时保持数字，不加引号', () => {
+		expect(parseIlinkJson('{"message_id":1.5,"msg_id":2e3,"svr_id":-4E-1}')).toEqual({
+			message_id: 1.5,
+			msg_id: 2000,
+			svr_id: -0.4,
+		});
+	});
+
+	it('键名含转义字符时按解码后的键名识别', () => {
+		expect(parseIlinkJson('{"message\\u005fid":7225616052734251018}')).toEqual({
+			message_id: '7225616052734251018',
+		});
+	});
+
 	it('已是字符串的消息 ID 与其他字段保持原样', () => {
 		expect(parseIlinkJson('{"message_id":"123","client_id":12,"ok":true}')).toEqual({
 			message_id: '123',
