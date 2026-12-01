@@ -98,10 +98,10 @@ describe('ClawBot 执行器：请求构造', () => {
 
 	it('实测样本：发送文本成功时只返回裸大数 message_id，没有 ret 也视为成功', async () => {
 		const { ctx, httpRequestWithAuthentication } = messageContext();
-		httpRequestWithAuthentication.mockResolvedValue(raw('{"message_id":7533497568937842440}'));
+		httpRequestWithAuthentication.mockResolvedValue(raw('{"message_id":7225616052734251018}'));
 		const [output] = await executeClawBot(ctx, resources);
 		expect(output).toEqual([
-			{ json: { message_id: '7533497568937842440' }, pairedItem: { item: 0 } },
+			{ json: { message_id: '7225616052734251018' }, pairedItem: { item: 0 } },
 		]);
 	});
 

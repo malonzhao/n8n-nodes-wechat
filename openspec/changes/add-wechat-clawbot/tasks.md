@@ -49,10 +49,10 @@
 
 ## 6. 集成验收
 
-- [ ] 6.1 运行 `npm run lint`、`npx tsc --noEmit`、`npm test`；验证：lint 0 个错误且只有 `icon-prefer-themed-variants` 警告，类型检查与全部测试通过
-- [ ] 6.2 运行 `npm run build` 与 `node scripts/verify-install.js`；验证：两者通过，`dist/` 中有新节点、Trigger、凭证与图标
-- [ ] 6.3 在本地 n8n 实测整条链路：新建凭证并测试通过；「Wechat ClawBot Trigger → 设置输入状态 → 发送文本消息」在微信中收到回复，发送节点的接收方与上下文令牌都留空；超过 4000 字的回复被拆成多条；同一工作流中用定时触发器主动发送成功；填入失效令牌时凭证测试失败并给出重新扫码的提示；验证：逐项记录结果，实测用的工作流按固定名称保留，不停用含 Trigger 的工作流
-- [ ] 6.4 运行 `openspec validate add-wechat-clawbot --strict`，并检查 openspec 文档中没有 bot_token、用户 ID、上下文令牌等真实标识；验证：校验通过，`grep` 检查无命中
+- [x] 6.1 运行 `npm run lint`、`npx tsc --noEmit`、`npm test`；验证：lint 0 个错误且只有 `icon-prefer-themed-variants` 警告，类型检查与全部测试通过
+- [x] 6.2 运行 `npm run build` 与 `node scripts/verify-install.js`；验证：两者通过，`dist/` 中有新节点、Trigger、凭证与图标
+- [x] 6.3 在本地 n8n 实测整条链路：新建凭证并测试通过；「Wechat ClawBot Trigger → 设置输入状态 → 发送文本消息」在微信中收到回复，发送节点的接收方与上下文令牌都留空；超过 4000 字的回复被拆成多条；同一工作流中用定时触发器主动发送成功；填入失效令牌时凭证测试失败并给出重新扫码的提示；验证：逐项记录结果，实测用的工作流按固定名称保留，不停用含 Trigger 的工作流
+- [x] 6.4 运行 `openspec validate add-wechat-clawbot --strict`，并检查 openspec 文档中没有 bot_token、用户 ID、上下文令牌等真实标识；验证：校验通过，`grep` 检查无命中
 
 ## Workflow follow-up
 

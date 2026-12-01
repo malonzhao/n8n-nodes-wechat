@@ -190,7 +190,7 @@ describe('ClawBot 协议层：错误码读取', () => {
 			-4,
 			'ret=-4',
 		],
-		['发送文本成功时只返回消息 ID', '{"message_id":7533497568937842440}', undefined, ''],
+		['发送文本成功时只返回消息 ID', '{"message_id":7225616052734251018}', undefined, ''],
 		['getupdates 没有 ret 字段', '{"sync_buf":"S","get_updates_buf":"B","msgs":[]}', undefined, ''],
 	])('实测样本：%s', (_name, text, errcode, description) => {
 		const data = parseIlinkJson(text);
@@ -199,8 +199,8 @@ describe('ClawBot 协议层：错误码读取', () => {
 	});
 
 	it('实测样本：发送文本成功时的裸大数消息 ID 保留为字符串', () => {
-		expect(parseIlinkJson('{"message_id":7533497568937842440}')).toEqual({
-			message_id: '7533497568937842440',
+		expect(parseIlinkJson('{"message_id":7225616052734251018}')).toEqual({
+			message_id: '7225616052734251018',
 		});
 	});
 });
