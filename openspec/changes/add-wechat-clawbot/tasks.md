@@ -4,17 +4,17 @@
 
 实测要用一个真实的个人微信号扫码，开始前先与用户确认使用哪个账号。该账号如果已经绑定了 OpenClaw，第 4 项可能使原绑定失效，同样要先确认。实测脚本放在 `.tmp/regression/clawbot/`，测完保留。实测记录写回 design D12 时去掉 bot_token、用户 ID、上下文令牌等标识。
 
-- [ ] 0.1 从最新的 `main` 切出分支 `feat/wechat-clawbot`；验证：`git status` 显示在该分支且工作区干净
-- [ ] 0.2 编写实测脚本，完成扫码登录并取得 bot_token，确认 `qrcode_img_content` 能否在浏览器中直接显示二维码（D12 第 1 项）；验证：结论写入 D12；不能直接显示时停下，与用户确认是否引入二维码库
-- [ ] 0.3 实测版本声明与凭证测试接口（D12 第 6、7 项）：`2.4.10/n8n-nodes-wechat` 是否被接受，`getconfig` 对有效令牌、伪造令牌分别返回什么，`X-WECHAT-UIN` 取固定值是否被接受；验证：结论与返回结构写入 D12，不符预期时先按 D12 的退路修改 spec 或 design
-- [ ] 0.4 实测收发行为（D12 第 2、3、8 项）：游标置空后是否重发历史消息；不带上下文令牌发送的结果与错误码；工具调用进度消息在微信中的显示；验证：结论写入 D12，新发现的错误码登记到 D2 的 `ERRCODE_HINTS` 清单
-- [ ] 0.5 实测重复绑定（D12 第 4 项，需用户确认后再做）；验证：结论写入 D12；用户不同意实测时在 D12 标注未实测，并在 5.6 的文档已知问题中说明
+- [x] 0.1 从最新的 `main` 切出分支 `feat/wechat-clawbot`；验证：`git status` 显示在该分支且工作区干净
+- [x] 0.2 编写实测脚本，完成扫码登录并取得 bot_token，确认 `qrcode_img_content` 能否在浏览器中直接显示二维码（D12 第 1 项）；验证：结论写入 D12；不能直接显示时停下，与用户确认是否引入二维码库
+- [x] 0.3 实测版本声明与凭证测试接口（D12 第 6、7 项）：`2.4.10/n8n-nodes-wechat` 是否被接受，`getconfig` 对有效令牌、伪造令牌分别返回什么，`X-WECHAT-UIN` 取固定值是否被接受；验证：结论与返回结构写入 D12，不符预期时先按 D12 的退路修改 spec 或 design
+- [x] 0.4 实测收发行为（D12 第 2、3、8 项）：游标置空后是否重发历史消息；不带上下文令牌发送的结果与错误码；工具调用进度消息在微信中的显示；验证：结论写入 D12，新发现的错误码登记到 D2 的 `ERRCODE_HINTS` 清单
+- [x] 0.5 实测重复绑定（D12 第 4 项，需用户确认后再做）；验证：结论写入 D12；用户不同意实测时在 D12 标注未实测，并在 5.6 的文档已知问题中说明
 
 ## 1. 协议层与执行器扩展（spec: clawbot/credentials）
 
-- [ ] 1.1 按 design D2 在 `nodes/WechatClawBot/GenericFunctions.ts` 实现协议层常量与函数（版本编码、请求头、`base_info`、无损 JSON 解析、错误码读取）；验证：`test/nodes/WechatClawBot/GenericFunctions.test.ts` 覆盖 `2.4.10`、`v2.5.0-rc.1`、`2.4.10/n8n-nodes-wechat`、无法识别的版本四种编码结果，UIN 为随机 uint32 十进制字符串的 base64，超大 `message_id`、`msg_id`、`svr_id` 保留全部位数，字符串值中出现 `"message_id": 123` 字样时不被改写，`ret` 与 `errcode` 的各种组合
-- [ ] 1.2 按 design D3 为 `utils/WechatExecutor.ts` 增加可选的 `protocol` 扩展点；验证：`test/utils/WechatExecutor.test.ts` 新增用例覆盖配置 `protocol` 后的基础地址解析、请求改写、响应解析与按 `ret` 报错；公众号与企业微信的全部现有测试不做修改且通过
-- [ ] 1.3 新增 `nodes/WechatClawBot/WechatClawBot.type.ts` 与执行器实例（资源到凭证的映射、`ERRCODE_HINTS`、Custom API Call 报错）；验证：`npx tsc --noEmit` 通过；单元测试覆盖 `ret` 为 -14、-2 时错误信息含原始返回值与对应提示，开启「出错时继续」时输出错误 item 并继续
+- [x] 1.1 按 design D2 在 `nodes/WechatClawBot/GenericFunctions.ts` 实现协议层常量与函数（版本编码、请求头、`base_info`、无损 JSON 解析、错误码读取）；验证：`test/nodes/WechatClawBot/GenericFunctions.test.ts` 覆盖 `2.4.10`、`v2.5.0-rc.1`、`2.4.10/n8n-nodes-wechat`、无法识别的版本四种编码结果，UIN 为随机 uint32 十进制字符串的 base64，超大 `message_id`、`msg_id`、`svr_id` 保留全部位数，字符串值中出现 `"message_id": 123` 字样时不被改写，`ret` 与 `errcode` 的各种组合
+- [x] 1.2 按 design D3 为 `utils/WechatExecutor.ts` 增加可选的 `protocol` 扩展点；验证：`test/utils/WechatExecutor.test.ts` 新增用例覆盖配置 `protocol` 后的基础地址解析、请求改写、响应解析与按 `ret` 报错；公众号与企业微信的全部现有测试不做修改且通过
+- [x] 1.3 新增 `nodes/WechatClawBot/WechatClawBot.type.ts` 与执行器实例（资源到凭证的映射、`ERRCODE_HINTS`、Custom API Call 报错）；验证：`npx tsc --noEmit` 通过；单元测试覆盖 `ret` 为 -14、-2 时错误信息含原始返回值与对应提示，开启「出错时继续」时输出错误 item 并继续
 
 ## 2. 凭证（spec: clawbot/credentials）
 

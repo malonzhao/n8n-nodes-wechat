@@ -55,7 +55,7 @@ nodes/WechatClawBot/
 - `withBaseInfo(body, credentials)`：在请求体中合并 `base_info`。
 - `parseIlinkJson(text)`：逐字符扫描 JSON 文本，只把对象键为 `message_id`、`msg_id`、`svr_id` 的裸数字加上引号，再交给 `JSON.parse`，字符串内部的内容不受影响。按官方插件的思路自行实现，不复制其代码。
 - `readIlinkErrcode(data)`：`ret` 存在且不为 0 时返回 `ret`，否则返回不为 0 的 `errcode`，两者都没有时返回 `undefined`。
-- `ERRCODE_HINTS`：先登记 -14（重新扫码，更新 `Bot令牌(bot_token)`）和 -2（让用户先给 ClawBot 发一条消息），实测发现其他错误码后再补。
+- `ERRCODE_HINTS`：登记 -14（重新扫码，更新 `Bot令牌(bot_token)`）、-2（参数缺失或无效；主动发送时让用户先给 ClawBot 发一条消息）、-4（无法获取输入状态凭据，让用户先给 ClawBot 发一条消息），依据见 D12 实测记录。
 
 ### D3 共用执行器扩展
 
@@ -65,8 +65,8 @@ nodes/WechatClawBot/
 protocol?: {
   resolveBaseURL(ctx, credentialType): Promise<string>        // 读取凭证中的 baseurl
   prepareRequest(ctx, options, credentialType): Promise<IHttpRequestOptions>
-                                                               // 加 iLink 请求头与 base_info，改为 json: false、encoding: 'text'
-  parseBody(body): IDataObject                                 // parseIlinkJson
+                                                               // 加 iLink 请求头与 base_info，执行器以 encoding: 'arraybuffer' 取回原始字节
+  parseBody(text): IDataObject                                 // parseIlinkJson，执行器先把响应统一转成文本，空响应视为 {}
   readErrcode(data): number | undefined                        // readIlinkErrcode
   describeError(data): string                                  // 'ret=-14，errcode=-14'，用于错误信息
 }
@@ -81,7 +81,7 @@ protocol?: {
 
 - 字段按 spec。`baseurl` 提示写明：扫码结果返回的地址与默认地址不同时，以扫码结果为准。
 - `authenticate`（generic）：请求头 `Authorization: =Bearer {{$credentials.bot_token}}`。
-- 凭证测试用声明式 `test`：首选 `POST {{$credentials.baseurl}}/ilink/bot/getconfig`，请求体带 `ilink_user_id` 与固定的 `base_info`。声明式请求生成不了随机值，所以请求头中的 `X-WECHAT-UIN` 用固定值。用 `rules` 的 `responseSuccessBody` 把 `ret: -14` 判为失败，并提示重新扫码。这个接口能否区分令牌有效与失效、能否接受固定的 UIN，见 D12 第 6 项。
+- 凭证测试用声明式 `test`：首选 `POST {{$credentials.baseurl}}/ilink/bot/getconfig`，请求体带 `ilink_user_id` 与固定的 `base_info`。声明式请求生成不了随机值，所以请求头中的 `X-WECHAT-UIN` 用固定值。用 `rules` 的 `responseSuccessBody` 把 `errcode: -14` 判为失败，并提示重新扫码；其他返回（包括有效令牌下的 `ret` -4、-2）都视为令牌可用。实测结论见 D12 第 6 项。
 - 备选：`getupdates`。否决原因：会收走消息，导致 Trigger 漏收。
 
 ### D5 登录资源
@@ -159,6 +159,18 @@ trigger():
 | 7   | 服务端是否接受 `2.4.10/n8n-nodes-wechat`                  | 接受           | 改为纯 `2.4.10`，本包的标识只放在 `bot_agent` 里                    |
 | 8   | 工具调用进度消息在微信里如何显示                          | 正常显示       | 不显示或被拒绝时，先改 spec 移除该操作                              |
 | 9   | 正式运行时再点测试 Trigger，消息如何分配                  | 被分走         | 只在文档中说明                                                      |
+
+实测记录（2026-12-01，脚本在 `.tmp/regression/clawbot/`，记录中不含令牌与用户标识）：
+
+- 第 1 项：符合预期。`qrcode_img_content` 是 `https://liteapp.weixin.qq.com/q/<短码>?qrcode=<qrcode>&bot_type=3` 形式的链接，桌面浏览器打开后显示腾讯页面「请使用「微信」扫码打开」与二维码，扫码确认后得到 `confirmed`，不需要二维码库。另外观察到：二维码约 2 分钟过期；`get_qrcode_status` 每次挂起约 30 秒后返回 `wait`；响应都带 `ret: 0`；`confirmed` 的字段为 `bot_token`、`ilink_bot_id`、`baseurl`、`ilink_user_id`、`ret`、`status`，`baseurl` 与默认地址相同。
+- 第 6 项：符合预期，但失效时的字段是 `errcode` 而非 `ret`。伪造令牌、空令牌一律返回 `{"errcode":-14,"errmsg":"session timeout"}`；有效令牌在用户尚未发消息时返回 `{"ret":-4,"errmsg":"GetTypingTicket rpc failed"}`，不带 `ilink_user_id` 时返回 `{"ret":-2,"errmsg":"ilink_user_id required"}`；固定的 `X-WECHAT-UIN` 被接受；HTTP 状态码均为 200。据此 D4 改为按 `errcode: -14` 判定失败。
+- 第 7 项：符合预期。`getconfig` 与 `getupdates` 不校验版本，`2.4.10/n8n-nodes-wechat`、`2.4.10`、`1.0.0`、`9.9.9/n8n-nodes-wechat`、`abc` 都被正常处理（`getupdates` 均进入挂起）；`sendmessage` 以 `2.4.10/n8n-nodes-wechat`、`2.4.10`、`1.0.0` 发出的文本都送达。默认值保持 D11 不变。
+- 第 2 项：符合预期。收到消息并保存游标后，以空游标再次调用 `getupdates`，约 18 秒后返回 0 条消息，没有重发已收取的消息。
+- 第 3 项：与预期不同，按退路处理。用户刚给 bot 发过消息时，不带上下文令牌发送的文本照常送达；重新扫码得到新的 bot、用户尚未给新 bot 发过消息时，不带上下文令牌发送返回 `{"message_id":"…"}`（HTTP 200），但微信里没有收到。也就是服务端不报错、静默丢弃。据此修改 spec `clawbot/outbound`「没有可用令牌」场景，要求在 `上下文令牌(context_token)` 的提示与文档中说明；令牌超过 24 小时的情况未能在本次实测中验证，写入文档的已知问题。本次观察到的错误码：-2 为参数缺失（`{"ret":-2,"errmsg":"ilink_user_id required"}`），-4 为用户未与 bot 互动时取不到输入状态凭据（`{"ret":-4,"errmsg":"GetTypingTicket rpc failed"}`），已登记到 D2 的 `ERRCODE_HINTS`。其他响应形态：文本发送成功时只返回 `message_id`，没有 `ret`；工具调用进度发送成功时响应体为空字符串；`getconfig` 成功时返回 `{"ret":0,"typing_ticket":"…"}`（带不带上下文令牌都可以），`sendtyping` 成功时返回 `{"ret":0}`。
+- 第 8 项：符合预期。开始、结束（成功、失败）两种进度消息在微信里正常显示，与同一 `run_id` 的文本回复一起出现；「设置输入状态」的正在输入提示也正常显示。
+- 第 4 项：已实测（用户同意）。该微信号原先绑定 OpenClaw，为 n8n 扫码确认后，OpenClaw 的绑定失效。再为 n8n 扫一次码，得到新的 `bot_token` 与新的 `ilink_bot_id`（`ilink_user_id` 与 `baseurl` 不变），第一次的令牌立即失效，`getconfig` 与 `sendmessage` 都返回 `{"errcode":-14,"errmsg":"session timeout"}`。结论：同一微信号同一时间只能绑定一个 ClawBot 宿主，重新扫码会使之前的令牌失效。写入文档的已知问题。
+- 收到的用户消息结构：`seq`、`message_id`（uint64，按字符串输出）、`from_user_id`、`to_user_id`、`client_id`、`create_time_ms`、`update_time_ms`、`delete_time_ms`、`session_id`、`group_id`、`message_type`（1）、`message_state`（2）、`item_list`、`context_token`、`root_id`、`parent_id`；文本项为 `{ type: 1, create_time_ms, update_time_ms, is_completed, msg_id: "v1:…", button_item_list, at_bot_username_list, text_item: { text } }`。
+- 附带观察：首次以空游标调用 `getupdates`，约 18 秒后返回 0 条消息，响应只有 `sync_buf`（已废弃字段）与新的 `get_updates_buf`，没有 `ret` 与 `longpolling_timeout_ms`；之后每次空闲挂起约 18 秒。
 
 ### D13 项目规则调整
 
