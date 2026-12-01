@@ -4,6 +4,7 @@ export const option: INodePropertyOptions = {
 	name: '测试个性化菜单匹配结果',
 	value: 'tryMatchMenu',
 	action: '测试个性化菜单匹配结果',
+	description: '返回指定用户实际看到的菜单，仅已认证的公众号可用，每天最多调用 20000 次',
 	routing: {
 		request: {
 			method: 'POST',
@@ -15,11 +16,11 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '用户ID',
+		displayName: '用户ID(user_id)',
 		name: 'user_id',
 		type: 'string',
 		default: '',
-		hint: '注意：填入用户OpenID或微信号',
+		hint: '用户的 OpenID 或微信号',
 		required: true,
 	},
 ];

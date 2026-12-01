@@ -11,23 +11,25 @@ export const option: INodePropertyOptions = {
 	name: '回复音乐消息',
 	value: 'respondMusic',
 	action: '回复音乐消息',
+	description:
+		'须在 5 秒内应答上游 Wechat OfficialAccount Trigger 收到的这次消息，v2 Trigger 的「响应方式」需设为「被动回复」',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '接收方账号(ToUserName)',
+		displayName: '接收方(ToUserName)',
 		name: 'ToUserName',
 		type: 'string',
 		default: '={{$json.fromusername}}',
-		description: '用户OpenID',
+		hint: '用户的 OpenID，默认取 Trigger 输出中的 fromusername',
 		required: true,
 	},
 	{
-		displayName: '开发者微信号(FromUserName)',
+		displayName: '发送方(FromUserName)',
 		name: 'FromUserName',
 		type: 'string',
 		default: '={{$json.tousername}}',
-		description: '公众号原始ID',
+		hint: '公众号的原始 ID，默认取 Trigger 输出中的 tousername',
 		required: true,
 	},
 	{
@@ -67,14 +69,14 @@ const properties: INodeProperties[] = [
 		name: 'HQMusicUrl',
 		type: 'string',
 		default: '',
-		description: 'WIFI环境优先使用',
+		hint: 'Wi-Fi 环境下优先使用该链接播放',
 	},
 	{
-		displayName: '缩略图素材MediaId(ThumbMediaId)',
+		displayName: '缩略图媒体文件ID(ThumbMediaId)',
 		name: 'ThumbMediaId',
 		type: 'string',
 		default: '',
-		description: '素材管理接口获得',
+		hint: '接口要求必填，在「素材管理」中上传缩略图后返回的 media_id',
 	},
 ];
 

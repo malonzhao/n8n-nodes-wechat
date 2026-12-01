@@ -11,23 +11,25 @@ export const option: INodePropertyOptions = {
 	name: '回复图文消息',
 	value: 'respondNews',
 	action: '回复图文消息',
+	description:
+		'须在 5 秒内应答上游 Wechat OfficialAccount Trigger 收到的这次消息，v2 Trigger 的「响应方式」需设为「被动回复」',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '接收方账号(ToUserName)',
+		displayName: '接收方(ToUserName)',
 		name: 'ToUserName',
 		type: 'string',
 		default: '={{$json.fromusername}}',
-		description: '用户OpenID',
+		hint: '用户的 OpenID，默认取 Trigger 输出中的 fromusername',
 		required: true,
 	},
 	{
-		displayName: '开发者微信号(FromUserName)',
+		displayName: '发送方(FromUserName)',
 		name: 'FromUserName',
 		type: 'string',
 		default: '={{$json.tousername}}',
-		description: '公众号原始ID',
+		hint: '公众号的原始 ID，默认取 Trigger 输出中的 tousername',
 		required: true,
 	},
 	{
@@ -51,15 +53,16 @@ const properties: INodeProperties[] = [
 		default: '={{($parameter?.Articles?.item||[]).length}}',
 	},
 	{
-		displayName: '图文消息(Articles)',
+		displayName: '文章列表(Articles)',
 		name: 'Articles',
 		type: 'fixedCollection',
-		typeOptions: { multipleValues: true, multipleValueButtonText: '添加图文消息' },
-		placeholder: '添加图文消息',
+		typeOptions: { multipleValues: true, multipleValueButtonText: '添加文章' },
+		placeholder: '添加文章',
 		default: [{ Title: '', Description: '', PicUrl: '', Url: '' }],
+		hint: '回复用户发来的文本、图片、语音、视频、图文、地理位置消息时只能回复 1 篇，其他场景最多 8 篇，超出部分不发送',
 		options: [
 			{
-				displayName: '图文消息(Articles)',
+				displayName: '文章',
 				name: 'item',
 				values: [
 					{
@@ -79,14 +82,14 @@ const properties: INodeProperties[] = [
 						name: 'PicUrl',
 						type: 'string',
 						default: '',
-						description: '支持JPG、PNG格式，建议尺寸：大图(360*200)、小图(200*200)',
+						hint: '支持 JPG、PNG 格式，大图建议 360×200，小图建议 200×200',
 					},
 					{
 						displayName: '文章链接(Url)',
 						name: 'Url',
 						type: 'string',
 						default: '',
-						description: '点击图文消息后跳转的文章链接',
+						hint: '用户点击文章后打开的链接',
 					},
 				],
 			},

@@ -158,11 +158,9 @@ export const execute: OperationExecute = async (ctx, itemIndex) => {
 	const toUserName = ctx.getNodeParameter('ToUserName', itemIndex, '') as string;
 	const fromUserName = ctx.getNodeParameter('FromUserName', itemIndex, '') as string;
 	if (!toUserName || !fromUserName) {
-		throw new NodeOperationError(
-			node,
-			'接收方账号(ToUserName)与开发者微信号(FromUserName)不能为空',
-			{ itemIndex },
-		);
+		throw new NodeOperationError(node, '接收方(ToUserName)与发送方(FromUserName)不能为空', {
+			itemIndex,
+		});
 	}
 	const reply: IDataObject = {
 		ToUserName: toUserName,

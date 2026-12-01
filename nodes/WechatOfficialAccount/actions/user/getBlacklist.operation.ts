@@ -12,6 +12,7 @@ export const option: INodePropertyOptions = {
 	name: '获取公众号的黑名单列表',
 	value: 'getBlacklist',
 	action: '获取公众号的黑名单列表',
+	description: '仅已认证的公众号可用，每页最多 1000 个 OpenID',
 	routing: {
 		request: {
 			method: 'POST',
@@ -25,14 +26,14 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	returnAllProperty(
-		'开启后从黑名单开头按 next_openid 自动翻页，每个 OpenID 输出为一个 item；关闭时只请求一页并原样输出响应',
+		'开启后从黑名单开头按 next_openid 自动翻页，每页最多 1000 个，每个 OpenID 输出为一个 item；关闭时只请求一页并原样输出响应',
 	),
 	hideWhenReturnAll({
-		displayName: '起始OpenID',
+		displayName: '起始OpenID(begin_openid)',
 		name: 'begin_openid',
 		type: 'string',
 		default: '',
-		hint: '注意：输入为空时从开头拉取',
+		hint: '填写上一页响应中的 next_openid，留空时从头开始拉取',
 	}),
 ];
 
@@ -51,7 +52,7 @@ export const pagination: Pagination = {
 	firstCursor: '',
 };
 
-/** v2 按 routing 取参，起始OpenID 留空时以空串发送。 */
+/** v2 按 routing 取参，起始OpenID(begin_openid) 留空时以空串发送。 */
 export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
 	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
 	return { ...options, body: { begin_openid: '', ...(options.body as IDataObject) } };

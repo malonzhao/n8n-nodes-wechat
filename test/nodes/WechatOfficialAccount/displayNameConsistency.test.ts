@@ -10,10 +10,27 @@ import { RequestBuilder } from '../../../nodes/WechatOfficialAccount/WechatOffic
 import { createOfficialAccountContext } from '../../helpers/officialAccount';
 
 /** 参与一致性检查的资源，后续资源在此追加。 */
-const RESOURCES = ['comment', 'customerService', 'material', 'draft', 'publish'] as const;
+const RESOURCES = [
+	'comment',
+	'customerService',
+	'material',
+	'draft',
+	'publish',
+	'menu',
+	'template',
+	'user',
+	'response',
+	'generic',
+] as const;
 
 /** 带 buildRequest 但没有任何引用参数标签的本地报错的操作。 */
-const UNLABELED_OPERATIONS = new Set(['createDraft', 'getPublish']);
+const UNLABELED_OPERATIONS = new Set([
+	'createDraft',
+	'getPublish',
+	'createCustomMenu',
+	'createConditionalMenu',
+	'getBlacklist',
+]);
 
 /** 操作模块中本测试用到的导出。 */
 interface OperationModule {
@@ -96,10 +113,13 @@ const tryBuild = async (
 const labelsOf = (error: LocalError | undefined): string[] =>
 	error ? [...labelsIn(error.message), ...labelsIn(error.description)] : [];
 
-/** 返回参数默认值的非法候选值：非整数、0、空对象，以及把多值集合中的条目重复一遍。 */
+/** 返回参数默认值的非法候选值：非整数、0、空对象、把 collection 中的单个字段改为非整数，以及把多值集合中的条目重复一遍。 */
 const invalidValuesOf = (value: unknown): IDataObject[string][] => {
 	const candidates: IDataObject[string][] = ['abc', 0, {}];
 	if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+		for (const [key, entry] of Object.entries(value)) {
+			if (!Array.isArray(entry)) candidates.push({ ...structuredClone(value), [key]: 'abc' });
+		}
 		const doubled = Object.fromEntries(
 			Object.entries(value).map(([key, entries]) => [
 				key,

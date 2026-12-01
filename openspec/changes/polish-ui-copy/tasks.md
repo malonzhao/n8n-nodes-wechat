@@ -49,24 +49,24 @@
 
 ## 4. 公众号：菜单、模板消息、用户、被动回复、通用接口与节点说明
 
-- [ ] 4.1 改写菜单管理文案：一级、二级菜单的数量限制从显示名移到 hint，字节限制对照文档核实。验证：菜单相关测试通过
-- [ ] 4.2 资源「消息模板管理」改为「模板消息」，改写模板消息各操作文案；「模板内容」hint 给出 JSON 格式示例，不再提“注意事项”。验证：`template.test.ts` 通过
-- [ ] 4.3 改写用户管理文案：
+- [x] 4.1 改写菜单管理文案：一级、二级菜单的数量限制从显示名移到 hint，字节限制对照文档核实。验证：菜单相关测试通过
+- [x] 4.2 资源「消息模板管理」改为「模板消息」，改写模板消息各操作文案；「模板内容」hint 给出 JSON 格式示例，不再提“注意事项”。验证：`template.test.ts` 通过
+- [x] 4.3 改写用户管理文案：
   - 「获取标签下粉丝列表」改为「获取标签下用户列表」；
   - OpenID 列表的 hint 说明逐个添加与数量上限，`batchUntagging` 补上上限；
   - `toIntegerFields` 中的「标签ID(tagid)」与新显示名一致。
 
   验证：用户相关与 `pagination.test.ts` 的用例通过
 
-- [ ] 4.4 改写被动回复与通用接口文案：
+- [x] 4.4 改写被动回复与通用接口文案：
   - `文本信息(Text)` 改为 `文本内容(Content)`；
   - 接收方、发送方的说明移到 hint；`WIFI` 改为 `Wi-Fi`；
   - 本地参数只写中文。
 
   验证：被动回复与 `generic.test.ts` 通过
 
-- [ ] 4.5 公众号主节点 description 改为中文用途说明；每个公众号操作按 D6 补上 description，并检查不与名称重复。验证：`npm run lint` 中没有 `node-param-option-description-identical-to-name` 报错
-- [ ] 4.6 把本组操作加入一致性测试；同步 `docs/official-account.md` 其余章节，以及 README 中引用的公众号操作名与资源名。验证：测试通过；`grep -nE "评论|粉丝|消息模板管理|媒体ID|素材ID" docs/official-account.md README.md` 没有残留
+- [x] 4.5 公众号主节点 description 改为中文用途说明；每个公众号操作按 D6 补上 description，并检查不与名称重复。验证：`npm run lint` 中没有 `node-param-option-description-identical-to-name` 报错
+- [x] 4.6 把本组操作加入一致性测试；同步 `docs/official-account.md` 其余章节，以及 README 中引用的公众号操作名与资源名。验证：测试通过；`grep -nE "评论|粉丝|消息模板管理|媒体ID|素材ID" docs/official-account.md README.md` 没有残留
 
 ## 5. 企业微信全部资源与节点说明
 

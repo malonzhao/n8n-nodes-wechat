@@ -18,6 +18,7 @@ export const option: INodePropertyOptions = {
 	name: '发送模板消息',
 	value: 'sendTemplateMessage',
 	action: '发送模板消息',
+	description: '仅已认证的服务号可用，需先通过「选用模板」把模板添加到账号',
 	routing: {
 		request: {
 			method: 'POST',
@@ -36,51 +37,53 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '用户OpenId',
+		displayName: '用户OpenID(touser)',
 		name: 'touser',
 		type: 'string',
 		default: '',
 		required: true,
+		hint: '用户在本公众号下的 OpenID，例如 Trigger 输出中的 fromusername',
 	},
 	{
-		displayName: '模板ID',
+		displayName: '模板ID(template_id)',
 		name: 'template_id',
 		type: 'string',
 		default: '',
 		required: true,
+		hint: '「选用模板」返回的 template_id，也可在「获取已选用模板列表」中查看',
 	},
 	{
-		displayName: '模板跳转链接',
+		displayName: '模板跳转链接(url)',
 		name: 'url',
 		type: 'string',
 		default: '',
-		hint: '注意：海外账号没有跳转能力，url 和 miniprogram 同时不填，无跳转，url 和 miniprogram 同时填写，优先跳转小程序',
+		hint: '用户点击消息后打开的链接；与「小程序跳转配置(miniprogram)」都填写时优先跳转小程序，都不填时无跳转；海外账号不支持跳转',
 	},
 	{
-		displayName: '小程序跳转配置',
+		displayName: '小程序跳转配置(miniprogram)',
 		name: 'miniprogram',
 		type: 'collection',
 		default: { appid: '', pagepath: '' },
-		hint: '注意：url 和 miniprogram 同时不填，无跳转，url 和 miniprogram 同时填写，优先跳转小程序',
+		hint: '填写后优先跳转小程序，微信客户端版本不支持跳转小程序时打开「模板跳转链接(url)」',
 		options: [
-			{ displayName: '小程序Appid', name: 'appid', type: 'string', default: '' },
-			{ displayName: '小程序跳转路径', name: 'pagepath', type: 'string', default: '' },
+			{ displayName: '小程序AppID(appid)', name: 'appid', type: 'string', default: '' },
+			{ displayName: '小程序跳转路径(pagepath)', name: 'pagepath', type: 'string', default: '' },
 		],
 	},
 	{
-		displayName: '模板内容',
+		displayName: '模板内容(data)',
 		name: 'data',
 		type: 'json',
 		default: '{}',
-		hint: '注意：需根据模板给定的格式给出（参考注意事项），格式形如: { "key1": { "value": any }, "key2": { "value": any } }',
+		hint: 'JSON 对象，键为模板中的关键词，例如 {"thing1":{"value":"巧克力"},"time2":{"value":"2024-01-01 10:00"}}；关键词可在「获取已选用模板列表」返回的模板内容中查看',
 		required: true,
 	},
 	{
-		displayName: '防重入ID',
+		displayName: '防重入ID(client_msg_id)',
 		name: 'client_msg_id',
 		type: 'string',
 		default: '',
-		hint: '说明：对于同一个openid + client_msg_id, 只发送一条消息,10分钟有效,超过10分钟不保证效果。若无防重入需求，可不填',
+		hint: '同一用户与同一防重入ID 在 10 分钟内只发送一条消息，超过 10 分钟不保证去重；不需要防重入时留空',
 	},
 ];
 
@@ -107,11 +110,11 @@ export const legacyExecute = async (ctx: IExecuteFunctions): Promise<INodeExecut
 	}
 };
 
-/** 「模板内容」的格式示例。 */
+/** 模板内容(data) 的格式示例。 */
 const TEMPLATE_DATA_EXAMPLE =
 	'{ "thing1": { "value": "巧克力" }, "time2": { "value": "2024-01-01 10:00" } }';
 
-/** 读取「模板内容」，接受 JSON 文本或表达式直接返回的对象，结果必须是 JSON 对象。 */
+/** 读取模板内容(data)，接受 JSON 文本或表达式直接返回的对象，结果必须是 JSON 对象。 */
 const readTemplateData = (ctx: IExecuteFunctions, itemIndex: number): IDataObject => {
 	const raw = ctx.getNodeParameter('data', itemIndex);
 	let data: unknown = raw;
@@ -119,14 +122,14 @@ const readTemplateData = (ctx: IExecuteFunctions, itemIndex: number): IDataObjec
 		try {
 			data = jsonParse(raw);
 		} catch (error) {
-			throw new NodeOperationError(ctx.getNode(), '「模板内容」不是合法的 JSON 对象', {
+			throw new NodeOperationError(ctx.getNode(), '模板内容(data) 不是合法的 JSON 对象', {
 				itemIndex,
 				description: `解析错误：${error.message}；格式示例：${TEMPLATE_DATA_EXAMPLE}`,
 			});
 		}
 	}
 	if (!isPlainObject(data)) {
-		throw new NodeOperationError(ctx.getNode(), '「模板内容」需要是 JSON 对象', {
+		throw new NodeOperationError(ctx.getNode(), '模板内容(data) 需要是 JSON 对象', {
 			itemIndex,
 			description: `格式示例：${TEMPLATE_DATA_EXAMPLE}`,
 		});
@@ -134,7 +137,7 @@ const readTemplateData = (ctx: IExecuteFunctions, itemIndex: number): IDataObjec
 	return data as IDataObject;
 };
 
-/** v2 执行路径构造发送模板消息的请求，「模板内容」原样放进请求体，其余空的可选字段被剔除。 */
+/** v2 执行路径构造发送模板消息的请求，模板内容(data) 原样放进请求体，其余空的可选字段被剔除。 */
 export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
 	const data = readTemplateData(ctx, itemIndex);
 	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
