@@ -1,4 +1,10 @@
-import { IDataObject, IExecuteFunctions, NodeApiError, NodeOperationError } from 'n8n-workflow';
+import {
+	IDataObject,
+	IExecuteFunctions,
+	IHttpRequestOptions,
+	NodeApiError,
+	NodeOperationError,
+} from 'n8n-workflow';
 import {
 	buildGenericApiRequest,
 	createWechatExecutor,
@@ -766,5 +772,156 @@ describe('共用执行器：没有 kind 的旧写法', () => {
 		);
 		expect(sentParams(httpRequestWithAuthentication)).toEqual([{}, { cursor: '1' }]);
 		expect(records).toEqual([{ json: { n: 1 } }]);
+	});
+});
+
+describe('共用执行器：protocol 扩展', () => {
+	const protocol = {
+		resolveBaseURL: jest.fn(async () => 'https://resolved.invalid'),
+		prepareRequest: jest.fn(async (_ctx: IExecuteFunctions, options: IHttpRequestOptions) => ({
+			...options,
+			headers: { 'X-Demo': '1' },
+			body: { ...(options.body as IDataObject), meta: 'm' },
+		})),
+		parseBody: jest.fn((text: string) => JSON.parse(text.replace(/"big":(\d+)/g, '"big":"$1"'))),
+		readErrcode: jest.fn((data: unknown) => {
+			const { ret } = (data ?? {}) as IDataObject;
+			return ret === undefined || ret === 0 ? undefined : Number(ret);
+		}),
+		describeError: jest.fn((data: unknown) => `ret=${(data as IDataObject).ret}`),
+	};
+
+	const executorP = createWechatExecutor(
+		makeConfig({
+			productName: 'Bot',
+			baseURL: 'https://p.invalid',
+			resourceCredentials: { demo: 'credA', push: 'credStatic' },
+			errcodeHints: { [-14]: { hint: '重新登录' } },
+			staticAuthCredentials: ['credStatic'],
+			protocol,
+		}),
+	);
+
+	beforeEach(() => jest.clearAllMocks());
+
+	it('基础地址取 resolveBaseURL，请求经 prepareRequest 改写后以原始字节请求', async () => {
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		httpRequestWithAuthentication.mockResolvedValue(Buffer.from('{"ret":0}'));
+		const [output] = await executorP.execute(ctx, resources);
+		expect(output).toEqual([{ json: { ret: 0 }, pairedItem: { item: 0 } }]);
+		expect(protocol.resolveBaseURL).toHaveBeenCalledWith(ctx, 'credStatic');
+		expect(protocol.prepareRequest).toHaveBeenCalledWith(
+			ctx,
+			{
+				baseURL: 'https://resolved.invalid',
+				json: true,
+				encoding: 'arraybuffer',
+				method: 'POST',
+				url: '/cgi-bin/demo',
+				qs: {},
+				body: { msg: 'hi' },
+			},
+			'credStatic',
+		);
+		const [type, options, extra] = httpRequestWithAuthentication.mock.calls[0];
+		expect(type).toBe('credStatic');
+		expect(options).toEqual({
+			baseURL: 'https://resolved.invalid',
+			json: true,
+			encoding: 'arraybuffer',
+			method: 'POST',
+			url: '/cgi-bin/demo',
+			qs: {},
+			headers: { 'X-Demo': '1' },
+			body: { msg: 'hi', meta: 'm' },
+		});
+		expect(extra).toBeUndefined();
+	});
+
+	it.each([
+		['Buffer', Buffer.from('{"ret":0,"big":7225616052734251018}')],
+		['string', '{"ret":0,"big":7225616052734251018}'],
+		['ArrayBuffer', new Uint8Array(Buffer.from('{"ret":0,"big":7225616052734251018}')).buffer],
+	])('%s 响应经 parseBody 解析，大数保留全部位数', async (_name, body) => {
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		httpRequestWithAuthentication.mockResolvedValue(body);
+		const [output] = await executorP.execute(ctx, resources);
+		expect(output[0].json).toEqual({ ret: 0, big: '7225616052734251018' });
+		expect(protocol.parseBody).toHaveBeenCalledTimes(1);
+	});
+
+	it('响应已被解析成对象时原样使用，空响应视为空对象', async () => {
+		const first = demoContext('push');
+		first.httpRequestWithAuthentication.mockResolvedValue({ ret: 0, ok: true });
+		const [objectOutput] = await executorP.execute(first.ctx, resources);
+		expect(objectOutput[0].json).toEqual({ ret: 0, ok: true });
+		const second = demoContext('push');
+		second.httpRequestWithAuthentication.mockResolvedValue(Buffer.from(''));
+		const [emptyOutput] = await executorP.execute(second.ctx, resources);
+		expect(emptyOutput[0].json).toEqual({});
+		expect(protocol.parseBody).not.toHaveBeenCalled();
+	});
+
+	it('parseBody 失败时以非 JSON 信息报错，英文产品名后补半角空格', async () => {
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		httpRequestWithAuthentication.mockResolvedValue(Buffer.from('<html></html>'));
+		const error = await executorP.execute(ctx, resources).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('Bot 接口返回的内容不是 JSON');
+		expect(executorP.nonJsonResponseMessage).toBe('Bot 接口返回的内容不是 JSON');
+	});
+
+	it('按 readErrcode 判定，错误信息带 describeError 与 errmsg，提示按返回值匹配', async () => {
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		httpRequestWithAuthentication.mockResolvedValue(
+			Buffer.from('{"ret":-14,"errcode":0,"errmsg":"expired"}'),
+		);
+		const error = await executorP.execute(ctx, resources).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('Bot 接口返回错误：ret=-14，errmsg=expired');
+		expect(error.description).toBe('重新登录');
+		expect(executorP.getErrcodeHint(-14)).toBe('重新登录');
+	});
+
+	it('配置 protocol 时 errcode 不为 0 但 readErrcode 返回 undefined 不报错', async () => {
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		httpRequestWithAuthentication.mockResolvedValue(Buffer.from('{"ret":0,"errcode":50001}'));
+		const [output] = await executorP.execute(ctx, resources);
+		expect(output[0].json).toEqual({ ret: 0, errcode: 50001 });
+	});
+
+	it('未列入 staticAuthCredentials 的凭证不经过 protocol', async () => {
+		const { ctx, httpRequestWithAuthentication } = demoContext();
+		httpRequestWithAuthentication.mockResolvedValue(fullResponse({ errcode: 0 }));
+		await executorP.execute(ctx, resources);
+		expect(protocol.resolveBaseURL).not.toHaveBeenCalled();
+		expect(protocol.prepareRequest).not.toHaveBeenCalled();
+		expect(httpRequestWithAuthentication.mock.calls[0][1]).toMatchObject({
+			baseURL: 'https://a.invalid',
+			returnFullResponse: true,
+		});
+	});
+
+	it('protocol 各字段都省略时以 config.baseURL 请求并按 errcode 判定', async () => {
+		const executorEmpty = createWechatExecutor(
+			makeConfig({
+				productName: 'Bot2',
+				baseURL: 'https://empty.invalid',
+				resourceCredentials: { push: 'credStatic' },
+				staticAuthCredentials: ['credStatic'],
+				protocol: {},
+			}),
+		);
+		const { ctx, httpRequestWithAuthentication } = demoContext('push');
+		httpRequestWithAuthentication.mockResolvedValue(
+			Buffer.from('{"errcode":40001,"errmsg":"invalid"}'),
+		);
+		await expect(executorEmpty.execute(ctx, resources)).rejects.toThrow(
+			'Bot2 接口返回错误：errcode=40001，errmsg=invalid',
+		);
+		expect(httpRequestWithAuthentication.mock.calls[0][1]).toMatchObject({
+			baseURL: 'https://empty.invalid',
+			encoding: 'arraybuffer',
+		});
 	});
 });
