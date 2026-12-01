@@ -18,22 +18,22 @@
 
 ## 2. 凭证（spec: clawbot/credentials）
 
-- [ ] 2.1 新增 `credentials/WechatClawBotApi.credentials.ts`（字段、`authenticate`、声明式 `test`）与图标，在 `package.json` 的 `n8n.credentials` 登记；验证：`test/credentials/WechatClawBotCredentials.test.ts` 覆盖字段、密码框、`authenticate` 注入的请求头、`test` 的请求与 `rules`；`npm run build` 后 `dist/credentials/` 中有该文件
-- [ ] 2.2 `docs/clawbot.md` 新增「凭证」章节：各字段的来源、何时需要覆盖 `插件版本(channel_version)`、令牌失效后的处理；验证：字段名与凭证表单逐字一致，`npx prettier --check docs/clawbot.md` 通过
+- [x] 2.1 新增 `credentials/WechatClawBotApi.credentials.ts`（字段、`authenticate`、声明式 `test`）与图标，在 `package.json` 的 `n8n.credentials` 登记；验证：`test/credentials/WechatClawBotCredentials.test.ts` 覆盖字段、密码框、`authenticate` 注入的请求头、`test` 的请求与 `rules`；`npm run build` 后 `dist/credentials/` 中有该文件
+- [x] 2.2 `docs/clawbot.md` 新增「凭证」章节：各字段的来源、何时需要覆盖 `插件版本(channel_version)`、令牌失效后的处理；验证：字段名与凭证表单逐字一致，`npx prettier --check docs/clawbot.md` 通过
 
 ## 3. 登录资源（spec: clawbot/login）
 
-- [ ] 3.1 新增主节点 `WechatClawBot.node.ts`（资源、操作、按资源切换凭证、由选项生成的副标题）与图标，在 `package.json` 的 `n8n.nodes` 登记；验证：`npm run build` 与 `npm run lint` 通过，单元测试断言「登录」资源不要求凭证、副标题为「资源名: 操作名」
-- [ ] 3.2 实现「获取登录二维码」（design D5）；验证：单元测试覆盖请求地址固定为默认接口地址、请求不带 `Authorization` 与 `base_info`、开启与关闭「要求数字校验」时的请求体、原样输出、接口失败时抛 `NodeApiError`、多个 item 逐项执行且带 `pairedItem`
-- [ ] 3.3 实现「查询扫码状态」；验证：单元测试覆盖 `wait`、`confirmed`、`expired`、`binded_redirect` 的原样输出，客户端超时输出 `wait`，HTTP 失败报错，填写校验数字时带 `verify_code`，填写轮询地址时请求发往新地址，执行后凭证与静态数据不变
+- [x] 3.1 新增主节点 `WechatClawBot.node.ts`（资源、操作、按资源切换凭证、由选项生成的副标题）与图标，在 `package.json` 的 `n8n.nodes` 登记；验证：`npm run build` 与 `npm run lint` 通过，单元测试断言「登录」资源不要求凭证、副标题为「资源名: 操作名」
+- [x] 3.2 实现「获取登录二维码」（design D5）；验证：单元测试覆盖请求地址固定为默认接口地址、请求不带 `Authorization` 与 `base_info`、开启与关闭「要求数字校验」时的请求体、原样输出、接口失败时抛 `NodeApiError`、多个 item 逐项执行且带 `pairedItem`
+- [x] 3.3 实现「查询扫码状态」；验证：单元测试覆盖 `wait`、`confirmed`、`expired`、`binded_redirect` 的原样输出，客户端超时输出 `wait`，HTTP 失败报错，填写校验数字时带 `verify_code`，填写轮询地址时请求发往新地址，执行后凭证与静态数据不变
 - [ ] 3.4 `docs/clawbot.md` 新增「扫码绑定」章节：两个操作的参数与输出、各状态的含义与下一步、把 bot_token 填入凭证并删除执行记录、二维码不要交给第三方渲染；验证：按文档步骤在本地 n8n 完成一次绑定并得到可用凭证
 
 ## 4. Trigger（spec: clawbot/inbound）
 
-- [ ] 4.1 新增 `test/helpers/fakeTriggerFunctions.ts`，伪造 `ITriggerFunctions`（`emit`、`emitError`、静态数据、凭证、可编排的 HTTP 响应与可控时钟）；验证：一个冒烟用例通过
-- [ ] 4.2 按 design D6 实现 `WechatClawBotTrigger.node.ts` 的长轮询主循环、消息过滤与副标题，在 `package.json` 登记；验证：单元测试覆盖单条与多条消息各自触发、跳过 `message_type` 为 2 的消息、按「消息类型」过滤、长轮询超时不触发、采用服务端建议的超时、语音转写与 `ref_msg` 原样输出
-- [ ] 4.3 实现游标持久化与上下文令牌缓存（design D7 的缓存部分）；验证：单元测试覆盖游标原样回传、空游标不覆盖、重新创建 Trigger 后从已存游标继续、同一用户的令牌被新消息覆盖、超过 50 个用户时淘汰最早的
-- [ ] 4.4 实现令牌失效暂停、失败退避、上下线通知与停用中断；验证：单元测试用可控时钟覆盖 -14 时 `emitError` 并在一小时内不再请求、暂停期间停用立即结束、连续 3 次失败后等待 30 秒、通知失败不阻止激活、`closeFunction` 取消进行中的请求且之后不再 `emit`、手动测试模式不发上下线通知
+- [x] 4.1 新增 `test/helpers/fakeTriggerFunctions.ts`，伪造 `ITriggerFunctions`（`emit`、`emitError`、静态数据、凭证、可编排的 HTTP 响应与可控时钟）；验证：一个冒烟用例通过
+- [x] 4.2 按 design D6 实现 `WechatClawBotTrigger.node.ts` 的长轮询主循环、消息过滤与副标题，在 `package.json` 登记；验证：单元测试覆盖单条与多条消息各自触发、跳过 `message_type` 为 2 的消息、按「消息类型」过滤、长轮询超时不触发、采用服务端建议的超时、语音转写与 `ref_msg` 原样输出
+- [x] 4.3 实现游标持久化与上下文令牌缓存（design D7 的缓存部分）；验证：单元测试覆盖游标原样回传、空游标不覆盖、重新创建 Trigger 后从已存游标继续、同一用户的令牌被新消息覆盖、超过 50 个用户时淘汰最早的
+- [x] 4.4 实现令牌失效暂停、失败退避、上下线通知与停用中断；验证：单元测试用可控时钟覆盖 -14 时 `emitError` 并在一小时内不再请求、暂停期间停用立即结束、连续 3 次失败后等待 30 秒、通知失败不阻止激活、`closeFunction` 取消进行中的请求且之后不再 `emit`、手动测试模式不发上下线通知
 - [ ] 4.5 在本地 n8n 实测 Trigger（含 D12 第 5、9 项）：激活后收到文本与语音消息；重启 n8n 后游标与令牌缓存仍在；停用在数秒内完成；正式运行时点测试 Trigger 的消息分配情况；验证：结论写入 D12；静态数据未写回时先按 D12 的退路修改 spec；用于实测的工作流按固定名称保留
 - [ ] 4.6 `docs/clawbot.md` 新增「接收消息」章节：输出字段、消息类型取值、一个凭证只配一个 Trigger、令牌失效的表现与恢复、重启后的行为；验证：输出字段说明与 4.5 实测得到的结构一致
 

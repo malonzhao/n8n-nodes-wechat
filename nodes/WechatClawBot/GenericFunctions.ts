@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import {
+	FunctionsBase,
 	ICredentialDataDecryptedObject,
 	IDataObject,
 	IExecuteFunctions,
@@ -183,7 +184,7 @@ export const describeIlinkError = (data: unknown): string => {
 
 /** 读取凭证中的接口地址，留空时用默认地址，并去掉末尾的斜杠。 */
 export const resolveBaseURL = async (
-	ctx: IExecuteFunctions,
+	ctx: Pick<FunctionsBase, 'getCredentials'>,
 	credentialType: string = CREDENTIAL_TYPE,
 ): Promise<string> => {
 	const credentials = await ctx.getCredentials(credentialType);

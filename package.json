@@ -43,13 +43,16 @@
     "credentials": [
       "dist/credentials/WechatOfficialAccountApi.credentials.js",
       "dist/credentials/WechatWorkApi.credentials.js",
-      "dist/credentials/WechatWorkMessagePushApi.credentials.js"
+      "dist/credentials/WechatWorkMessagePushApi.credentials.js",
+      "dist/credentials/WechatClawBotApi.credentials.js"
     ],
     "nodes": [
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccount.node.js",
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node.js",
       "dist/nodes/WechatWork/WechatWork.node.js",
-      "dist/nodes/WechatWork/WechatWorkTrigger.node.js"
+      "dist/nodes/WechatWork/WechatWorkTrigger.node.js",
+      "dist/nodes/WechatClawBot/WechatClawBot.node.js",
+      "dist/nodes/WechatClawBot/WechatClawBotTrigger.node.js"
     ]
   },
   "devDependencies": {

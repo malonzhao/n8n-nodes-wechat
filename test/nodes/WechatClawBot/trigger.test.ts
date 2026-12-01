@@ -1,0 +1,559 @@
+import { IDataObject, IHttpRequestOptions, NodeApiError, WorkflowExecuteMode } from 'n8n-workflow';
+import {
+	resetTokenPauses,
+	WechatClawBotTrigger,
+} from '../../../nodes/WechatClawBot/WechatClawBotTrigger.node';
+import {
+	createFakeTriggerContext,
+	createStaticData,
+	FakeStaticData,
+	rawBody,
+	ScriptedResponse,
+} from '../../helpers/fakeTriggerFunctions';
+import { evaluateSubtitle } from '../../helpers/subtitle';
+
+const GET_UPDATES = '/ilink/bot/getupdates';
+const NOTIFY_START = '/ilink/bot/msg/notifystart';
+const NOTIFY_STOP = '/ilink/bot/msg/notifystop';
+const ALL_TYPES = ['text', 'image', 'voice', 'file', 'video'];
+const CREDENTIAL_ID = 'cred-1';
+const HOUR = 60 * 60 * 1000;
+const HINT_MINUS_14 =
+	'令牌失效：请在「登录」资源中重新扫码，把新的 bot_token 填入凭证的「Bot令牌(bot_token)」';
+
+const credentials = {
+	wechatClawBotApi: { bot_token: 'TOKEN', baseurl: '', channel_version: '', bot_agent: '' },
+};
+
+const userMessage = (overrides: IDataObject = {}): IDataObject => ({
+	seq: 1,
+	message_id: '100',
+	from_user_id: 'user-a@im.wechat',
+	to_user_id: 'bot@im.bot',
+	create_time_ms: 1764547200000,
+	message_type: 1,
+	message_state: 2,
+	item_list: [{ type: 1, text_item: { text: '你好' } }],
+	context_token: 'ctx-1',
+	...overrides,
+});
+
+const updates = (msgs: IDataObject[], extra: IDataObject = {}): ScriptedResponse => ({
+	body: { ret: 0, msgs, get_updates_buf: 'buf-next', ...extra },
+});
+
+interface StartOptions {
+	responses?: Record<string, ScriptedResponse[]>;
+	messageTypes?: string[];
+	mode?: WorkflowExecuteMode;
+	staticData?: FakeStaticData;
+}
+
+const closers: Array<() => Promise<void>> = [];
+
+const flush = async () => {
+	await jest.advanceTimersByTimeAsync(0);
+};
+
+const start = async ({
+	responses = {},
+	messageTypes = ALL_TYPES,
+	mode = 'trigger',
+	staticData = createStaticData(),
+}: StartOptions = {}) => {
+	const fake = createFakeTriggerContext({
+		parameters: { messageTypes },
+		credentials,
+		credentialId: CREDENTIAL_ID,
+		mode,
+		staticData,
+		responses,
+	});
+	const response = await new WechatClawBotTrigger().trigger.call(fake.ctx);
+	const close = response.closeFunction as () => Promise<void>;
+	closers.push(close);
+	await flush();
+	return { ...fake, close };
+};
+
+const bodyOf = (request: IHttpRequestOptions) => request.body as IDataObject;
+
+beforeEach(() => {
+	jest.useFakeTimers();
+	resetTokenPauses();
+});
+
+afterEach(async () => {
+	while (closers.length) await (closers.pop() as () => Promise<void>)();
+	await flush();
+	resetTokenPauses();
+	jest.useRealTimers();
+});
+
+describe('伪造 Trigger 上下文', () => {
+	it('冒烟：按路径编排响应，默认长轮询挂起，静态数据可读写', async () => {
+		const fake = createFakeTriggerContext({
+			credentials,
+			responses: { '/a': [{ body: { ret: 0 } }, { error: new Error('boom') }] },
+		});
+		const call = (url: string, extra: Partial<IHttpRequestOptions> = {}) =>
+			fake.ctx.helpers.httpRequestWithAuthentication.call(fake.ctx, 'wechatClawBotApi', {
+				url,
+				...extra,
+			});
+		await expect(call('/a')).resolves.toEqual(rawBody({ ret: 0 }));
+		await expect(call('/a')).rejects.toThrow('boom');
+		await expect(call('/b')).resolves.toEqual(rawBody({ ret: 0 }));
+		const pending = call(GET_UPDATES, { timeout: 1000 });
+		const settled = expect(pending).rejects.toMatchObject({ code: 'ECONNABORTED' });
+		await jest.advanceTimersByTimeAsync(1000);
+		await settled;
+		fake.ctx.getWorkflowStaticData('node').get_updates_buf = 'x';
+		expect(fake.staticData.node).toEqual({ get_updates_buf: 'x' });
+		expect(fake.ctx.getMode()).toBe('trigger');
+		expect(fake.requestsTo('/a')).toHaveLength(2);
+	});
+});
+
+describe('ClawBot Trigger：描述', () => {
+	const { description } = new WechatClawBotTrigger();
+
+	it('节点名、显示名、凭证与参数', () => {
+		expect(description).toMatchObject({
+			name: 'wechatClawBotTrigger',
+			displayName: 'Wechat ClawBot Trigger',
+			defaults: { name: 'Wechat ClawBot Trigger' },
+			group: ['trigger'],
+			version: 1,
+			inputs: [],
+			icon: 'file:WechatClawBot.svg',
+			credentials: [{ name: 'wechatClawBotApi', required: true }],
+		});
+		const [notice, messageTypes] = description.properties;
+		expect(notice).toMatchObject({
+			type: 'notice',
+			displayName: '同一凭证只应由一个 Trigger 收取消息，手动测试或多个工作流同时收取会分走消息',
+		});
+		expect(messageTypes).toMatchObject({
+			displayName: '消息类型',
+			name: 'messageTypes',
+			type: 'multiOptions',
+			default: ALL_TYPES,
+		});
+		expect(messageTypes.options).toEqual([
+			{ name: '文本', value: 'text' },
+			{ name: '图片', value: 'image' },
+			{ name: '语音', value: 'voice' },
+			{ name: '文件', value: 'file' },
+			{ name: '视频', value: 'video' },
+		]);
+	});
+
+	it('副标题显示所选消息类型的中文名，没有显示名时回退原值', () => {
+		const subtitle = description.subtitle as string;
+		expect(evaluateSubtitle(subtitle, { messageTypes: ['text', 'voice'] })).toBe('文本、语音');
+		expect(evaluateSubtitle(subtitle, { messageTypes: ALL_TYPES })).toBe(
+			'文本、图片、语音、文件、视频',
+		);
+		expect(evaluateSubtitle(subtitle, { messageTypes: ['text', 'sticker'] })).toBe('文本、sticker');
+		expect(evaluateSubtitle(subtitle, { messageTypes: [] })).toBe('');
+	});
+});
+
+describe('ClawBot Trigger：长轮询接收消息', () => {
+	it('先发送启动通知，再以空游标发起长轮询，请求构造正确', async () => {
+		const { httpRequestWithAuthentication, requestsTo } = await start();
+		expect(httpRequestWithAuthentication.mock.calls.map(([, r]) => r.url)).toEqual([
+			NOTIFY_START,
+			GET_UPDATES,
+		]);
+		const [request] = requestsTo(GET_UPDATES);
+		expect(httpRequestWithAuthentication.mock.calls[1][0]).toBe('wechatClawBotApi');
+		expect(request).toMatchObject({
+			method: 'POST',
+			baseURL: 'https://ilinkai.weixin.qq.com',
+			url: GET_UPDATES,
+			json: true,
+			encoding: 'arraybuffer',
+			timeout: 40000,
+			headers: { 'iLink-App-Id': 'bot', AuthorizationType: 'ilink_bot_token' },
+			body: {
+				get_updates_buf: '',
+				base_info: {
+					channel_version: '2.4.10/n8n-nodes-wechat',
+					bot_agent: 'n8n-nodes-wechat/1',
+				},
+			},
+		});
+		expect(request.abortSignal).toBeDefined();
+		const [notifyRequest] = requestsTo(NOTIFY_START);
+		expect(notifyRequest).toMatchObject({ method: 'POST', timeout: 10000 });
+		expect(bodyOf(notifyRequest)).toEqual({
+			base_info: { channel_version: '2.4.10/n8n-nodes-wechat', bot_agent: 'n8n-nodes-wechat/1' },
+		});
+	});
+
+	it('收到一条消息时触发一次，只有该条消息', async () => {
+		const message = userMessage();
+		const { emit } = await start({ responses: { [GET_UPDATES]: [updates([message])] } });
+		expect(emit).toHaveBeenCalledTimes(1);
+		expect(emit).toHaveBeenCalledWith([[{ json: message }]]);
+	});
+
+	it('一次收到多条消息时按顺序逐条触发', async () => {
+		const messages = ['一', '二', '三'].map((text, i) =>
+			userMessage({ seq: i + 1, item_list: [{ type: 1, text_item: { text } }] }),
+		);
+		const { emit } = await start({ responses: { [GET_UPDATES]: [updates(messages)] } });
+		expect(emit.mock.calls).toEqual(messages.map((message) => [[[{ json: message }]]]));
+	});
+
+	it('跳过 message_type 为 2 的 bot 消息', async () => {
+		const bot = userMessage({ message_type: 2, from_user_id: 'bot@im.bot' });
+		const user = userMessage();
+		const { emit } = await start({ responses: { [GET_UPDATES]: [updates([bot, user])] } });
+		expect(emit).toHaveBeenCalledTimes(1);
+		expect(emit).toHaveBeenCalledWith([[{ json: user }]]);
+	});
+
+	it('按「消息类型」过滤，只看第一个内容项的类型', async () => {
+		const image = userMessage({ item_list: [{ type: 2, image_item: {} }] });
+		const text = userMessage({
+			item_list: [
+				{ type: 1, text_item: { text: '文' } },
+				{ type: 2, image_item: {} },
+			],
+		});
+		const unknown = userMessage({ item_list: [] });
+		const { emit } = await start({
+			messageTypes: ['text'],
+			responses: { [GET_UPDATES]: [updates([image, text, unknown])] },
+		});
+		expect(emit).toHaveBeenCalledTimes(1);
+		expect(emit).toHaveBeenCalledWith([[{ json: text }]]);
+	});
+
+	it('客户端超时不触发，并立即发起下一次长轮询', async () => {
+		const { emit, requestsTo, logger } = await start({
+			responses: { [GET_UPDATES]: [{ hang: true }] },
+		});
+		await jest.advanceTimersByTimeAsync(39999);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+		await jest.advanceTimersByTimeAsync(1);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(2);
+		expect(emit).not.toHaveBeenCalled();
+		expect(logger.warn).not.toHaveBeenCalled();
+	});
+
+	it('请求库先报告超时（cause 链中 code 为 ECONNABORTED）时同样视为空结果', async () => {
+		const timeout = Object.assign(new Error('The connection was aborted'), {
+			cause: Object.assign(new Error('timeout of 40000ms exceeded'), { code: 'ECONNABORTED' }),
+		});
+		const { requestsTo, logger, emit } = await start({
+			responses: { [GET_UPDATES]: [{ error: timeout }] },
+		});
+		expect(requestsTo(GET_UPDATES)).toHaveLength(2);
+		expect(logger.warn).not.toHaveBeenCalled();
+		expect(emit).not.toHaveBeenCalled();
+	});
+
+	it('采用服务端建议的 longpolling_timeout_ms 加 5 秒作为下一次的客户端超时', async () => {
+		const { requestsTo } = await start({
+			responses: {
+				[GET_UPDATES]: [
+					{ body: { ret: 0, msgs: [], longpolling_timeout_ms: 20000 } },
+					{ body: { sync_buf: 'x', get_updates_buf: 'b', msgs: [] } },
+				],
+			},
+		});
+		expect(requestsTo(GET_UPDATES).map((r) => r.timeout)).toEqual([40000, 25000, 25000]);
+	});
+
+	it('语音转写与引用消息 ref_msg 原样输出，大数消息 ID 为字符串', async () => {
+		const text =
+			'{"ret":0,"get_updates_buf":"b","msgs":[{"message_id":7449218453958367234,"message_type":1,' +
+			'"from_user_id":"u","context_token":"c","item_list":[{"type":3,"msg_id":18446744073709551615,' +
+			'"voice_item":{"text":"明天天气怎么样","playtime":3000},' +
+			'"ref_msg":{"title":"上一条","message_item":{"type":1,"text_item":{"text":"旧回复"}}}}]}]}';
+		const { emit } = await start({ responses: { [GET_UPDATES]: [{ body: text }] } });
+		const [[[[{ json }]]]] = emit.mock.calls;
+		expect(json.message_id).toBe('7449218453958367234');
+		expect(json.item_list).toEqual([
+			{
+				type: 3,
+				msg_id: '18446744073709551615',
+				voice_item: { text: '明天天气怎么样', playtime: 3000 },
+				ref_msg: { title: '上一条', message_item: { type: 1, text_item: { text: '旧回复' } } },
+			},
+		]);
+	});
+
+	it('空响应体视为空结果，继续下一次长轮询', async () => {
+		const { emit, requestsTo, logger } = await start({
+			responses: { [GET_UPDATES]: [{ body: '' }] },
+		});
+		expect(requestsTo(GET_UPDATES)).toHaveLength(2);
+		expect(emit).not.toHaveBeenCalled();
+		expect(logger.warn).not.toHaveBeenCalled();
+	});
+});
+
+describe('ClawBot Trigger：游标与上下文令牌缓存', () => {
+	it('游标原样回传，空游标不覆盖已保存的游标', async () => {
+		const { requestsTo, staticData } = await start({
+			responses: {
+				[GET_UPDATES]: [
+					{ body: { msgs: [], get_updates_buf: 'buf-1==' } },
+					{ body: { msgs: [], get_updates_buf: '' } },
+				],
+			},
+		});
+		expect(requestsTo(GET_UPDATES).map((r) => bodyOf(r).get_updates_buf)).toEqual([
+			'',
+			'buf-1==',
+			'buf-1==',
+		]);
+		expect(staticData.node.get_updates_buf).toBe('buf-1==');
+	});
+
+	it('重新创建 Trigger 后从已保存的游标继续', async () => {
+		const staticData = createStaticData();
+		const first = await start({
+			staticData,
+			responses: { [GET_UPDATES]: [{ body: { msgs: [], get_updates_buf: 'saved' } }] },
+		});
+		await first.close();
+		const second = await start({ staticData });
+		expect(bodyOf(second.requestsTo(GET_UPDATES)[0]).get_updates_buf).toBe('saved');
+	});
+
+	it('同一用户的上下文令牌被新消息覆盖，bot 消息不写入缓存', async () => {
+		const { staticData } = await start({
+			messageTypes: ['text'],
+			responses: {
+				[GET_UPDATES]: [
+					updates([userMessage({ context_token: 'ctx-1' })]),
+					updates([
+						userMessage({ context_token: 'ctx-2', item_list: [{ type: 2, image_item: {} }] }),
+						userMessage({ message_type: 2, from_user_id: 'bot@im.bot', context_token: 'b' }),
+						userMessage({ from_user_id: 'user-b', context_token: '' }),
+					]),
+				],
+			},
+		});
+		const cache = (staticData.global.clawbot as IDataObject)[CREDENTIAL_ID] as IDataObject;
+		expect(Object.keys(cache)).toEqual(['user-a@im.wechat']);
+		expect(cache['user-a@im.wechat']).toMatchObject({ context_token: 'ctx-2' });
+		expect(typeof (cache['user-a@im.wechat'] as IDataObject).updatedAt).toBe('number');
+	});
+});
+
+describe('ClawBot Trigger：令牌失效', () => {
+	const expired: ScriptedResponse = { body: { errcode: -14, errmsg: 'session timeout' } };
+
+	it('返回 -14 时 emitError，一小时内不再请求，到期后重试', async () => {
+		const { emitError, requestsTo, emit } = await start({
+			responses: { [GET_UPDATES]: [expired] },
+		});
+		expect(emitError).toHaveBeenCalledTimes(1);
+		const [[error]] = emitError.mock.calls;
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toContain('-14');
+		expect(error.message).toContain('session timeout');
+		expect(error.description).toBe(HINT_MINUS_14);
+		expect(emit).not.toHaveBeenCalled();
+		await jest.advanceTimersByTimeAsync(HOUR - 1);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+		await jest.advanceTimersByTimeAsync(1);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(2);
+		expect(emitError).toHaveBeenCalledTimes(1);
+	});
+
+	it('n8n 关闭并重新创建 Trigger 后，新实例在暂停期内不请求接口', async () => {
+		const staticData = createStaticData();
+		const first = await start({ staticData, responses: { [GET_UPDATES]: [expired] } });
+		expect(first.emitError).toHaveBeenCalledTimes(1);
+		await first.close();
+		expect(first.requestsTo(NOTIFY_STOP)).toHaveLength(0);
+		await jest.advanceTimersByTimeAsync(1000);
+		const second = await start({ staticData });
+		await jest.advanceTimersByTimeAsync(HOUR - 1001);
+		expect(first.httpRequestWithAuthentication).toHaveBeenCalledTimes(2);
+		expect(second.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(second.emitError).not.toHaveBeenCalled();
+		await jest.advanceTimersByTimeAsync(1);
+		expect(second.httpRequestWithAuthentication.mock.calls.map(([, r]) => r.url)).toEqual([
+			NOTIFY_START,
+			GET_UPDATES,
+		]);
+	});
+
+	it('暂停期间停用立即完成，之后不再请求', async () => {
+		const { close, requestsTo } = await start({ responses: { [GET_UPDATES]: [expired] } });
+		let closed = false;
+		void close().then(() => {
+			closed = true;
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(closed).toBe(true);
+		await jest.advanceTimersByTimeAsync(2 * HOUR);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+	});
+
+	it('按凭证隔离暂停状态，使用其他凭证的 Trigger 不受影响', async () => {
+		await start({ responses: { [GET_UPDATES]: [expired] } });
+		const other = createFakeTriggerContext({
+			parameters: { messageTypes: ALL_TYPES },
+			credentials,
+			credentialId: 'cred-2',
+		});
+		const response = await new WechatClawBotTrigger().trigger.call(other.ctx);
+		closers.push(response.closeFunction as () => Promise<void>);
+		await flush();
+		expect(other.requestsTo(GET_UPDATES)).toHaveLength(1);
+	});
+});
+
+describe('ClawBot Trigger：失败退避', () => {
+	const failed: ScriptedResponse = { body: { ret: -1, errmsg: 'system error' } };
+
+	it('前两次失败各等待 2 秒，第 3 次失败等待 30 秒并重新计数', async () => {
+		const { requestsTo, emit, emitError, logger } = await start({
+			responses: { [GET_UPDATES]: [failed, failed, failed, failed] },
+		});
+		const count = () => requestsTo(GET_UPDATES).length;
+		expect(count()).toBe(1);
+		await jest.advanceTimersByTimeAsync(1999);
+		expect(count()).toBe(1);
+		await jest.advanceTimersByTimeAsync(1);
+		expect(count()).toBe(2);
+		await jest.advanceTimersByTimeAsync(2000);
+		expect(count()).toBe(3);
+		await jest.advanceTimersByTimeAsync(29999);
+		expect(count()).toBe(3);
+		await jest.advanceTimersByTimeAsync(1);
+		expect(count()).toBe(4);
+		await jest.advanceTimersByTimeAsync(1999);
+		expect(count()).toBe(4);
+		await jest.advanceTimersByTimeAsync(1);
+		expect(count()).toBe(5);
+		expect(emit).not.toHaveBeenCalled();
+		expect(emitError).not.toHaveBeenCalled();
+		expect(logger.warn).toHaveBeenCalledTimes(4);
+		expect(logger.warn.mock.calls[0][0]).toContain('ret=-1，errmsg=system error');
+		expect(logger.warn.mock.calls[2][0]).toContain('30 秒后重试');
+	});
+
+	it('网络异常与 HTTP 错误走同一套退避，成功一次后清零计数', async () => {
+		const network = Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
+		const { requestsTo, emitError } = await start({
+			responses: {
+				[GET_UPDATES]: [
+					{ error: network },
+					{ error: new Error('Request failed with status code 502') },
+					updates([]),
+					{ error: network },
+				],
+			},
+		});
+		const count = () => requestsTo(GET_UPDATES).length;
+		await jest.advanceTimersByTimeAsync(2000);
+		expect(count()).toBe(2);
+		await jest.advanceTimersByTimeAsync(2000);
+		expect(count()).toBe(4);
+		await jest.advanceTimersByTimeAsync(2000);
+		expect(count()).toBe(5);
+		expect(emitError).not.toHaveBeenCalled();
+	});
+});
+
+describe('ClawBot Trigger：上下线通知与停用', () => {
+	it('启动通知失败只记日志，照常开始长轮询', async () => {
+		const { requestsTo, logger } = await start({
+			responses: { [NOTIFY_START]: [{ error: new Error('Request failed with status code 500') }] },
+		});
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+		expect(logger.warn).toHaveBeenCalledWith(
+			'Wechat ClawBot Trigger 启动通知失败：Request failed with status code 500',
+		);
+	});
+
+	it('启动通知挂起时 trigger() 立即返回，10 秒超时后开始长轮询', async () => {
+		const { requestsTo, logger } = await start({
+			responses: { [NOTIFY_START]: [{ hang: true }] },
+		});
+		expect(requestsTo(GET_UPDATES)).toHaveLength(0);
+		await jest.advanceTimersByTimeAsync(10000);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+		expect(logger.warn.mock.calls[0][0]).toContain('启动通知超时');
+	});
+
+	it('启动通知返回错误码时只记日志', async () => {
+		const { requestsTo, logger } = await start({
+			responses: { [NOTIFY_START]: [{ body: { ret: -1, errmsg: 'x' } }] },
+		});
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+		expect(logger.warn).toHaveBeenCalledWith(
+			'Wechat ClawBot Trigger 启动通知失败：ret=-1，errmsg=x',
+		);
+	});
+
+	it('停用时取消进行中的请求并发送停止通知，之后不再请求', async () => {
+		const { close, requestsTo } = await start();
+		const [pending] = requestsTo(GET_UPDATES);
+		expect((pending.abortSignal as AbortSignal).aborted).toBe(false);
+		await close();
+		expect((pending.abortSignal as AbortSignal).aborted).toBe(true);
+		const [stop] = requestsTo(NOTIFY_STOP);
+		expect(stop).toMatchObject({ method: 'POST', timeout: 10000 });
+		expect(bodyOf(stop)).toEqual({
+			base_info: { channel_version: '2.4.10/n8n-nodes-wechat', bot_agent: 'n8n-nodes-wechat/1' },
+		});
+		await jest.advanceTimersByTimeAsync(HOUR);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+	});
+
+	it('停用后才返回的消息不触发工作流，也不保存游标', async () => {
+		const fake = createFakeTriggerContext({
+			parameters: { messageTypes: ALL_TYPES },
+			credentials,
+			credentialId: CREDENTIAL_ID,
+		});
+		fake.httpRequestWithAuthentication.mockImplementation(async (_type, request) => {
+			if (request.url !== GET_UPDATES) return rawBody({ ret: 0 });
+			await new Promise((resolve) => setTimeout(resolve, 5000));
+			return rawBody({ ret: 0, msgs: [userMessage()], get_updates_buf: 'late' });
+		});
+		const response = await new WechatClawBotTrigger().trigger.call(fake.ctx);
+		await flush();
+		await jest.advanceTimersByTimeAsync(1000);
+		await (response.closeFunction as () => Promise<void>)();
+		await jest.advanceTimersByTimeAsync(10000);
+		expect(fake.emit).not.toHaveBeenCalled();
+		expect(fake.staticData.node.get_updates_buf).toBeUndefined();
+		expect(fake.requestsTo(GET_UPDATES)).toHaveLength(1);
+	});
+
+	it('停止通知失败只记日志，停用照常完成', async () => {
+		const { close, logger } = await start({
+			responses: { [NOTIFY_STOP]: [{ error: new Error('socket hang up') }] },
+		});
+		await expect(close()).resolves.toBeUndefined();
+		expect(logger.warn).toHaveBeenCalledWith('Wechat ClawBot Trigger 停止通知失败：socket hang up');
+	});
+
+	it('手动测试模式不发上下线通知，照常收取并触发', async () => {
+		const message = userMessage();
+		const { close, emit, httpRequestWithAuthentication } = await start({
+			mode: 'manual',
+			responses: { [GET_UPDATES]: [updates([message])] },
+		});
+		await close();
+		expect(emit).toHaveBeenCalledWith([[{ json: message }]]);
+		expect(httpRequestWithAuthentication.mock.calls.map(([, r]) => r.url)).toEqual([
+			GET_UPDATES,
+			GET_UPDATES,
+		]);
+	});
+});
