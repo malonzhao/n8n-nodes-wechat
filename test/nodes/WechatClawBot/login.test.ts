@@ -217,13 +217,35 @@ describe('ClawBot 登录：查询扫码状态', () => {
 
 	it.each([
 		['axios 超时错误码', requestError('timeout of 40000ms exceeded', { code: 'ECONNABORTED' })],
-		['ETIMEDOUT', requestError('connect ETIMEDOUT', { code: 'ETIMEDOUT' })],
-		['cause 中的超时错误码', requestError('aborted', { cause: { code: 'ETIMEDOUT' } })],
+		['cause 中的 ECONNABORTED', requestError('aborted', { cause: { code: 'ECONNABORTED' } })],
 	])('客户端超时（%s）时输出 status 为 wait', async (_, error) => {
 		const { ctx, httpRequest } = statusContext();
 		httpRequest.mockRejectedValue(error);
 		const [output] = await node.execute.call(ctx);
 		expect(output).toEqual([{ json: { status: 'wait' }, pairedItem: { item: 0 } }]);
+	});
+
+	it.each([
+		['connect ETIMEDOUT', requestError('connect ETIMEDOUT 1.2.3.4:443', { code: 'ETIMEDOUT' })],
+		['cause 中的 ETIMEDOUT', requestError('aborted', { cause: { code: 'ETIMEDOUT' } })],
+		['ESOCKETTIMEDOUT', requestError('socket timeout', { code: 'ESOCKETTIMEDOUT' })],
+		['message 含 timeout 但没有超时错误码', requestError('upstream timeout')],
+	])('%s 按接口错误报错，不当作 wait', async (_, error) => {
+		const { ctx, httpRequest } = statusContext();
+		httpRequest.mockRejectedValue(error);
+		const result = await node.execute.call(ctx).catch((e) => e);
+		expect(result).toBeInstanceOf(NodeApiError);
+		expect(result.description).toContain(DEFAULT_BASE_URL);
+		expect(result.context.itemIndex).toBe(0);
+	});
+
+	it('接口返回的 ret 不为 0 时抛出 NodeApiError', async () => {
+		const { ctx, httpRequest } = statusContext();
+		httpRequest.mockResolvedValue({ ret: -1, errmsg: 'system error' });
+		const error = await node.execute.call(ctx).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toContain('ret=-1');
+		expect(error.message).toContain('system error');
 	});
 
 	it('其他 HTTP 失败时抛出带 itemIndex 的 NodeApiError', async () => {

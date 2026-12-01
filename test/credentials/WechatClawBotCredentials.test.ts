@@ -127,22 +127,20 @@ describe('Wechat ClawBot API 凭证', () => {
 		expect(Object.keys(body).sort()).toEqual(['base_info', 'ilink_user_id']);
 	});
 
-	it('只把 errcode 为 -14 判为失败并提示重新扫码，ret 为 -4、-2、0 都视为通过', () => {
+	it('只把 errcode 或 ret 为 -14 判为失败并提示重新扫码，ret 为 -4、-2、0 都视为通过', () => {
+		const message =
+			'凭证测试失败：errcode=-14，令牌已失效。请在 Wechat ClawBot 节点「登录」资源中重新扫码，并用新的 bot_token 更新「Bot令牌(bot_token)」';
 		expect(cred.test.rules).toEqual([
-			{
-				type: 'responseSuccessBody',
-				properties: {
-					key: 'errcode',
-					value: -14,
-					message:
-						'凭证测试失败：errcode=-14，令牌已失效。请在 Wechat ClawBot 节点「登录」资源中重新扫码，并用新的 bot_token 更新「Bot令牌(bot_token)」',
-				},
-			},
+			{ type: 'responseSuccessBody', properties: { key: 'errcode', value: -14, message } },
+			{ type: 'responseSuccessBody', properties: { key: 'ret', value: -14, message } },
 		]);
-		const [rule] = cred.test.rules ?? [];
-		const { key, value } = rule.properties as { key: string; value: unknown };
-		const fails = (response: IDataObject) => response[key] === value;
+		const fails = (response: IDataObject) =>
+			(cred.test.rules ?? []).some((rule) => {
+				const { key, value } = rule.properties as { key: string; value: unknown };
+				return response[key] === value;
+			});
 		expect(fails({ errcode: -14, errmsg: 'session timeout' })).toBe(true);
+		expect(fails({ ret: -14, errmsg: 'session timeout' })).toBe(true);
 		expect(fails({ ret: -4, errmsg: 'GetTypingTicket rpc failed' })).toBe(false);
 		expect(fails({ ret: -2, errmsg: 'ilink_user_id required' })).toBe(false);
 		expect(fails({ ret: 0, typing_ticket: 'T' })).toBe(false);

@@ -4,6 +4,7 @@ import {
 	ITriggerFunctions,
 	WorkflowExecuteMode,
 } from 'n8n-workflow';
+import { createObservableObject } from './fakeObservableObject';
 
 /** 一次编排好的 HTTP 响应：返回响应体、抛错、挂起直到中止或超时，可选延迟。 */
 export type ScriptedResponse =
@@ -11,10 +12,11 @@ export type ScriptedResponse =
 	| { error: Error; delayMs?: number }
 	| { hang: true };
 
-/** 工作流静态数据，按 node 与 global 分开，跨 Trigger 实例共享即可模拟重新创建。 */
+/** 工作流静态数据，按 node 与 global 分开，跨 Trigger 实例共享即可模拟重新创建；root 为带修改标记的根对象。 */
 export interface FakeStaticData {
 	node: IDataObject;
 	global: IDataObject;
+	root?: IDataObject;
 }
 
 /** 伪造 Trigger 上下文的构造参数。 */
@@ -28,8 +30,16 @@ export interface FakeTriggerOptions {
 	fallback?: Record<string, ScriptedResponse>;
 }
 
-/** 返回新的空静态数据。 */
-export const createStaticData = (): FakeStaticData => ({ node: {}, global: {} });
+/** 返回新的空静态数据，结构仿照 n8n 以 ObservableObject 包装的工作流静态数据。 */
+export const createStaticData = (): FakeStaticData => {
+	const root = createObservableObject({}, undefined, { ignoreEmptyOnFirstChild: true });
+	const node = createObservableObject({}, root);
+	const global = createObservableObject({}, root);
+	root['node:Wechat ClawBot Trigger'] = node;
+	root.global = global;
+	root.__dataChanged = false;
+	return { node, global, root };
+};
 
 /** 把对象序列化为接口返回的原始字节，字符串原样转为字节。 */
 export const rawBody = (body: unknown): Buffer =>

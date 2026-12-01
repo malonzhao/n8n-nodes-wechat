@@ -38,7 +38,7 @@ const credentialEntries = (
 const updatedAtOf = (entry: unknown): number =>
 	isRecord(entry) && typeof entry.updatedAt === 'number' ? entry.updatedAt : -Infinity;
 
-/** 按凭证与用户写入上下文令牌，覆盖旧值，超出上限时淘汰写入时间最早的用户。 */
+/** 按凭证与用户写入上下文令牌，覆盖旧值，超出上限时淘汰写入时间最早的用户，并重新赋值顶层键使 n8n 标记静态数据已修改。 */
 export const cacheContextToken = (
 	staticData: IDataObject,
 	credentialId: string,
@@ -50,6 +50,8 @@ export const cacheContextToken = (
 	const entries = credentialEntries(staticData, credentialId, true) as IDataObject;
 	delete entries[userId];
 	entries[userId] = { context_token: contextToken, updatedAt: now };
+	const cache = staticData[CONTEXT_TOKEN_CACHE_KEY];
+	staticData[CONTEXT_TOKEN_CACHE_KEY] = cache;
 	const users = Object.keys(entries);
 	if (users.length <= MAX_CACHED_USERS) return;
 	users

@@ -1,4 +1,11 @@
-import { IDataObject, IHttpRequestOptions, NodeApiError, WorkflowExecuteMode } from 'n8n-workflow';
+import { getEventListeners } from 'events';
+import {
+	IDataObject,
+	IHttpRequestOptions,
+	NodeApiError,
+	NodeOperationError,
+	WorkflowExecuteMode,
+} from 'n8n-workflow';
 import {
 	resetTokenPauses,
 	WechatClawBotTrigger,
@@ -47,6 +54,7 @@ interface StartOptions {
 	messageTypes?: string[];
 	mode?: WorkflowExecuteMode;
 	staticData?: FakeStaticData;
+	botToken?: string;
 }
 
 const closers: Array<() => Promise<void>> = [];
@@ -60,10 +68,13 @@ const start = async ({
 	messageTypes = ALL_TYPES,
 	mode = 'trigger',
 	staticData = createStaticData(),
+	botToken,
 }: StartOptions = {}) => {
 	const fake = createFakeTriggerContext({
 		parameters: { messageTypes },
-		credentials,
+		credentials: botToken
+			? { wechatClawBotApi: { ...credentials.wechatClawBotApi, bot_token: botToken } }
+			: credentials,
 		credentialId: CREDENTIAL_ID,
 		mode,
 		staticData,
@@ -266,6 +277,7 @@ describe('ClawBot Trigger：长轮询接收消息', () => {
 				],
 			},
 		});
+		await jest.advanceTimersByTimeAsync(2000);
 		expect(requestsTo(GET_UPDATES).map((r) => r.timeout)).toEqual([40000, 25000, 25000]);
 	});
 
@@ -292,6 +304,7 @@ describe('ClawBot Trigger：长轮询接收消息', () => {
 		const { emit, requestsTo, logger } = await start({
 			responses: { [GET_UPDATES]: [{ body: '' }] },
 		});
+		await jest.advanceTimersByTimeAsync(1000);
 		expect(requestsTo(GET_UPDATES)).toHaveLength(2);
 		expect(emit).not.toHaveBeenCalled();
 		expect(logger.warn).not.toHaveBeenCalled();
@@ -308,6 +321,7 @@ describe('ClawBot Trigger：游标与上下文令牌缓存', () => {
 				],
 			},
 		});
+		await jest.advanceTimersByTimeAsync(2000);
 		expect(requestsTo(GET_UPDATES).map((r) => bodyOf(r).get_updates_buf)).toEqual([
 			'',
 			'buf-1==',
@@ -394,9 +408,9 @@ describe('ClawBot Trigger：令牌失效', () => {
 		void close().then(() => {
 			closed = true;
 		});
-		await Promise.resolve();
-		await Promise.resolve();
+		await flush();
 		expect(closed).toBe(true);
+		expect(requestsTo(NOTIFY_STOP)).toHaveLength(0);
 		await jest.advanceTimersByTimeAsync(2 * HOUR);
 		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
 	});
@@ -461,8 +475,12 @@ describe('ClawBot Trigger：失败退避', () => {
 		await jest.advanceTimersByTimeAsync(2000);
 		expect(count()).toBe(2);
 		await jest.advanceTimersByTimeAsync(2000);
+		expect(count()).toBe(3);
+		await jest.advanceTimersByTimeAsync(1000);
 		expect(count()).toBe(4);
-		await jest.advanceTimersByTimeAsync(2000);
+		await jest.advanceTimersByTimeAsync(1999);
+		expect(count()).toBe(4);
+		await jest.advanceTimersByTimeAsync(1);
 		expect(count()).toBe(5);
 		expect(emitError).not.toHaveBeenCalled();
 	});
@@ -555,5 +573,210 @@ describe('ClawBot Trigger：上下线通知与停用', () => {
 			GET_UPDATES,
 			GET_UPDATES,
 		]);
+	});
+});
+
+describe('ClawBot Trigger：更新令牌后恢复', () => {
+	const expired: ScriptedResponse = { body: { errcode: -14, errmsg: 'session timeout' } };
+
+	it('令牌不变时重新创建的实例继续等待，并写一条带预计恢复时间的日志', async () => {
+		const staticData = createStaticData();
+		const pausedAt = Date.now();
+		const first = await start({ staticData, responses: { [GET_UPDATES]: [expired] } });
+		const resumeAt = new Date(pausedAt + HOUR).toISOString();
+		expect(first.logger.warn).toHaveBeenCalledWith(expect.stringContaining(resumeAt));
+		await first.close();
+		const same = await start({ staticData });
+		await jest.advanceTimersByTimeAsync(HOUR - 1);
+		expect(same.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(same.logger.warn).toHaveBeenCalledTimes(1);
+		const [[warning]] = same.logger.warn.mock.calls;
+		expect(warning).toContain(`暂停收取至 ${resumeAt}`);
+		expect(warning).toContain('约 60 分钟后');
+		expect(warning).toContain('bot_token');
+	});
+
+	it('凭证换上新的 bot_token 后，重新创建的实例立即发起长轮询', async () => {
+		const staticData = createStaticData();
+		const first = await start({ staticData, responses: { [GET_UPDATES]: [expired] } });
+		expect(first.emitError).toHaveBeenCalledTimes(1);
+		await first.close();
+		const renewed = await start({ staticData, botToken: 'NEW_TOKEN' });
+		expect(renewed.httpRequestWithAuthentication.mock.calls.map(([, r]) => r.url)).toEqual([
+			NOTIFY_START,
+			GET_UPDATES,
+		]);
+		expect(renewed.logger.warn).not.toHaveBeenCalled();
+	});
+
+	it('暂停期间换上新令牌后停用，照常发送停止通知', async () => {
+		const fake = createFakeTriggerContext({
+			parameters: { messageTypes: ALL_TYPES },
+			credentials: { wechatClawBotApi: { ...credentials.wechatClawBotApi } },
+			credentialId: CREDENTIAL_ID,
+			responses: { [GET_UPDATES]: [expired] },
+		});
+		const response = await new WechatClawBotTrigger().trigger.call(fake.ctx);
+		await flush();
+		expect(fake.emitError).toHaveBeenCalledTimes(1);
+		(fake.ctx.getCredentials as jest.Mock).mockResolvedValue({
+			...credentials.wechatClawBotApi,
+			bot_token: 'NEW_TOKEN',
+		});
+		await (response.closeFunction as () => Promise<void>)();
+		expect(fake.requestsTo(NOTIFY_STOP)).toHaveLength(1);
+	});
+});
+
+describe('ClawBot Trigger：激活后立即停用', () => {
+	it('trigger() 返回后立刻停用：不发启动通知、不发长轮询、也不发停止通知', async () => {
+		const fake = createFakeTriggerContext({
+			parameters: { messageTypes: ALL_TYPES },
+			credentials,
+			credentialId: CREDENTIAL_ID,
+		});
+		const response = await new WechatClawBotTrigger().trigger.call(fake.ctx);
+		await (response.closeFunction as () => Promise<void>)();
+		await flush();
+		await jest.advanceTimersByTimeAsync(HOUR);
+		expect(fake.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(fake.logger.warn).not.toHaveBeenCalled();
+	});
+
+	it.each<[string, WorkflowExecuteMode]>([
+		['启动通知', 'trigger'],
+		['长轮询', 'manual'],
+	])('读取凭证挂起期间停用（%s之前）：之后不发出任何请求', async (_, mode) => {
+		const fake = createFakeTriggerContext({
+			parameters: { messageTypes: ALL_TYPES },
+			credentials,
+			credentialId: CREDENTIAL_ID,
+			mode,
+		});
+		let release = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		(fake.ctx.getCredentials as jest.Mock).mockImplementation(async () => {
+			await gate;
+			return credentials.wechatClawBotApi;
+		});
+		const response = await new WechatClawBotTrigger().trigger.call(fake.ctx);
+		await flush();
+		expect(fake.ctx.getCredentials).toHaveBeenCalled();
+		await (response.closeFunction as () => Promise<void>)();
+		release();
+		await flush();
+		await jest.advanceTimersByTimeAsync(HOUR);
+		expect(fake.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(fake.logger.warn).not.toHaveBeenCalled();
+		expect(fake.emitError).not.toHaveBeenCalled();
+	});
+});
+
+describe('ClawBot Trigger：等待与监听清理', () => {
+	const failed: ScriptedResponse = { body: { ret: -1, errmsg: 'system error' } };
+
+	it('多次退避后，任一 AbortSignal 上的 abort 监听都不累积', async () => {
+		const addListener = jest.spyOn(EventTarget.prototype, 'addEventListener');
+		try {
+			const { requestsTo } = await start({
+				responses: { [GET_UPDATES]: Array.from({ length: 12 }, () => failed) },
+			});
+			await jest.advanceTimersByTimeAsync(4 * 34_000);
+			expect(requestsTo(GET_UPDATES).length).toBeGreaterThan(12);
+			const signals = new Set(
+				addListener.mock.contexts.filter(
+					(context): context is AbortSignal => context instanceof AbortSignal,
+				),
+			);
+			expect(signals.size).toBeGreaterThan(0);
+			for (const signal of signals) {
+				expect(getEventListeners(signal, 'abort').length).toBeLessThanOrEqual(1);
+			}
+		} finally {
+			addListener.mockRestore();
+		}
+	});
+
+	it('1 秒内返回且没有消息时，等待 1 秒再发下一次', async () => {
+		const { requestsTo } = await start({ responses: { [GET_UPDATES]: [updates([])] } });
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+		await jest.advanceTimersByTimeAsync(999);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+		await jest.advanceTimersByTimeAsync(1);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(2);
+	});
+
+	it('超过 1 秒才返回的空结果不再等待', async () => {
+		const { requestsTo } = await start({
+			responses: { [GET_UPDATES]: [{ ...updates([]), delayMs: 1500 }] },
+		});
+		await jest.advanceTimersByTimeAsync(1500);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(2);
+	});
+
+	it('有消息时不等待，立即发起下一次', async () => {
+		const { requestsTo, emit } = await start({
+			responses: { [GET_UPDATES]: [updates([userMessage()])] },
+		});
+		expect(emit).toHaveBeenCalledTimes(1);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(2);
+	});
+
+	it('空结果等待期间停用立即完成，之后不再请求', async () => {
+		const { close, requestsTo } = await start({ responses: { [GET_UPDATES]: [updates([])] } });
+		await close();
+		await jest.advanceTimersByTimeAsync(HOUR);
+		expect(requestsTo(GET_UPDATES)).toHaveLength(1);
+	});
+});
+
+describe('ClawBot Trigger：异常退出与手动模式', () => {
+	it('主循环意外抛错时 emitError 交给 n8n 处理，并写错误日志', async () => {
+		const fake = createFakeTriggerContext({
+			parameters: { messageTypes: ALL_TYPES },
+			credentials,
+			credentialId: CREDENTIAL_ID,
+			responses: { [GET_UPDATES]: [updates([userMessage()])] },
+		});
+		fake.emit.mockImplementation(() => {
+			throw new Error('emit boom');
+		});
+		const response = await new WechatClawBotTrigger().trigger.call(fake.ctx);
+		closers.push(response.closeFunction as () => Promise<void>);
+		await flush();
+		expect(fake.emitError).toHaveBeenCalledTimes(1);
+		const [[error]] = fake.emitError.mock.calls;
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toContain('emit boom');
+		expect(fake.logger.error).toHaveBeenCalledWith(expect.stringContaining('emit boom'));
+		expect(fake.requestsTo(GET_UPDATES)).toHaveLength(1);
+	});
+
+	it('手动模式：n8n 在 trigger() 返回后替换 emit 与 emitError，消息与错误走新的函数', async () => {
+		const message = userMessage();
+		const fake = createFakeTriggerContext({
+			parameters: { messageTypes: ALL_TYPES },
+			credentials,
+			credentialId: CREDENTIAL_ID,
+			mode: 'manual',
+			responses: {
+				[GET_UPDATES]: [
+					{ ...updates([message]), delayMs: 100 },
+					{ body: { errcode: -14, errmsg: 'session timeout' } },
+				],
+			},
+		});
+		const response = await new WechatClawBotTrigger().trigger.call(fake.ctx);
+		closers.push(response.closeFunction as () => Promise<void>);
+		const emit = jest.fn();
+		const emitError = jest.fn();
+		Object.assign(fake.ctx, { emit, emitError });
+		await jest.advanceTimersByTimeAsync(100);
+		expect(emit).toHaveBeenCalledWith([[{ json: message }]]);
+		expect(emitError).toHaveBeenCalledTimes(1);
+		expect(fake.emit).not.toHaveBeenCalled();
+		expect(fake.emitError).not.toHaveBeenCalled();
 	});
 });

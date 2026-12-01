@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import {
 	IDataObject,
 	INodePropertyOptions,
@@ -9,7 +10,6 @@ import {
 	NodeApiError,
 	NodeConnectionTypes,
 	NodeOperationError,
-	sleepWithAbort,
 } from 'n8n-workflow';
 import { cacheContextToken } from './ContextTokenCache';
 import {
@@ -45,11 +45,14 @@ const TOKEN_PAUSE_MS = 60 * 60 * 1000;
 /** 上下线通知的客户端超时（毫秒）。 */
 const NOTIFY_TIMEOUT_MS = 10_000;
 
+/** 长轮询在该时长内返回且没有消息时，下一次请求前等待的时长（毫秒）。 */
+const EMPTY_POLL_INTERVAL_MS = 1_000;
+
+/** axios 客户端超时的错误码。 */
+const CLIENT_TIMEOUT_CODE = 'ECONNABORTED';
+
 /** 令牌失效的错误码。 */
 const TOKEN_EXPIRED_ERRCODE = -14;
-
-/** 用户发出的消息的 message_type。 */
-const USER_MESSAGE_TYPE = 1;
 
 /** ClawBot 自己发出的消息的 message_type。 */
 const BOT_MESSAGE_TYPE = 2;
@@ -86,24 +89,60 @@ const MESSAGE_TYPE_NAMES = Object.fromEntries(
 	MESSAGE_TYPE_OPTIONS.map((option) => [option.value, option.name]),
 );
 
-/** 令牌失效后各凭证暂停收取到的时间戳（毫秒），同一进程内的 Trigger 实例共享。 */
-const pausedUntil = new Map<string, number>();
+/** 某个凭证因令牌失效而暂停收取的记录。 */
+interface TokenPause {
+	pausedUntil: number;
+	tokenHash: string;
+}
+
+/** 各凭证的令牌失效暂停记录，按凭证 ID 索引，同一进程内的 Trigger 实例共享。 */
+const tokenPauses = new Map<string, TokenPause>();
 
 /** 清空进程内的令牌失效暂停状态，仅供测试使用。 */
-export const resetTokenPauses = (): void => pausedUntil.clear();
+export const resetTokenPauses = (): void => tokenPauses.clear();
 
-/** 返回凭证剩余的暂停时长（毫秒），未暂停时为 0。 */
-const remainingPause = (credentialId: string): number =>
-	Math.max(0, (pausedUntil.get(credentialId) ?? 0) - Date.now());
+/** 返回 bot_token 的 sha256 十六进制摘要。 */
+const hashToken = (token: unknown): string =>
+	createHash('sha256')
+		.update(String(token ?? ''))
+		.digest('hex');
 
-/** 等待指定时长，信号中止时立即结束且不抛错。 */
-const pause = async (ms: number, signal: AbortSignal): Promise<void> => {
-	try {
-		await sleepWithAbort(ms, signal);
-	} catch {
-		return;
+/** 返回凭证剩余的暂停时长（毫秒），暂停已到期或凭证已换上新的 bot_token 时清除记录并返回 0。 */
+const remainingPause = async (ctx: ITriggerFunctions, credentialId: string): Promise<number> => {
+	const record = tokenPauses.get(credentialId);
+	if (!record) return 0;
+	const clear = () => {
+		if (tokenPauses.get(credentialId) === record) tokenPauses.delete(credentialId);
+	};
+	if (record.pausedUntil <= Date.now()) {
+		clear();
+		return 0;
 	}
+	const credentials = await ctx.getCredentials(CREDENTIAL_TYPE);
+	if (hashToken(credentials.bot_token) !== record.tokenHash) {
+		clear();
+		return 0;
+	}
+	return Math.max(0, record.pausedUntil - Date.now());
 };
+
+/** 等待指定时长，信号中止时立即结束；到时或中止后都移除 abort 监听并清理定时器，返回是否等满。 */
+const sleep = async (ms: number, signal: AbortSignal): Promise<boolean> =>
+	await new Promise<boolean>((resolve) => {
+		if (signal.aborted) {
+			resolve(false);
+			return;
+		}
+		const onAbort = () => {
+			clearTimeout(timer);
+			resolve(false);
+		};
+		const timer = setTimeout(() => {
+			signal.removeEventListener('abort', onAbort);
+			resolve(true);
+		}, ms);
+		signal.addEventListener('abort', onAbort, { once: true });
+	});
 
 /** 把响应体统一转成对象，文本按无损规则解析，空响应视为空对象。 */
 const parseResponse = (body: unknown): IDataObject => {
@@ -118,25 +157,36 @@ const parseResponse = (body: unknown): IDataObject => {
 	return text.trim() ? parseIlinkJson(text) : {};
 };
 
-/** 判断错误或其 cause 链是否为请求超时。 */
-const isTimeoutError = (error: unknown): boolean => {
-	let current = error as { code?: unknown; name?: unknown; cause?: unknown } | undefined;
+/** 判断错误或其 cause 链是否为 axios 客户端超时（code 为 ECONNABORTED）。 */
+const isClientTimeout = (error: unknown): boolean => {
+	let current = error as { code?: unknown; cause?: unknown } | undefined;
 	for (let depth = 0; current && depth < 5; depth++) {
-		if (current.code === 'ECONNABORTED' || current.code === 'ETIMEDOUT') return true;
-		if (current.name === 'TimeoutError') return true;
+		if (current.code === CLIENT_TIMEOUT_CODE) return true;
 		current = current.cause as typeof current;
 	}
 	return false;
 };
 
-/** 以 ClawBot 凭证 POST 一个 iLink 接口，客户端超时返回 undefined，其他失败抛出原始错误。 */
+/** 一次 iLink 请求的参数，onDispatch 在请求真正发出前同步调用。 */
+interface IlinkRequest {
+	url: string;
+	body: IDataObject;
+	timeout: number;
+	onDispatch?: () => void;
+}
+
+/** 一次 iLink 请求的结果：已中止、客户端超时，或收到响应及本次使用的 bot_token 摘要。 */
+type IlinkOutcome =
+	| { status: 'aborted' }
+	| { status: 'timeout' }
+	| { status: 'response'; data: IDataObject; tokenHash: string };
+
+/** 以 ClawBot 凭证 POST 一个 iLink 接口，中止与客户端超时以结果返回，其他失败抛出 NodeApiError。 */
 const postIlink = async (
 	ctx: ITriggerFunctions,
-	url: string,
-	body: IDataObject,
-	timeout: number,
+	{ url, body, timeout, onDispatch }: IlinkRequest,
 	signal: AbortSignal,
-): Promise<IDataObject | undefined> => {
+): Promise<IlinkOutcome> => {
 	const credentials = await ctx.getCredentials(CREDENTIAL_TYPE);
 	const baseURL = await resolveBaseURL(ctx);
 	const request = new AbortController();
@@ -144,14 +194,14 @@ const postIlink = async (
 	let timedOut = false;
 	const abortRequest = () => request.abort();
 	signal.addEventListener('abort', abortRequest, { once: true });
-	sleepWithAbort(timeout, timer.signal).then(
-		() => {
+	try {
+		if (signal.aborted) return { status: 'aborted' };
+		void sleep(timeout, timer.signal).then((elapsed) => {
+			if (!elapsed) return;
 			timedOut = true;
 			request.abort();
-		},
-		() => undefined,
-	);
-	try {
+		});
+		onDispatch?.();
 		const response = await ctx.helpers.httpRequestWithAuthentication.call(ctx, CREDENTIAL_TYPE, {
 			method: 'POST',
 			baseURL,
@@ -163,9 +213,14 @@ const postIlink = async (
 			timeout,
 			abortSignal: request.signal,
 		});
-		return parseResponse(response);
+		return {
+			status: 'response',
+			data: parseResponse(response),
+			tokenHash: hashToken(credentials.bot_token),
+		};
 	} catch (error) {
-		if (!signal.aborted && (timedOut || isTimeoutError(error))) return undefined;
+		if (signal.aborted) return { status: 'aborted' };
+		if (timedOut || isClientTimeout(error)) return { status: 'timeout' };
 		throw error instanceof NodeApiError || error instanceof NodeOperationError
 			? error
 			: new NodeApiError(ctx.getNode(), error as JsonObject);
@@ -175,27 +230,35 @@ const postIlink = async (
 	}
 };
 
-/** 发送上下线通知，失败或超时只写入日志。 */
+/** 发送上下线通知，失败或超时只写入日志，信号中止时静默结束。 */
 const notify = async (
 	ctx: ITriggerFunctions,
 	endpoint: keyof typeof NOTIFY_ENDPOINTS,
 	signal: AbortSignal,
+	onDispatch?: () => void,
 ): Promise<void> => {
 	const { url, label } = NOTIFY_ENDPOINTS[endpoint];
 	try {
-		const data = await postIlink(ctx, url, {}, NOTIFY_TIMEOUT_MS, signal);
-		if (data === undefined) {
+		const outcome = await postIlink(
+			ctx,
+			{ url, body: {}, timeout: NOTIFY_TIMEOUT_MS, onDispatch },
+			signal,
+		);
+		if (outcome.status === 'aborted') return;
+		if (outcome.status === 'timeout') {
 			ctx.logger.warn(
 				`Wechat ClawBot Trigger ${label}超时：${NOTIFY_TIMEOUT_MS / 1000} 秒内没有响应`,
 			);
 			return;
 		}
+		const { data } = outcome;
 		if (readIlinkErrcode(data) !== undefined) {
 			ctx.logger.warn(
 				`Wechat ClawBot Trigger ${label}失败：${describeIlinkError(data)}，errmsg=${String(data.errmsg ?? '')}`,
 			);
 		}
 	} catch (error) {
+		if (signal.aborted) return;
 		ctx.logger.warn(`Wechat ClawBot Trigger ${label}失败：${(error as Error).message}`);
 	}
 };
@@ -217,6 +280,24 @@ interface PollState {
 	startNotified: boolean;
 }
 
+/** 凭证处于令牌失效暂停期时等待到期，期间写一条预计恢复时间的日志；中止或换上新令牌时立即返回。 */
+const waitWhilePaused = async (ctx: ITriggerFunctions, state: PollState): Promise<void> => {
+	const { signal } = state.controller;
+	let warned = false;
+	while (!signal.aborted) {
+		const remaining = await remainingPause(ctx, state.credentialId);
+		if (remaining <= 0 || signal.aborted) return;
+		if (!warned) {
+			warned = true;
+			const resumeAt = new Date(Date.now() + remaining).toISOString();
+			ctx.logger.warn(
+				`Wechat ClawBot Trigger 令牌失效，暂停收取至 ${resumeAt}（约 ${Math.ceil(remaining / 60_000)} 分钟后）；更新凭证的 bot_token 后重新激活工作流可立即恢复`,
+			);
+		}
+		await sleep(remaining, signal);
+	}
+};
+
 /** 记录一次失败并等待重试，返回更新后的连续失败次数。 */
 const backoff = async (
 	ctx: ITriggerFunctions,
@@ -230,23 +311,26 @@ const backoff = async (
 	ctx.logger.warn(
 		`Wechat ClawBot Trigger 收取消息失败（连续第 ${count} 次）：${reason}，${delay / 1000} 秒后重试`,
 	);
-	await pause(delay, signal);
+	await sleep(delay, signal);
 	return exhausted ? 0 : count;
 };
 
 /** 处理一次长轮询返回的消息：保存游标、缓存上下文令牌并逐条触发工作流。 */
-const dispatchUpdates = (ctx: ITriggerFunctions, state: PollState, data: IDataObject): void => {
+const dispatchUpdates = (
+	ctx: ITriggerFunctions,
+	state: PollState,
+	data: IDataObject,
+	messages: unknown[],
+): void => {
 	const { signal } = state.controller;
 	if (typeof data.get_updates_buf === 'string' && data.get_updates_buf !== '') {
 		ctx.getWorkflowStaticData('node').get_updates_buf = data.get_updates_buf;
 	}
-	const messages = Array.isArray(data.msgs) ? data.msgs : [];
 	for (const message of messages) {
 		if (signal.aborted) return;
 		if (!isPlainObject(message)) continue;
-		const messageType = Number(message.message_type);
-		if (messageType === BOT_MESSAGE_TYPE) continue;
-		if (messageType === USER_MESSAGE_TYPE && typeof message.context_token === 'string') {
+		if (Number(message.message_type) === BOT_MESSAGE_TYPE) continue;
+		if (typeof message.context_token === 'string' && message.context_token !== '') {
 			cacheContextToken(
 				ctx.getWorkflowStaticData('global'),
 				state.credentialId,
@@ -262,30 +346,30 @@ const dispatchUpdates = (ctx: ITriggerFunctions, state: PollState, data: IDataOb
 /** 长轮询主循环：等待暂停期结束、发送启动通知，然后持续收取直到中止。 */
 const runPollLoop = async (ctx: ITriggerFunctions, state: PollState): Promise<void> => {
 	const { signal } = state.controller;
-	while (!signal.aborted && remainingPause(state.credentialId) > 0) {
-		await pause(remainingPause(state.credentialId), signal);
-	}
+	await waitWhilePaused(ctx, state);
 	if (signal.aborted) return;
 	if (!state.manual) {
-		state.startNotified = true;
-		await notify(ctx, 'start', signal);
+		await notify(ctx, 'start', signal, () => {
+			state.startNotified = true;
+		});
 	}
 	let nextTimeout = DEFAULT_LONG_POLL_TIMEOUT_MS;
 	let failures = 0;
 	while (!signal.aborted) {
-		const paused = remainingPause(state.credentialId);
-		if (paused > 0) {
-			await pause(paused, signal);
-			continue;
-		}
-		const cursor = ctx.getWorkflowStaticData('node').get_updates_buf;
-		let data: IDataObject | undefined;
+		let outcome: IlinkOutcome;
+		let startedAt = Date.now();
 		try {
-			data = await postIlink(
+			await waitWhilePaused(ctx, state);
+			if (signal.aborted) return;
+			const cursor = ctx.getWorkflowStaticData('node').get_updates_buf;
+			startedAt = Date.now();
+			outcome = await postIlink(
 				ctx,
-				GET_UPDATES_URL,
-				{ get_updates_buf: typeof cursor === 'string' ? cursor : '' },
-				nextTimeout + CLIENT_TIMEOUT_MARGIN_MS,
+				{
+					url: GET_UPDATES_URL,
+					body: { get_updates_buf: typeof cursor === 'string' ? cursor : '' },
+					timeout: nextTimeout + CLIENT_TIMEOUT_MARGIN_MS,
+				},
 				signal,
 			);
 		} catch (error) {
@@ -293,17 +377,18 @@ const runPollLoop = async (ctx: ITriggerFunctions, state: PollState): Promise<vo
 			failures = await backoff(ctx, failures, (error as Error).message, signal);
 			continue;
 		}
-		if (signal.aborted) return;
-		if (data === undefined) {
+		if (outcome.status === 'aborted' || signal.aborted) return;
+		if (outcome.status === 'timeout') {
 			ctx.logger.debug('Wechat ClawBot Trigger 长轮询客户端超时，立即发起下一次');
 			continue;
 		}
+		const { data, tokenHash } = outcome;
 		const suggested = Number(data.longpolling_timeout_ms);
 		if (suggested > 0) nextTimeout = suggested;
 		const errcode = readIlinkErrcode(data);
 		if (errcode === TOKEN_EXPIRED_ERRCODE) {
 			failures = 0;
-			pausedUntil.set(state.credentialId, Date.now() + TOKEN_PAUSE_MS);
+			tokenPauses.set(state.credentialId, { pausedUntil: Date.now() + TOKEN_PAUSE_MS, tokenHash });
 			const detail = `${describeIlinkError(data)}，errmsg=${String(data.errmsg ?? '')}`;
 			ctx.logger.warn(`Wechat ClawBot Trigger 令牌失效，暂停收取 1 小时：${detail}`);
 			ctx.emitError(
@@ -320,7 +405,11 @@ const runPollLoop = async (ctx: ITriggerFunctions, state: PollState): Promise<vo
 			continue;
 		}
 		failures = 0;
-		dispatchUpdates(ctx, state, data);
+		const messages = Array.isArray(data.msgs) ? data.msgs : [];
+		dispatchUpdates(ctx, state, data, messages);
+		if (messages.length === 0 && Date.now() - startedAt < EMPTY_POLL_INTERVAL_MS) {
+			await sleep(EMPTY_POLL_INTERVAL_MS, signal);
+		}
 	}
 };
 
@@ -365,10 +454,24 @@ export class WechatClawBotTrigger implements INodeType {
 		};
 		runPollLoop(this, state).catch((error: Error) => {
 			this.logger.error(`Wechat ClawBot Trigger 长轮询异常退出：${error.message}`);
+			if (state.controller.signal.aborted) return;
+			this.emitError(
+				new NodeOperationError(
+					this.getNode(),
+					`Wechat ClawBot Trigger 长轮询异常退出：${error.message}`,
+					{ description: 'n8n 会自动重新激活该工作流；反复出现时请检查凭证与工作流配置' },
+				),
+			);
 		});
 		const closeFunction = async () => {
 			state.controller.abort();
-			if (!state.startNotified || remainingPause(state.credentialId) > 0) return;
+			if (!state.startNotified) return;
+			try {
+				if ((await remainingPause(this, state.credentialId)) > 0) return;
+			} catch (error) {
+				this.logger.warn(`Wechat ClawBot Trigger 停止通知失败：${(error as Error).message}`);
+				return;
+			}
 			await notify(this, 'stop', new AbortController().signal);
 		};
 		return { closeFunction };

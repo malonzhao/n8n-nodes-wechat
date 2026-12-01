@@ -4,6 +4,12 @@ import {
 	MAX_CACHED_USERS,
 	readContextToken,
 } from '../../../nodes/WechatClawBot/ContextTokenCache';
+import {
+	createObservableObject,
+	isDataChanged,
+	resetDataChanged,
+} from '../../helpers/fakeObservableObject';
+import { createStaticData } from '../../helpers/fakeTriggerFunctions';
 
 const usersOf = (staticData: IDataObject, credentialId: string) =>
 	Object.keys((staticData.clawbot as IDataObject)[credentialId] as IDataObject);
@@ -68,5 +74,39 @@ describe('上下文令牌缓存', () => {
 		const staticData: IDataObject = { clawbot: 'broken' };
 		cacheContextToken(staticData, 'cred-1', 'user-a', 'ctx-1', 1000);
 		expect(readContextToken(staticData, 'cred-1', 'user-a')?.context_token).toBe('ctx-1');
+	});
+
+	it('首次写入时把工作流静态数据标记为已修改', () => {
+		const { global, root } = createStaticData();
+		const rootData = root as IDataObject;
+		expect(isDataChanged(rootData)).toBe(false);
+		cacheContextToken(global, 'cred-1', 'user-a', 'ctx-1', 1000);
+		expect(isDataChanged(rootData)).toBe(true);
+	});
+
+	it('运行中建立的缓存结构在保存后再更新某用户令牌，仍把静态数据标记为已修改', () => {
+		const { global, root } = createStaticData();
+		const rootData = root as IDataObject;
+		cacheContextToken(global, 'cred-1', 'user-a', 'ctx-1', 1000);
+		resetDataChanged(rootData);
+		cacheContextToken(global, 'cred-1', 'user-a', 'ctx-2', 2000);
+		expect(isDataChanged(rootData)).toBe(true);
+		resetDataChanged(rootData);
+		cacheContextToken(global, 'cred-1', 'user-b', 'ctx-3', 3000);
+		expect(isDataChanged(rootData)).toBe(true);
+		expect(readContextToken(global, 'cred-1', 'user-a')?.context_token).toBe('ctx-2');
+	});
+
+	it('加载时已有的缓存结构下更新某用户令牌，把静态数据标记为已修改', () => {
+		const root = createObservableObject(
+			{ global: { clawbot: { 'cred-1': { 'user-a': { context_token: 'ctx-1', updatedAt: 1 } } } } },
+			undefined,
+			{ ignoreEmptyOnFirstChild: true },
+		);
+		const global = root.global as IDataObject;
+		expect(isDataChanged(root)).toBe(false);
+		cacheContextToken(global, 'cred-1', 'user-a', 'ctx-2', 2000);
+		expect(isDataChanged(root)).toBe(true);
+		expect(readContextToken(global, 'cred-1', 'user-a')?.context_token).toBe('ctx-2');
 	});
 });

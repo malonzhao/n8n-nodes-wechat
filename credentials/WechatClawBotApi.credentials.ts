@@ -21,6 +21,10 @@ const DEFAULT_CLIENT_VERSION = '132106';
 /** 凭证测试使用的固定 X-WECHAT-UIN，为十进制字符串 1234567890 的 base64。 */
 const TEST_WECHAT_UIN = 'MTIzNDU2Nzg5MA==';
 
+/** 凭证测试判定令牌失效时的提示。 */
+const TOKEN_EXPIRED_MESSAGE =
+	'凭证测试失败：errcode=-14，令牌已失效。请在 Wechat ClawBot 节点「登录」资源中重新扫码，并用新的 bot_token 更新「Bot令牌(bot_token)」';
+
 /** 返回读取凭证文本字段、留空时取默认值的表达式。 */
 const settingOrDefault = (field: string, fallback: string): string =>
 	`={{ String($credentials.${field} || '').trim() || '${fallback}' }}`;
@@ -104,8 +108,15 @@ export class WechatClawBotApi implements ICredentialType {
 				properties: {
 					key: 'errcode',
 					value: -14,
-					message:
-						'凭证测试失败：errcode=-14，令牌已失效。请在 Wechat ClawBot 节点「登录」资源中重新扫码，并用新的 bot_token 更新「Bot令牌(bot_token)」',
+					message: TOKEN_EXPIRED_MESSAGE,
+				},
+			},
+			{
+				type: 'responseSuccessBody',
+				properties: {
+					key: 'ret',
+					value: -14,
+					message: TOKEN_EXPIRED_MESSAGE,
 				},
 			},
 		],

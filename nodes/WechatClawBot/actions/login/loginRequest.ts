@@ -12,8 +12,8 @@ import {
 	parseIlinkJson,
 } from '../../GenericFunctions';
 
-/** 表示请求超时的错误码。 */
-const TIMEOUT_CODES = new Set(['ECONNABORTED', 'ETIMEDOUT', 'ESOCKETTIMEDOUT']);
+/** axios 客户端超时的错误码。 */
+const CLIENT_TIMEOUT_CODE = 'ECONNABORTED';
 
 /** 登录接口请求的附加设置。 */
 export interface LoginRequestSettings {
@@ -22,18 +22,10 @@ export interface LoginRequestSettings {
 	timeoutResult?: IDataObject;
 }
 
-/** 判断错误是否为客户端请求超时。 */
+/** 判断错误是否为客户端请求超时，只认 code 或 cause.code 为 ECONNABORTED。 */
 export const isTimeoutError = (error: unknown): boolean => {
-	const { code, message, cause } = (error ?? {}) as {
-		code?: unknown;
-		message?: unknown;
-		cause?: { code?: unknown };
-	};
-	return (
-		TIMEOUT_CODES.has(String(code)) ||
-		TIMEOUT_CODES.has(String(cause?.code)) ||
-		/timeout/i.test(String(message ?? ''))
-	);
+	const { code, cause } = (error ?? {}) as { code?: unknown; cause?: { code?: unknown } };
+	return code === CLIENT_TIMEOUT_CODE || cause?.code === CLIENT_TIMEOUT_CODE;
 };
 
 /** 把响应体统一解析为对象，文本按无损规则解析，无法解析时抛出 NodeOperationError。 */
