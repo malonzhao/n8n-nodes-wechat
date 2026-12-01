@@ -98,10 +98,11 @@ trigger():
   ctrl = new AbortController()
   if mode != manual: notifyStart()            # 失败只记日志
   loop (until ctrl.aborted):
+    if pausedUntil[credentialId] > now: sleep(pausedUntil - now, signal); continue
     resp = getupdates(buf, timeout = nextTimeout + 5s, signal = ctrl.signal)
       超时 -> 视为空结果
     err = readIlinkErrcode(resp)
-    if err == -14: emitError(NodeApiError + 提示); sleep(1h, signal); continue
+    if err == -14: pausedUntil[credentialId] = now + 1h; emitError(NodeApiError + 提示); continue
     if err:        failures++; sleep(failures >= 3 ? 30s : 2s, signal); continue
     failures = 0; nextTimeout = resp.longpolling_timeout_ms || 35s
     if resp.get_updates_buf: staticData.node.get_updates_buf = resp.get_updates_buf
@@ -112,6 +113,7 @@ trigger():
   closeFunction: ctrl.abort(); if mode != manual: notifyStop()（超时 10s，失败只记日志）
 ```
 
+- 令牌失效的暂停状态记在进程内的 `Map<credentialId, pausedUntil>` 中，不放在 Trigger 实例里。原因：n8n 收到 `emitError` 后会移除该工作流的 Trigger（调用 `closeFunction`）、登记激活错误、执行错误工作流，并在 1 秒后排队重新激活（本机 n8n 2.49.9 `active-workflow-manager.js` 已确认）。所以循环在每次请求前先检查该凭证是否处于暂停期，是则 `sleep` 到期再请求；返回 -14 时先写入 `pausedUntil = now + 1h` 再 `emitError`。这样 n8n 重新激活出的新实例会继续等待，一小时内只报告一次错误、不再请求接口。n8n 重启后暂停状态丢失，会立即重试一次。
 - 循环在 `trigger()` 返回后异步运行，`trigger()` 本身立即返回 `closeFunction`，保证激活不被阻塞。
 - 网络异常（含 DNS、TLS）与非 0 的 `ret` 走同一套退避；`sleep` 监听 abort 信号，所以停用可以立即完成。
 - 手动测试模式下不发上下线通知，避免影响正式运行的在线状态；收到第一条消息后 `emit`，由 n8n 关闭 Trigger。
