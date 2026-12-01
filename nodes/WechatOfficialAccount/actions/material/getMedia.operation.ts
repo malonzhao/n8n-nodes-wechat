@@ -1,9 +1,10 @@
 import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
 
 export const option: INodePropertyOptions = {
-	name: '获取临时素材(getMedia)',
+	name: '获取临时素材',
 	value: 'getMedia',
 	action: '获取临时素材',
+	description: '视频素材输出含 video_url 的 JSON，其他类型的素材输出为二进制文件',
 	routing: {
 		request: {
 			method: 'GET',
@@ -15,12 +16,12 @@ export const option: INodePropertyOptions = {
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '媒体ID',
+		displayName: '媒体文件ID(media_id)',
 		name: 'media_id',
 		type: 'string',
 		default: '',
 		required: true,
-		description: '素材管理接口获得',
+		hint: '「上传临时素材」返回的 media_id，上传 3 天后失效；也可填写用户发来的图片、语音、视频消息中的 MediaId',
 	},
 ];
 

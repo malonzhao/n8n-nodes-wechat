@@ -128,7 +128,7 @@ describe('公众号 v2 发布管理：逐项执行与报错', () => {
 	});
 });
 
-/** 删除发布文章的固定请求字段。 */
+/** 删除已发布文章的固定请求字段。 */
 const DELETE_PUBLISH = {
 	...BASE_OPTIONS,
 	method: 'POST',
@@ -136,7 +136,7 @@ const DELETE_PUBLISH = {
 	qs: {},
 };
 
-describe('公众号发布管理：删除发布文章的表单（v1 与 v2 各自的参数）', () => {
+describe('公众号发布管理：删除已发布文章的表单（v1 与 v2 各自的参数）', () => {
 	it('删除范围只在 v2 显示，默认「指定文章」，可选「全部文章」', () => {
 		expect(findProperty('publish', 'deletePublish', 'deleteScope')).toMatchObject({
 			displayName: '删除范围',
@@ -285,6 +285,7 @@ describe('公众号 v2 发布管理：删除发布的范围', () => {
 			expect(error.message).toBe(
 				`删除范围为「指定文章」时，文章位置(index) 必须不小于 1：${index}`,
 			);
+			expect(error.description).toContain('请把「删除范围」选为「全部文章」');
 			expect(error.context.itemIndex).toBe(0);
 			expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 		},
@@ -311,7 +312,7 @@ describe('公众号 v2 发布管理：删除发布的范围', () => {
 	});
 });
 
-describe('公众号 v1 发布管理：删除发布文章按原值发送', () => {
+describe('公众号 v1 发布管理：删除已发布文章按原值发送', () => {
 	it('文章位置保持默认 0 时请求体中的 index 为 0', async () => {
 		const httpRequestWithAuthentication = respond({ errcode: 0, errmsg: 'ok' });
 		const [v1Index] = findProperties('publish', 'deletePublish', 'index');
@@ -355,7 +356,7 @@ describe('公众号 v1 发布管理：删除发布文章按原值发送', () => 
 	});
 });
 
-describe('公众号 v2 发布管理：删除发布文章的逐项执行与报错', () => {
+describe('公众号 v2 发布管理：删除已发布文章的逐项执行与报错', () => {
 	it('2 个 item 按各自的删除范围发送 index，输出带 pairedItem', async () => {
 		const httpRequestWithAuthentication = respond(
 			{ errcode: 0, errmsg: 'ok', n: 1 },

@@ -41,11 +41,11 @@ describe('公众号草稿管理：删除草稿的请求方式（v1 与 v2 共用
 });
 
 describe('公众号草稿管理：必填字段（v1 与 v2 共用）', () => {
-	it('更新草稿的媒体ID 为必填', () => {
+	it('更新草稿的媒体文件ID 为必填', () => {
 		expect(findProperty('draft', 'updateDraft', 'media_id').required).toBe(true);
 	});
 
-	it('新增草稿中图文消息的封面媒体ID 为必填，且只在图文消息下显示', () => {
+	it('新增草稿中图文消息的封面媒体文件ID 为必填，且只在图文消息下显示', () => {
 		const articles = findProperty('draft', 'createDraft', 'articles');
 		const thumb = findNestedProperty(articles, 'thumb_media_id');
 		expect(thumb).toMatchObject({
@@ -69,7 +69,7 @@ describe('公众号草稿管理：删除孤立的 getProductionDom', () => {
 });
 
 describe('公众号 v2 草稿管理：逐项执行与报错', () => {
-	it('删除草稿时 2 个 item 按各自的媒体ID 逐项请求，输出带 pairedItem', async () => {
+	it('删除草稿时 2 个 item 按各自的媒体文件ID 逐项请求，输出带 pairedItem', async () => {
 		const httpRequestWithAuthentication = respond(
 			{ errcode: 0, errmsg: 'ok', n: 1 },
 			{ errcode: 0, errmsg: 'ok', n: 2 },
