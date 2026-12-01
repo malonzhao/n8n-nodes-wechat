@@ -19,6 +19,16 @@ const evaluate = (expression: unknown, credentials: IDataObject): unknown => {
 	return new Function('$credentials', `return ${body}`)(credentials);
 };
 
+/** 以给定凭证值求值 `=` 开头、内嵌 `{{ ... }}` 的模板表达式。 */
+const evaluateTemplate = (expression: string, credentials: IDataObject): string => {
+	expect(expression.startsWith('=')).toBe(true);
+	return expression
+		.slice(1)
+		.replace(/\{\{(.*?)\}\}/g, (_, body: string) =>
+			String(new Function('$credentials', `return ${body}`)(credentials)),
+		);
+};
+
 describe('Wechat ClawBot API 凭证', () => {
 	it('名称、显示名与图标符合约定', () => {
 		expect(cred.name).toBe('wechatClawBotApi');
@@ -76,11 +86,14 @@ describe('Wechat ClawBot API 凭证', () => {
 		expect(text).not.toMatch(/Clawbot|clawbot|龙虾|微信机器人|会话令牌|上下文 token/);
 	});
 
-	it('authenticate 以 Bearer 形式在请求头注入 bot_token', () => {
+	it('authenticate 以 Bearer 形式在请求头注入去掉首尾空白的 bot_token', () => {
+		const authorization = "=Bearer {{ String($credentials.bot_token || '').trim() }}";
 		expect(cred.authenticate).toEqual({
 			type: 'generic',
-			properties: { headers: { Authorization: '=Bearer {{$credentials.bot_token}}' } },
+			properties: { headers: { Authorization: authorization } },
 		});
+		expect(evaluateTemplate(authorization, { bot_token: 'TOKEN' })).toBe('Bearer TOKEN');
+		expect(evaluateTemplate(authorization, { bot_token: '  TOKEN \n' })).toBe('Bearer TOKEN');
 	});
 
 	it('凭证测试以固定请求头 POST getconfig，不收取也不发送消息', () => {

@@ -81,6 +81,7 @@ const start = async ({
 		responses,
 	});
 	const response = await new WechatClawBotTrigger().trigger.call(fake.ctx);
+	fake.markActivated();
 	const close = response.closeFunction as () => Promise<void>;
 	closers.push(close);
 	await flush();
@@ -123,6 +124,13 @@ describe('伪造 Trigger 上下文', () => {
 		expect(fake.staticData.node).toEqual({ get_updates_buf: 'x' });
 		expect(fake.ctx.getMode()).toBe('trigger');
 		expect(fake.requestsTo('/a')).toHaveLength(2);
+	});
+
+	it('markActivated 之后读取参数抛错，模拟激活结束后不能求值表达式', () => {
+		const fake = createFakeTriggerContext({ parameters: { messageTypes: ['text'] } });
+		expect(fake.ctx.getNodeParameter('messageTypes', [])).toEqual(['text']);
+		fake.markActivated();
+		expect(() => fake.ctx.getNodeParameter('messageTypes', [])).toThrow('trigger() 返回后');
 	});
 });
 
@@ -198,7 +206,11 @@ describe('ClawBot Trigger：长轮询接收消息', () => {
 		});
 		expect(request.abortSignal).toBeDefined();
 		const [notifyRequest] = requestsTo(NOTIFY_START);
-		expect(notifyRequest).toMatchObject({ method: 'POST', timeout: 10000 });
+		expect(notifyRequest).toMatchObject({
+			method: 'POST',
+			timeout: 10000,
+			headers: { Authorization: 'Bearer TOKEN', AuthorizationType: 'ilink_bot_token' },
+		});
 		expect(bodyOf(notifyRequest)).toEqual({
 			base_info: { channel_version: '2.4.10/n8n-nodes-wechat', bot_agent: 'n8n-nodes-wechat/1' },
 		});
@@ -298,6 +310,15 @@ describe('ClawBot Trigger：长轮询接收消息', () => {
 				ref_msg: { title: '上一条', message_item: { type: 1, text_item: { text: '旧回复' } } },
 			},
 		]);
+	});
+
+	it('每次长轮询只读取一次凭证', async () => {
+		const fake = await start({
+			mode: 'manual',
+			responses: { [GET_UPDATES]: [updates([userMessage()]), updates([userMessage()])] },
+		});
+		expect(fake.requestsTo(GET_UPDATES)).toHaveLength(3);
+		expect(fake.ctx.getCredentials).toHaveBeenCalledTimes(3);
 	});
 
 	it('空响应体视为空结果，继续下一次长轮询', async () => {
@@ -521,7 +542,11 @@ describe('ClawBot Trigger：上下线通知与停用', () => {
 		await close();
 		expect((pending.abortSignal as AbortSignal).aborted).toBe(true);
 		const [stop] = requestsTo(NOTIFY_STOP);
-		expect(stop).toMatchObject({ method: 'POST', timeout: 10000 });
+		expect(stop).toMatchObject({
+			method: 'POST',
+			timeout: 10000,
+			headers: { Authorization: 'Bearer TOKEN', AuthorizationType: 'ilink_bot_token' },
+		});
 		expect(bodyOf(stop)).toEqual({
 			base_info: { channel_version: '2.4.10/n8n-nodes-wechat', bot_agent: 'n8n-nodes-wechat/1' },
 		});
@@ -597,7 +622,38 @@ describe('ClawBot Trigger：更新令牌后恢复', () => {
 		await first.close();
 		const renewed = await start({ staticData, botToken: 'NEW_TOKEN' });
 		expect(renewed.httpRequest.mock.calls.map(([r]) => r.url)).toEqual([NOTIFY_START, GET_UPDATES]);
+		expect(renewed.requestsTo(GET_UPDATES)[0].headers).toMatchObject({
+			Authorization: 'Bearer NEW_TOKEN',
+		});
 		expect(renewed.logger.warn).not.toHaveBeenCalled();
+	});
+
+	it('运行中凭证换上新令牌后，下一次长轮询的请求头使用新令牌', async () => {
+		const fake = await start({ responses: { [GET_UPDATES]: [updates([])] } });
+		(fake.ctx.getCredentials as jest.Mock).mockResolvedValue({
+			...credentials.wechatClawBotApi,
+			bot_token: 'NEW_TOKEN',
+		});
+		await jest.advanceTimersByTimeAsync(1000);
+		const headers = fake
+			.requestsTo(GET_UPDATES)
+			.map((r) => (r.headers as IDataObject).Authorization);
+		expect(headers).toEqual(['Bearer TOKEN', 'Bearer NEW_TOKEN']);
+	});
+
+	it('令牌只在首尾空白上不同时视为同一令牌，重新创建的实例继续等待', async () => {
+		const staticData = createStaticData();
+		const first = await start({ staticData, responses: { [GET_UPDATES]: [expired] } });
+		await first.close();
+		const padded = await start({ staticData, botToken: '  TOKEN \n' });
+		await jest.advanceTimersByTimeAsync(HOUR - 1);
+		expect(padded.httpRequest).not.toHaveBeenCalled();
+	});
+
+	it('请求头中的令牌去掉首尾空白', async () => {
+		const { requestsTo } = await start({ botToken: '  TOKEN \n' });
+		expect(requestsTo(NOTIFY_START)[0].headers).toMatchObject({ Authorization: 'Bearer TOKEN' });
+		expect(requestsTo(GET_UPDATES)[0].headers).toMatchObject({ Authorization: 'Bearer TOKEN' });
 	});
 
 	it('暂停期间换上新令牌后停用，照常发送停止通知', async () => {

@@ -80,7 +80,9 @@ export class WechatClawBotApi implements ICredentialType {
 
 	authenticate: IAuthenticateGeneric = {
 		type: 'generic',
-		properties: { headers: { Authorization: '=Bearer {{$credentials.bot_token}}' } },
+		properties: {
+			headers: { Authorization: "=Bearer {{ String($credentials.bot_token || '').trim() }}" },
+		},
 	};
 
 	test: ICredentialTestRequest = {

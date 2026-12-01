@@ -4,6 +4,7 @@ import {
 	INodeExecutionData,
 	INodeProperties,
 	INodePropertyOptions,
+	NodeApiError,
 	NodeOperationError,
 	updateDisplayOptions,
 } from 'n8n-workflow';
@@ -101,19 +102,31 @@ export const execute = async (
 	const runId = readText(options.run_id);
 	const chunks = options.splitLongText === false ? [text] : splitText(text);
 	const outputs: INodeExecutionData[] = [];
-	for (const chunk of chunks) {
+	for (const [index, chunk] of chunks.entries()) {
 		const body = buildMessageBody(
 			target,
 			{ type: TEXT_ITEM_TYPE, text_item: { text: chunk } },
 			runId,
 		);
-		outputs.push(
-			await clawBotRequest(
-				ctx,
-				{ method: 'POST', url: SEND_MESSAGE_URL, body },
-				{ itemIndex, resource: 'message' },
-			),
-		);
+		try {
+			outputs.push(
+				await clawBotRequest(
+					ctx,
+					{ method: 'POST', url: SEND_MESSAGE_URL, body },
+					{ itemIndex, resource: 'message' },
+				),
+			);
+		} catch (error) {
+			const failure =
+				error instanceof NodeApiError || error instanceof NodeOperationError
+					? error
+					: new NodeOperationError(ctx.getNode(), error as Error, { itemIndex });
+			if (index > 0) {
+				const sent = `已发出前 ${index} 条（共 ${chunks.length} 条），这些消息不能撤回`;
+				failure.description = failure.description ? `${sent}；${failure.description}` : sent;
+			}
+			throw failure;
+		}
 	}
 	return outputs;
 };

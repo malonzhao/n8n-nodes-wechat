@@ -42,6 +42,7 @@ export const createFakeContext = (options: FakeContextOptions = {}) => {
 	const httpRequestWithAuthentication = options.httpRequestWithAuthentication ?? jest.fn();
 	const httpRequest = options.httpRequest ?? jest.fn();
 	const sendResponse = jest.fn();
+	const logger = { warn: jest.fn(), info: jest.fn(), debug: jest.fn(), error: jest.fn() };
 	const getParentNodes = jest.fn(() => parentNodes);
 	const node = {
 		id: 'node-id',
@@ -79,6 +80,7 @@ export const createFakeContext = (options: FakeContextOptions = {}) => {
 		getParentNodes,
 		sendResponse,
 		evaluateExpression,
+		logger,
 		helpers: {
 			httpRequestWithAuthentication,
 			httpRequest,
@@ -105,6 +107,7 @@ export const createFakeContext = (options: FakeContextOptions = {}) => {
 		sendResponse,
 		getParentNodes,
 		evaluateExpression,
+		logger,
 	};
 };
 

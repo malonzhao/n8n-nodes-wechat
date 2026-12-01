@@ -26,6 +26,9 @@ export interface ResolvedTarget {
 export const readText = (value: unknown): string =>
 	typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
 
+/** 把参数取值格式化为错误信息中展示的文本。 */
+export const describeValue = (value: unknown): string => JSON.stringify(value) ?? String(value);
+
 /** 生成按节点名引用上游节点输出的表达式，节点名作为转义后的字符串字面量嵌入。 */
 export const upstreamMessageExpression = (nodeName: string): string => {
 	const literal = JSON.stringify(nodeName).replace(
@@ -47,7 +50,10 @@ export const readUpstreamMessage = (
 	let message: unknown;
 	try {
 		message = ctx.evaluateExpression(upstreamMessageExpression(triggers[0].name), itemIndex);
-	} catch {
+	} catch (error) {
+		ctx.logger.debug(
+			`Wechat ClawBot 读取上游 Trigger 消息失败，改用凭证与缓存取值：${(error as Error).message}`,
+		);
 		return undefined;
 	}
 	return typeof message === 'object' && message !== null && !Array.isArray(message)
@@ -76,10 +82,10 @@ export const resolveTarget = async (
 	if (!recipient) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			`无法确定接收方：「${userLabel}」留空，上游没有 Wechat ClawBot Trigger 的消息，凭证也没有填写「${CREDENTIAL_USER_LABEL}」`,
+			`无法确定接收方：「${userLabel}」留空，没有读到上游 Wechat ClawBot Trigger 的消息，凭证也没有填写「${CREDENTIAL_USER_LABEL}」`,
 			{
 				itemIndex,
-				description: `请填写「${userLabel}」，或在凭证中填写「${CREDENTIAL_USER_LABEL}」`,
+				description: `请填写「${userLabel}」，或在凭证中填写「${CREDENTIAL_USER_LABEL}」；作为 AI Agent 的工具使用时读不到 Trigger 的消息，请在凭证中填写「${CREDENTIAL_USER_LABEL}」或在参数中填写接收方`,
 			},
 		);
 	}

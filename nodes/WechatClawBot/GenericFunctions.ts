@@ -182,14 +182,15 @@ export const describeIlinkError = (data: unknown): string => {
 		.join('，');
 };
 
+/** 由已读取的凭证得出接口地址，留空时用默认地址，并去掉末尾的斜杠。 */
+export const baseURLFromCredentials = (credentials: ICredentialDataDecryptedObject): string =>
+	readSetting(credentials.baseurl, DEFAULT_BASE_URL).replace(/\/+$/, '');
+
 /** 读取凭证中的接口地址，留空时用默认地址，并去掉末尾的斜杠。 */
 export const resolveBaseURL = async (
 	ctx: Pick<FunctionsBase, 'getCredentials'>,
 	credentialType: string = CREDENTIAL_TYPE,
-): Promise<string> => {
-	const credentials = await ctx.getCredentials(credentialType);
-	return readSetting(credentials.baseurl, DEFAULT_BASE_URL).replace(/\/+$/, '');
-};
+): Promise<string> => baseURLFromCredentials(await ctx.getCredentials(credentialType));
 
 /** 为使用凭证的请求补上 iLink 请求头，并在请求体中合并 base_info。 */
 const prepareRequest = async (

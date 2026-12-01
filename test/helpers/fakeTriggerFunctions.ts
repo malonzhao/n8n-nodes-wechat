@@ -93,7 +93,7 @@ const play = async (script: ScriptedResponse, options: IHttpRequestOptions) => {
 	return rawBody(script.body);
 };
 
-/** 返回伪造的 ITriggerFunctions 以及 emit、emitError、HTTP、logger 上的 mock 与静态数据。 */
+/** 返回伪造的 ITriggerFunctions、各 mock 与静态数据，以及模拟激活结束、此后读取参数即抛错的 markActivated。 */
 export const createFakeTriggerContext = (options: FakeTriggerOptions = {}) => {
 	const {
 		parameters = {},
@@ -132,11 +132,18 @@ export const createFakeTriggerContext = (options: FakeTriggerOptions = {}) => {
 	const emit = jest.fn();
 	const emitError = jest.fn();
 	const logger = { warn: jest.fn(), info: jest.fn(), debug: jest.fn(), error: jest.fn() };
+	let activated = false;
+	const markActivated = () => {
+		activated = true;
+	};
 	const ctx = {
 		getNode: () => node,
 		getMode: () => mode,
 		getActivationMode: () => 'activate',
 		getNodeParameter: jest.fn((name: string, fallbackValue?: unknown) => {
+			if (activated) {
+				throw new Error(`trigger() 返回后不能再读取参数 ${name}，n8n 2.x 激活结束后无法求值表达式`);
+			}
 			if (name in parameters) return parameters[name];
 			if (fallbackValue !== undefined) return fallbackValue;
 			throw new Error(`未定义的参数 ${name}`);
@@ -155,5 +162,5 @@ export const createFakeTriggerContext = (options: FakeTriggerOptions = {}) => {
 	} as unknown as ITriggerFunctions;
 	const requestsTo = (url: string): IHttpRequestOptions[] =>
 		httpRequest.mock.calls.map(([request]) => request).filter((request) => request.url === url);
-	return { ctx, emit, emitError, httpRequest, logger, staticData, requestsTo };
+	return { ctx, emit, emitError, httpRequest, logger, staticData, requestsTo, markActivated };
 };

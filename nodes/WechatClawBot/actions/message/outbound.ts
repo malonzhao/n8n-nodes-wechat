@@ -31,7 +31,7 @@ export const contextTokenOption: INodeProperties = {
 	type: 'string',
 	typeOptions: { password: true },
 	default: '',
-	hint: '留空时依次取上游 Wechat ClawBot Trigger 收到的同一接收方消息的 context_token、本工作流 Trigger 为该用户缓存的上下文令牌，都没有则不携带；用户在本次绑定后没有给 ClawBot 发过消息时，接口可能返回成功但消息不会送达',
+	hint: '留空时依次取上游 Wechat ClawBot Trigger 收到的同一接收方消息中的上下文令牌、本工作流 Trigger 为该用户缓存的上下文令牌，都没有则不携带；用户在本次绑定后没有给 ClawBot 发过消息时，接口可能返回成功但消息不会送达',
 };
 
 /** 发送类操作选项中的运行ID参数。 */

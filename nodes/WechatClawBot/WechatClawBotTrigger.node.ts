@@ -13,6 +13,7 @@ import {
 } from 'n8n-workflow';
 import { cacheContextToken } from './ContextTokenCache';
 import {
+	baseURLFromCredentials,
 	buildIlinkHeaders,
 	CREDENTIAL_TYPE,
 	describeIlinkError,
@@ -20,7 +21,6 @@ import {
 	isPlainObject,
 	parseIlinkJson,
 	readIlinkErrcode,
-	resolveBaseURL,
 	withBaseInfo,
 } from './GenericFunctions';
 
@@ -101,10 +101,10 @@ const tokenPauses = new Map<string, TokenPause>();
 /** 清空进程内的令牌失效暂停状态，仅供测试使用。 */
 export const resetTokenPauses = (): void => tokenPauses.clear();
 
-/** 返回 bot_token 的 sha256 十六进制摘要。 */
+/** 返回 bot_token 去掉首尾空白后的 sha256 十六进制摘要。 */
 const hashToken = (token: unknown): string =>
 	createHash('sha256')
-		.update(String(token ?? ''))
+		.update(String(token ?? '').trim())
 		.digest('hex');
 
 /** 返回凭证剩余的暂停时长（毫秒），暂停已到期或凭证已换上新的 bot_token 时清除记录并返回 0。 */
@@ -188,7 +188,7 @@ const postIlink = async (
 	signal: AbortSignal,
 ): Promise<IlinkOutcome> => {
 	const credentials = await ctx.getCredentials(CREDENTIAL_TYPE);
-	const baseURL = await resolveBaseURL(ctx);
+	const baseURL = baseURLFromCredentials(credentials);
 	const request = new AbortController();
 	const timer = new AbortController();
 	let timedOut = false;

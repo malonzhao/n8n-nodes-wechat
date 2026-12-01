@@ -1,5 +1,6 @@
 import { ICredentialDataDecryptedObject } from 'n8n-workflow';
 import {
+	baseURLFromCredentials,
 	buildIlinkHeaders,
 	DEFAULT_BOT_AGENT,
 	DEFAULT_CHANNEL_VERSION,
@@ -9,6 +10,7 @@ import {
 	ILINK_APP_ID,
 	parseIlinkJson,
 	readIlinkErrcode,
+	resolveBaseURL,
 	withBaseInfo,
 } from '../../../nodes/WechatClawBot/GenericFunctions';
 
@@ -216,5 +218,32 @@ describe('ClawBot 错误码提示', () => {
 		expect(getErrcodeHint(-4)).toBe(
 			'无法获取输入状态凭据：请让用户先在微信里给 ClawBot 发一条消息再重试',
 		);
+	});
+});
+
+describe('ClawBot 协议层：接口地址', () => {
+	it.each([
+		['凭证中的地址', 'https://custom.ilink.invalid', 'https://custom.ilink.invalid'],
+		['去掉首尾空白与末尾斜杠', ' https://custom.ilink.invalid// ', 'https://custom.ilink.invalid'],
+		['留空时回退默认地址', '', 'https://ilinkai.weixin.qq.com'],
+		['未定义时回退默认地址', undefined, 'https://ilinkai.weixin.qq.com'],
+	])('由凭证得出接口地址：%s', (_, baseurl, expected) => {
+		expect(
+			baseURLFromCredentials({ ...credentials(), baseurl } as ICredentialDataDecryptedObject),
+		).toBe(expected);
+	});
+
+	it('resolveBaseURL 读取一次凭证并得出相同的地址', async () => {
+		const getCredentials = jest.fn(async () =>
+			credentials({ baseurl: 'https://custom.ilink.invalid/' }),
+		);
+		await expect(
+			resolveBaseURL(
+				{ getCredentials } as unknown as Parameters<typeof resolveBaseURL>[0],
+				'wechatClawBotApi',
+			),
+		).resolves.toBe('https://custom.ilink.invalid');
+		expect(getCredentials).toHaveBeenCalledTimes(1);
+		expect(getCredentials).toHaveBeenCalledWith('wechatClawBotApi');
 	});
 });

@@ -15,13 +15,19 @@ import {
 	runIdOption,
 	SEND_MESSAGE_URL,
 } from './outbound';
-import { readText, resolveTarget } from './recipient';
+import { describeValue, readText, resolveTarget } from './recipient';
 
 /** 工具调用开始项的 type。 */
 export const TOOL_CALL_START_TYPE = 11;
 
 /** 工具调用结束项的 type。 */
 export const TOOL_CALL_RESULT_TYPE = 12;
+
+/** 「进度类型」允许的取值。 */
+export const PROGRESS_TYPES = ['start', 'end'];
+
+/** 「调用结果(status)」允许的取值。 */
+export const TOOL_CALL_STATUSES = ['completed', 'failed', 'blocked'];
 
 export const option: INodePropertyOptions = {
 	name: '发送工具调用进度',
@@ -105,7 +111,31 @@ export const buildRequest = async (
 			description: '请填写在微信中显示的工具名称',
 		});
 	}
-	const progressType = ctx.getNodeParameter('progressType', itemIndex, 'start') as string;
+	const rawProgressType = ctx.getNodeParameter('progressType', itemIndex, 'start');
+	const progressType = readText(rawProgressType);
+	if (!PROGRESS_TYPES.includes(progressType)) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			`「进度类型」的取值无效：${describeValue(rawProgressType)}`,
+			{ itemIndex, description: '请选择「开始」或「结束」，使用表达式时结果须为 start 或 end' },
+		);
+	}
+	let status = '';
+	if (progressType === 'end') {
+		const rawStatus = ctx.getNodeParameter('status', itemIndex, 'completed');
+		status = readText(rawStatus);
+		if (!TOOL_CALL_STATUSES.includes(status)) {
+			throw new NodeOperationError(
+				ctx.getNode(),
+				`「调用结果(status)」的取值无效：${describeValue(rawStatus)}`,
+				{
+					itemIndex,
+					description:
+						'请选择「成功」「失败」或「已阻止」，使用表达式时结果须为 completed、failed 或 blocked',
+				},
+			);
+		}
+	}
 	const options = ctx.getNodeParameter('options', itemIndex, {}) as IDataObject;
 	const target = await resolveTarget(ctx, itemIndex, {
 		userId: options.to_user_id,
@@ -121,10 +151,7 @@ export const buildRequest = async (
 					type: TOOL_CALL_RESULT_TYPE,
 					create_time_ms: Date.now(),
 					is_completed: true,
-					tool_call_result_item: {
-						...tool,
-						status: ctx.getNodeParameter('status', itemIndex, 'completed') as string,
-					},
+					tool_call_result_item: { ...tool, status },
 				}
 			: {
 					type: TOOL_CALL_START_TYPE,

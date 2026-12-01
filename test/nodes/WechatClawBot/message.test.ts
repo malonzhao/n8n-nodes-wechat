@@ -183,7 +183,7 @@ describe('ClawBot 消息：接收方与上下文令牌的取值', () => {
 	});
 
 	it('上游 Trigger 本次没有运行、表达式求值抛错时回退到凭证与缓存，不报错', async () => {
-		const { ctx, httpRequestWithAuthentication, evaluateExpression } = messageContext({
+		const { ctx, httpRequestWithAuthentication, evaluateExpression, logger } = messageContext({
 			operation: 'sendText',
 			parameters: { text: '早上好' },
 			credentialUserId: 'user_a@im.wechat',
@@ -194,6 +194,10 @@ describe('ClawBot 消息：接收方与上下文令牌的取值', () => {
 		await node.execute.call(ctx);
 		expect(evaluateExpression).toHaveBeenCalledTimes(1);
 		expect(evaluateExpression.mock.results[0].type).toBe('throw');
+		expect(logger.debug).toHaveBeenCalledTimes(1);
+		expect(logger.debug).toHaveBeenCalledWith(
+			`Wechat ClawBot 读取上游 Trigger 消息失败，改用凭证与缓存取值：未定义的表达式 ${TRIGGER_EXPRESSION}`,
+		);
 		expect(msgAt(httpRequestWithAuthentication, 0)).toMatchObject({
 			to_user_id: 'user_a@im.wechat',
 			context_token: 'CACHED_A',
@@ -260,8 +264,12 @@ describe('ClawBot 消息：接收方与上下文令牌的取值', () => {
 		});
 		const error = await runError(ctx);
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toContain('接收方(to_user_id)');
-		expect(error.message).toContain('扫码用户ID(ilink_user_id)');
+		expect(error.message).toBe(
+			'无法确定接收方：「接收方(to_user_id)」留空，没有读到上游 Wechat ClawBot Trigger 的消息，凭证也没有填写「扫码用户ID(ilink_user_id)」',
+		);
+		expect(error.description).toBe(
+			'请填写「接收方(to_user_id)」，或在凭证中填写「扫码用户ID(ilink_user_id)」；作为 AI Agent 的工具使用时读不到 Trigger 的消息，请在凭证中填写「扫码用户ID(ilink_user_id)」或在参数中填写接收方',
+		);
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 
@@ -273,8 +281,9 @@ describe('ClawBot 消息：接收方与上下文令牌的取值', () => {
 		});
 		const error = await runError(ctx);
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toContain('「用户ID(ilink_user_id)」');
+		expect(error.message).toContain('「用户ID(ilink_user_id)」留空，没有读到上游');
 		expect(error.message).toContain('扫码用户ID(ilink_user_id)');
+		expect(error.description).toContain('作为 AI Agent 的工具使用时读不到 Trigger 的消息');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 
@@ -447,6 +456,69 @@ describe('ClawBot 消息：发送文本消息', () => {
 		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(2);
 	});
 
+	it('拆分发送中第 2 段起失败时，说明中补充已发出的条数并保留原排查提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = messageContext({
+			operation: 'sendText',
+			parameters: { text: 'a'.repeat(9000) },
+		});
+		httpRequestWithAuthentication
+			.mockResolvedValueOnce(raw('{"message_id":"1"}'))
+			.mockResolvedValueOnce(raw('{"message_id":"2"}'))
+			.mockResolvedValueOnce(raw('{"ret":-14,"errmsg":"session timeout"}'));
+		const error = await runError(ctx);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toContain('ret=-14');
+		expect(error.description).toBe(
+			'已发出前 2 条（共 3 条），这些消息不能撤回；令牌失效：请在「登录」资源中重新扫码，把新的 bot_token 填入凭证的「Bot令牌(bot_token)」',
+		);
+	});
+
+	it('第 2 段失败且原错误没有说明时，说明只写已发出的条数', async () => {
+		const { ctx, httpRequestWithAuthentication } = messageContext({
+			operation: 'sendText',
+			parameters: { text: 'a'.repeat(4001) },
+		});
+		httpRequestWithAuthentication
+			.mockResolvedValueOnce(raw('{"message_id":"1"}'))
+			.mockResolvedValueOnce(raw('{"ret":-1,"errmsg":"system error"}'));
+		const error = await runError(ctx);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.description).toBe('已发出前 1 条（共 2 条），这些消息不能撤回');
+	});
+
+	it('第 1 段就失败时不补充已发出的条数', async () => {
+		const { ctx, httpRequestWithAuthentication } = messageContext({
+			operation: 'sendText',
+			parameters: { text: 'a'.repeat(9000) },
+		});
+		httpRequestWithAuthentication.mockResolvedValueOnce(
+			raw('{"ret":-14,"errmsg":"session timeout"}'),
+		);
+		const error = await runError(ctx);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.description).not.toContain('已发出');
+		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(1);
+	});
+
+	it('开启「出错时继续」时拆分发送中途失败，失败项的说明带已发出的条数', async () => {
+		const { ctx, httpRequestWithAuthentication } = messageContext({
+			operation: 'sendText',
+			itemParameters: [{ text: 'a'.repeat(4001) }, { text: '二' }],
+			items: [{ json: {} }, { json: {} }],
+			continueOnFail: true,
+		});
+		httpRequestWithAuthentication
+			.mockResolvedValueOnce(raw('{"message_id":"1"}'))
+			.mockResolvedValueOnce(raw('{"ret":-2,"errmsg":"invalid param"}'))
+			.mockResolvedValueOnce(raw('{"message_id":"3"}'));
+		const [output] = await node.execute.call(ctx);
+		expect(output).toHaveLength(2);
+		expect(output[0].json.error).toContain('ret=-2');
+		expect(output[0].json.description).toMatch(/^已发出前 1 条（共 2 条），这些消息不能撤回；/);
+		expect(output[0].pairedItem).toEqual({ item: 0 });
+		expect(output[1]).toEqual({ json: { message_id: '3' }, pairedItem: { item: 1 } });
+	});
+
 	it('多个 item 逐项读取参数并发送，输出带 pairedItem', async () => {
 		const { ctx, httpRequestWithAuthentication } = messageContext({
 			operation: 'sendText',
@@ -601,6 +673,54 @@ describe('ClawBot 消息：设置输入状态', () => {
 			{ json: { ret: 0 }, pairedItem: { item: 1 } },
 		]);
 	});
+	it.each([
+		['1', 1],
+		[' 2 ', 2],
+	])('「状态(status)」为字符串「%s」时转换为 %s', async (status, expected) => {
+		const { ctx, httpRequestWithAuthentication } = messageContext({
+			operation: 'setTyping',
+			parameters: { status },
+		});
+		httpRequestWithAuthentication
+			.mockResolvedValueOnce(raw('{"ret":0,"typing_ticket":"TICKET"}'))
+			.mockResolvedValueOnce(raw('{"ret":0}'));
+		await node.execute.call(ctx);
+		expect((requestAt(httpRequestWithAuthentication, 1).body as IDataObject).status).toBe(expected);
+	});
+
+	it.each([[0], [3], ['abc'], [''], [1.5]])(
+		'「状态(status)」为 %p 时报错并带上收到的值，不发请求',
+		async (status) => {
+			const { ctx, httpRequestWithAuthentication } = messageContext({
+				operation: 'setTyping',
+				parameters: { status },
+			});
+			const error = await runError(ctx);
+			expect(error).toBeInstanceOf(NodeOperationError);
+			expect(error.message).toBe(`「状态(status)」的取值无效：${JSON.stringify(status)}`);
+			expect(error.description).toBe(
+				'请选择「正在输入」或「取消输入」，使用表达式时结果须为 1 或 2',
+			);
+			expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+		},
+	);
+
+	it('「正在输入」「取消输入」对应的取值分别为 1、2', () => {
+		const property = node.description.properties.find(
+			(entry) =>
+				entry.name === 'status' &&
+				(entry.displayOptions?.show?.operation as string[] | undefined)?.includes('setTyping'),
+		);
+		expect(
+			(property?.options as Array<{ name: string; value: unknown }>).map(({ name, value }) => [
+				name,
+				value,
+			]),
+		).toEqual([
+			['正在输入', 1],
+			['取消输入', 2],
+		]);
+	});
 });
 
 describe('ClawBot 消息：发送工具调用进度', () => {
@@ -720,5 +840,67 @@ describe('ClawBot 消息：发送工具调用进度', () => {
 		const error = await runError(ctx);
 		expect(error).toBeInstanceOf(NodeApiError);
 		expect(error.message).toContain('errcode=-14');
+	});
+
+	it('「进度类型」取值无效时报错并带上收到的值，不发请求', async () => {
+		const { ctx, httpRequestWithAuthentication } = messageContext({
+			operation: 'sendToolCallProgress',
+			parameters: { progressType: 'middle', tool_name: '天气查询' },
+		});
+		const error = await runError(ctx);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('「进度类型」的取值无效："middle"');
+		expect(error.description).toBe('请选择「开始」或「结束」，使用表达式时结果须为 start 或 end');
+		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+	});
+
+	it.each([['success'], [''], [1]])(
+		'「结束」时「调用结果(status)」为 %p 报错并带上收到的值，不发请求',
+		async (status) => {
+			const { ctx, httpRequestWithAuthentication } = messageContext({
+				operation: 'sendToolCallProgress',
+				parameters: { progressType: 'end', tool_name: '天气查询', status },
+			});
+			const error = await runError(ctx);
+			expect(error).toBeInstanceOf(NodeOperationError);
+			expect(error.message).toBe(`「调用结果(status)」的取值无效：${JSON.stringify(status)}`);
+			expect(error.description).toBe(
+				'请选择「成功」「失败」或「已阻止」，使用表达式时结果须为 completed、failed 或 blocked',
+			);
+			expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+		},
+	);
+
+	it('「开始」时不校验也不读取「调用结果(status)」', async () => {
+		const { ctx, httpRequestWithAuthentication, getNodeParameter } = messageContext({
+			operation: 'sendToolCallProgress',
+			parameters: { progressType: 'start', tool_name: '天气查询', status: 'success' },
+		});
+		httpRequestWithAuthentication.mockResolvedValue(raw(''));
+		await node.execute.call(ctx);
+		expect(getNodeParameter.mock.calls.map(([name]) => name)).not.toContain('status');
+		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(1);
+	});
+
+	it('「进度类型」与「调用结果(status)」的选项对应的取值', () => {
+		const optionsOf = (name: string) =>
+			(
+				node.description.properties.find(
+					(entry) =>
+						entry.name === name &&
+						(entry.displayOptions?.show?.operation as string[] | undefined)?.includes(
+							'sendToolCallProgress',
+						),
+				)?.options as Array<{ name: string; value: unknown }>
+			).map((option) => [option.name, option.value]);
+		expect(optionsOf('progressType')).toEqual([
+			['开始', 'start'],
+			['结束', 'end'],
+		]);
+		expect(optionsOf('status')).toEqual([
+			['成功', 'completed'],
+			['失败', 'failed'],
+			['已阻止', 'blocked'],
+		]);
 	});
 });

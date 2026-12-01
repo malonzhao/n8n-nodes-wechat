@@ -6,10 +6,11 @@ import {
 	INodePropertyOptions,
 	JsonObject,
 	NodeApiError,
+	NodeOperationError,
 	updateDisplayOptions,
 } from 'n8n-workflow';
 import { clawBotRequest } from '../../GenericFunctions';
-import { readText, resolveTarget } from './recipient';
+import { describeValue, readText, resolveTarget } from './recipient';
 
 /** 「设置输入状态」中用户参数的显示名。 */
 export const TYPING_USER_LABEL = '用户ID(ilink_user_id)';
@@ -19,6 +20,9 @@ export const GET_CONFIG_URL = '/ilink/bot/getconfig';
 
 /** 设置输入状态的接口地址。 */
 export const SEND_TYPING_URL = '/ilink/bot/sendtyping';
+
+/** 「状态(status)」允许的取值：1 为正在输入，2 为取消输入。 */
+export const TYPING_STATUSES = [1, 2];
 
 export const option: INodePropertyOptions = {
 	name: '设置输入状态',
@@ -62,7 +66,7 @@ const properties: INodeProperties[] = [
 				type: 'string',
 				typeOptions: { password: true },
 				default: '',
-				hint: '留空时依次取上游 Wechat ClawBot Trigger 收到的同一用户消息的 context_token、本工作流 Trigger 为该用户缓存的上下文令牌，都没有则不携带',
+				hint: '留空时依次取上游 Wechat ClawBot Trigger 收到的同一用户消息中的上下文令牌、本工作流 Trigger 为该用户缓存的上下文令牌，都没有则不携带',
 			},
 		],
 	},
@@ -78,7 +82,18 @@ export const execute = async (
 	ctx: IExecuteFunctions,
 	itemIndex: number,
 ): Promise<INodeExecutionData> => {
-	const status = Number(ctx.getNodeParameter('status', itemIndex, 1));
+	const rawStatus = ctx.getNodeParameter('status', itemIndex, 1);
+	const status = TYPING_STATUSES.find((value) => String(value) === readText(rawStatus));
+	if (status === undefined) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			`「状态(status)」的取值无效：${describeValue(rawStatus)}`,
+			{
+				itemIndex,
+				description: '请选择「正在输入」或「取消输入」，使用表达式时结果须为 1 或 2',
+			},
+		);
+	}
 	const options = ctx.getNodeParameter('options', itemIndex, {}) as IDataObject;
 	const target = await resolveTarget(ctx, itemIndex, {
 		userId: options.ilink_user_id,
