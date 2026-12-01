@@ -7,9 +7,11 @@ import {
 } from 'n8n-workflow';
 
 export const option: INodePropertyOptions = {
-	name: '回复图片',
+	name: '回复图片消息',
 	value: 'respondImage',
-	action: '被动回复图片消息',
+	action: '回复图片消息',
+	description:
+		'须在 5 秒内应答上游 Wechat Work Trigger 收到的这次回调，Trigger 的「响应方式」需设为「被动回复」',
 };
 
 const properties: INodeProperties[] = [
@@ -19,7 +21,7 @@ const properties: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		required: true,
-		hint: '通过上传临时素材接口获得的图片 media_id',
+		hint: '通过「素材管理 - 上传临时素材」获得的图片 media_id，3 天内有效',
 	},
 ];
 

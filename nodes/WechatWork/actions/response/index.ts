@@ -52,7 +52,7 @@ export const description: INodeProperties[] = [
 		default: '={{$json.fromusername}}',
 		required: true,
 		displayOptions: { show: { resource: ['response'] } },
-		hint: '成员 UserID，默认取回调数据中的 fromusername',
+		hint: '成员的 UserID，默认取 Trigger 输出中的 fromusername',
 	},
 	{
 		displayName: '发送方(FromUserName)',
@@ -61,7 +61,7 @@ export const description: INodeProperties[] = [
 		default: '={{$json.tousername}}',
 		required: true,
 		displayOptions: { show: { resource: ['response'] } },
-		hint: '企业 CorpID，默认取回调数据中的 tousername，同时用作加密的 receiveid',
+		hint: '企业的 CorpID，默认取 Trigger 输出中的 tousername，同时用作加密的 receiveid',
 	},
 	...respondText.description,
 	...respondImage.description,
@@ -111,7 +111,7 @@ export const execute: OperationExecute = async (ctx, itemIndex) => {
 	const toUserName = ctx.getNodeParameter('toUserName', itemIndex) as string;
 	const fromUserName = ctx.getNodeParameter('fromUserName', itemIndex) as string;
 	if (!toUserName || !fromUserName) {
-		throw new NodeOperationError(node, '接收方(ToUserName)与发送方(FromUserName)不能为空', {
+		throw new NodeOperationError(node, '「接收方(ToUserName)」与「发送方(FromUserName)」不能为空', {
 			itemIndex,
 		});
 	}

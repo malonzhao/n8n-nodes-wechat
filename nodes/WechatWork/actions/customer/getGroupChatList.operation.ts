@@ -13,12 +13,12 @@ export const option: INodePropertyOptions = {
 	name: '获取客户群列表',
 	value: 'getGroupChatList',
 	action: '获取客户群列表',
-	description: '按跟进状态与群主筛选客户群，支持游标分页与返回全部',
+	description: '可按跟进状态与群主筛选，支持「返回全部」自动翻页',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '客户群跟进状态',
+		displayName: '客户群跟进状态(status_filter)',
 		name: 'status_filter',
 		type: 'options',
 		default: 0,
@@ -30,12 +30,12 @@ const properties: INodeProperties[] = [
 		],
 	},
 	{
-		displayName: '群主 UserID 列表',
+		displayName: '群主UserID列表(userid_list)',
 		name: 'owner_userid_list',
 		type: 'string',
 		default: '',
 		placeholder: 'zhangsan,lisi',
-		hint: '多个 UserID 用逗号分隔；不填时获取应用可见范围内全部群主的数据（可见范围超过 1000 人时会返回 81017），群主为离职成员时必须填写',
+		hint: '多个 UserID 用逗号分隔，最多 100 个；不填时获取应用可见范围内全部群主的数据（可见范围超过 1000 人时会返回 81017），群主为离职成员时必须填写',
 	},
 	...pageProperties(1000),
 ];

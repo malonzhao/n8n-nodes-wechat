@@ -117,7 +117,7 @@ v1 执行路径冻结，只做经立项的共享层缺陷修复，清单见 READ
 | 回复图片消息 / 回复语音消息 | 媒体文件ID(MediaId)                                                                                            |
 | 回复视频消息                | 媒体文件ID(MediaId)、标题(Title)、描述(Description)                                                            |
 | 回复音乐消息                | 标题(Title)、描述(Description)、音乐链接(MusicUrl)、高质量音乐链接(HQMusicUrl)、缩略图媒体文件ID(ThumbMediaId) |
-| 回复图文消息                | 文章列表(Articles)：每篇文章的标题(Title)、描述(Description)、图片链接(PicUrl)、文章链接(Url)                  |
+| 回复图文消息                | 文章列表(Articles)：每篇文章的标题(Title)、描述(Description)、图片链接(PicUrl)、跳转链接(Url)                  |
 
 **v2 的行为**：
 

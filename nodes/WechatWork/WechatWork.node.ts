@@ -45,7 +45,7 @@ export class WechatWork implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: buildSubtitle(nodeProperties),
-		description: 'Wechat Work',
+		description: '调用企业微信服务端接口，向群聊推送消息，或被动回复成员消息',
 		defaults: { name: 'Wechat Work' },
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],

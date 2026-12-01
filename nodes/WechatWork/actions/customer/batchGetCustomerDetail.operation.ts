@@ -17,12 +17,13 @@ export const option: INodePropertyOptions = {
 	name: '批量获取客户详情',
 	value: 'batchGetCustomerDetail',
 	action: '批量获取客户详情',
-	description: '按 1 到 100 个成员 UserID 批量获取其客户详情，支持游标分页与返回全部',
+	description:
+		'每次最多查询 100 个成员添加的客户，只能查询应用可见范围内的成员，支持「返回全部」自动翻页',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '成员 UserID 列表',
+		displayName: '成员UserID列表(userid_list)',
 		name: 'userid_list',
 		type: 'string',
 		default: '',
@@ -47,7 +48,7 @@ export const buildRequest = (ctx: IExecuteFunctions, itemIndex: number): IHttpRe
 	if (!useridList.length || useridList.length > MAX_USERIDS) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			`成员 UserID 列表需填写 1 到 ${MAX_USERIDS} 个，当前为 ${useridList.length} 个`,
+			`成员UserID列表(userid_list) 需填写 1 到 ${MAX_USERIDS} 个，当前为 ${useridList.length} 个`,
 			{ itemIndex, description: '超过 100 个成员时请拆分为多个 item 分批查询' },
 		);
 	}

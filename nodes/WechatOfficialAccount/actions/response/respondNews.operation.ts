@@ -85,7 +85,7 @@ const properties: INodeProperties[] = [
 						hint: '支持 JPG、PNG 格式，大图建议 360×200，小图建议 200×200',
 					},
 					{
-						displayName: '文章链接(Url)',
+						displayName: '跳转链接(Url)',
 						name: 'Url',
 						type: 'string',
 						default: '',

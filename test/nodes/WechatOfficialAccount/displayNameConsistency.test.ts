@@ -7,6 +7,16 @@ import {
 } from 'n8n-workflow';
 import * as resources from '../../../nodes/WechatOfficialAccount/actions';
 import { RequestBuilder } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccount.type';
+import {
+	defaultsOf,
+	displayNamesOf,
+	FIELD_LABEL,
+	fillField,
+	invalidValuesOf,
+	labelsIn,
+	labelsOf,
+	LocalError,
+} from '../../helpers/displayNameConsistency';
 import { createOfficialAccountContext } from '../../helpers/officialAccount';
 
 /** 参与一致性检查的资源，后续资源在此追加。 */
@@ -39,55 +49,12 @@ interface OperationModule {
 	buildRequest?: RequestBuilder;
 }
 
-/** 形如 `中文(接口字段名)` 的参数标签。 */
-const FIELD_LABEL = /^[^()]+\(([A-Za-z0-9_]+)\)$/;
-
 /** 返回资源下全部带 buildRequest 的操作模块。 */
 const operationsOf = (resource: string): Array<[string, OperationModule]> =>
 	Object.entries((resources as unknown as Record<string, Record<string, unknown>>)[resource])
 		.filter(([, value]) => (value as OperationModule)?.option?.value !== undefined)
 		.map(([name, value]) => [name, value as OperationModule] as [string, OperationModule])
 		.filter(([, module]) => module.buildRequest !== undefined);
-
-/** 递归收集参数及 collection、fixedCollection 子参数的显示名。 */
-const displayNamesOf = (properties: unknown[]): string[] =>
-	properties.flatMap((entry) => {
-		const property = entry as IDataObject;
-		const names = typeof property.displayName === 'string' ? [property.displayName] : [];
-		const nested = [
-			...(Array.isArray(property.options) ? property.options : []),
-			...(Array.isArray(property.values) ? property.values : []),
-		];
-		return [...names, ...displayNamesOf(nested)];
-	});
-
-/** 文本中以 `(接口字段名)` 结尾、不跨越空白与标点的片段。 */
-const LABEL_FRAGMENT = /[^\s「」，。：；、()]+\([A-Za-z0-9_]+\)/g;
-
-/** 片段中位于参数标签之前、需要去掉的引导词。 */
-const LABEL_LEAD = /^.*(?:的|填写|请把)/;
-
-/** 从错误信息或说明中提取所有 `中文(接口字段名)` 形式的参数标签。 */
-const labelsIn = (text: string | undefined): string[] =>
-	(text?.match(LABEL_FRAGMENT) ?? [])
-		.map((fragment) => fragment.replace(LABEL_LEAD, ''))
-		.filter((label) => FIELD_LABEL.test(label));
-
-/** 返回把默认值中的表达式替换为整数字符串后的参数默认值。 */
-const defaultsOf = (properties: INodeProperties[]): IDataObject =>
-	Object.fromEntries(
-		properties.map((property) => {
-			const value = property.default;
-			const plain = typeof value === 'string' && value.startsWith('=') ? '1' : value;
-			return [property.name, structuredClone(plain)];
-		}),
-	);
-
-/** 本地校验错误的信息与说明。 */
-interface LocalError {
-	message: string;
-	description?: string;
-}
 
 /** 调用 buildRequest，返回抛出的本地校验错误，没有报错时返回 undefined。 */
 const tryBuild = async (
@@ -107,57 +74,6 @@ const tryBuild = async (
 		}
 		throw error;
 	}
-};
-
-/** 返回本地校验错误的信息与说明中的全部参数标签。 */
-const labelsOf = (error: LocalError | undefined): string[] =>
-	error ? [...labelsIn(error.message), ...labelsIn(error.description)] : [];
-
-/** 返回参数默认值的非法候选值：非整数、0、空对象、把 collection 中的单个字段改为非整数，以及把多值集合中的条目重复一遍。 */
-const invalidValuesOf = (value: unknown): IDataObject[string][] => {
-	const candidates: IDataObject[string][] = ['abc', 0, {}];
-	if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-		for (const [key, entry] of Object.entries(value)) {
-			if (!Array.isArray(entry)) candidates.push({ ...structuredClone(value), [key]: 'abc' });
-		}
-		const doubled = Object.fromEntries(
-			Object.entries(value).map(([key, entries]) => [
-				key,
-				Array.isArray(entries) ? [...entries, ...structuredClone(entries)] : entries,
-			]),
-		);
-		candidates.push(doubled as IDataObject);
-	}
-	return candidates;
-};
-
-/** 按顺序取第一个或最后一个空字符串叶子并填上值，填写成功时返回 true。 */
-const fillEmptyLeaf = (container: unknown, order: 'first' | 'last'): boolean => {
-	if (container === null || typeof container !== 'object') return false;
-	const record = container as Record<string, unknown>;
-	const keys = Object.keys(record);
-	for (const key of order === 'first' ? keys : [...keys].reverse()) {
-		if (record[key] === '') {
-			record[key] = 'x';
-			return true;
-		}
-		if (fillEmptyLeaf(record[key], order)) return true;
-	}
-	return false;
-};
-
-/** 在参数中查找名为 field 的字段并填上值，字段是对象或数组时填写其中一个空叶子。 */
-const fillField = (container: unknown, field: string, order: 'first' | 'last'): boolean => {
-	if (container === null || typeof container !== 'object') return false;
-	const record = container as Record<string, unknown>;
-	if (field in record) {
-		if (record[field] === '' || record[field] === undefined) {
-			record[field] = 'x';
-			return true;
-		}
-		if (fillEmptyLeaf(record[field], order)) return true;
-	}
-	return Object.values(record).some((value) => fillField(value, field, order));
 };
 
 /** 逐个把参数填为非法值，收集错误信息与说明中的标签。 */

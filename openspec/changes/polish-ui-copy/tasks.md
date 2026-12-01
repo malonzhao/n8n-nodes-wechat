@@ -70,10 +70,10 @@
 
 ## 5. 企业微信全部资源与节点说明
 
-- [ ] 5.1 改写消息推送与应用消息的显示名与 hint，例如 `提醒成员列表(mentioned_list)`、`视频标题(title)`；本地参数只写中文；继续满足 message-push spec 对 markdown_v2 与 media_id 说明的要求。验证：`test/nodes/WechatWork` 中消息相关测试通过
-- [ ] 5.2 改写素材管理、客户联系、通用接口文案：显示名改为原样字段名，说明保持在 hint，数值范围对照文档核实。验证：`customer.test.ts` 等通过
-- [ ] 5.3 被动回复 5 个操作的名称与 action 统一为「回复文本消息」等，参数显示名改为 XML 字段名，例如 `文本内容(Content)`、`文章列表(Articles)`；企业微信主节点 description 改为中文。验证：被动回复测试通过
-- [ ] 5.4 把企业微信带错误信息标签的操作加入一致性测试；同步 `docs/wechat-work.md` 的参数表与操作名，以及 README 中的引用。验证：测试通过；`npx prettier --write` 后锚点有效
+- [x] 5.1 改写消息推送与应用消息的显示名与 hint，例如 `提醒成员列表(mentioned_list)`、`视频标题(title)`；本地参数只写中文；继续满足 message-push spec 对 markdown_v2 与 media_id 说明的要求。验证：`test/nodes/WechatWork` 中消息相关测试通过
+- [x] 5.2 改写素材管理、客户联系、通用接口文案：显示名改为原样字段名，说明保持在 hint，数值范围对照文档核实。验证：`customer.test.ts` 等通过
+- [x] 5.3 被动回复 5 个操作的名称与 action 统一为「回复文本消息」等，参数显示名改为 XML 字段名，例如 `文本内容(Content)`、`文章列表(Articles)`；企业微信主节点 description 改为中文。验证：被动回复测试通过
+- [x] 5.4 把企业微信带错误信息标签的操作加入一致性测试；同步 `docs/wechat-work.md` 的参数表与操作名，以及 README 中的引用。验证：测试通过；`npx prettier --write` 后锚点有效
 
 ## 6. 凭证与 Trigger
 

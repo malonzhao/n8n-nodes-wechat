@@ -251,7 +251,7 @@ describe('客户联系：获取客户群列表与详情', () => {
 	it('「返回群成员名字」是布尔开关', () => {
 		const property = findProperty('getGroupChatDetail', 'need_name');
 		expect(property).toMatchObject({
-			displayName: '返回群成员名字',
+			displayName: '返回群成员名字(need_name)',
 			type: 'boolean',
 			default: false,
 		});

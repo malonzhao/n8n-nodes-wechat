@@ -144,7 +144,7 @@ describe('被动回复', () => {
 
 	it('回复图文：文章数量为 0 时报错且不应答', async () => {
 		const { execute, sendResponse } = run('respondNews', { newsArticles: {} });
-		await expect(execute()).rejects.toThrow('图文消息需要 1 到 8 篇文章，当前为 0 篇');
+		await expect(execute()).rejects.toThrow('「文章列表(Articles)」需要 1 到 8 篇文章，当前为 0 篇');
 		expect(sendResponse).not.toHaveBeenCalled();
 	});
 

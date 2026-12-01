@@ -11,14 +11,16 @@ import {
 export const MAX_REPLY_ARTICLES = 8;
 
 export const option: INodePropertyOptions = {
-	name: '回复图文',
+	name: '回复图文消息',
 	value: 'respondNews',
-	action: '被动回复图文消息',
+	action: '回复图文消息',
+	description:
+		'须在 5 秒内应答上游 Wechat Work Trigger 收到的这次回调，Trigger 的「响应方式」需设为「被动回复」',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '文章列表',
+		displayName: '文章列表(Articles)',
 		name: 'newsArticles',
 		type: 'fixedCollection',
 		placeholder: '添加文章',
@@ -50,7 +52,7 @@ const properties: INodeProperties[] = [
 						name: 'picUrl',
 						type: 'string',
 						default: '',
-						hint: '支持 JPG、PNG 格式，较好的效果为大图 1068*455，小图 150*150',
+						hint: '支持 JPG、PNG 格式，较好的效果为大图 640*320，小图 80*80',
 					},
 					{
 						displayName: '跳转链接(Url)',
@@ -78,7 +80,7 @@ export const build = (ctx: IExecuteFunctions, itemIndex: number): IDataObject =>
 	if (article.length < 1 || article.length > MAX_REPLY_ARTICLES) {
 		throw new NodeOperationError(
 			ctx.getNode(),
-			`图文消息需要 1 到 ${MAX_REPLY_ARTICLES} 篇文章，当前为 ${article.length} 篇`,
+			`「文章列表(Articles)」需要 1 到 ${MAX_REPLY_ARTICLES} 篇文章，当前为 ${article.length} 篇`,
 			{ itemIndex },
 		);
 	}

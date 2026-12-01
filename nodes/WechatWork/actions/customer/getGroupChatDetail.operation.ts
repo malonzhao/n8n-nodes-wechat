@@ -10,12 +10,12 @@ export const option: INodePropertyOptions = {
 	name: '获取客户群详情',
 	value: 'getGroupChatDetail',
 	action: '获取客户群详情',
-	description: '按客户群 ID 获取群名、群主、群成员等详情',
+	description: '群主须在应用的可见范围内，群信息变动后可能需要稍等才能获取到最新结果',
 };
 
 const properties: INodeProperties[] = [
 	{
-		displayName: '客户群ID',
+		displayName: '客户群ID(chat_id)',
 		name: 'chat_id',
 		type: 'string',
 		default: '',
@@ -23,11 +23,11 @@ const properties: INodeProperties[] = [
 		hint: '「获取客户群列表」输出中的 chat_id',
 	},
 	{
-		displayName: '返回群成员名字',
+		displayName: '返回群成员名字(need_name)',
 		name: 'need_name',
 		type: 'boolean',
 		default: false,
-		hint: '开启后群成员信息中包含成员名字',
+		hint: '开启后 member_list 中的每个群成员带上名字 name',
 	},
 ];
 
