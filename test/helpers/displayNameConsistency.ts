@@ -1,4 +1,5 @@
 import { IDataObject, INodeProperties } from 'n8n-workflow';
+import { ErrcodeHints } from '../../utils/WechatExecutor';
 
 /** 形如 `中文(接口字段名)` 的参数标签。 */
 export const FIELD_LABEL = /^[^()]+\(([A-Za-z0-9_]+)\)$/;
@@ -46,6 +47,24 @@ export interface LocalError {
 /** 返回本地校验错误的信息与说明中的全部参数标签。 */
 export const labelsOf = (error: LocalError | undefined): string[] =>
 	error ? [...labelsIn(error.message), ...labelsIn(error.description)] : [];
+
+/** 返回文本中「」包裹的全部片段。 */
+export const quotedIn = (text: string): string[] =>
+	[...text.matchAll(/「([^」]+)」/g)].map((match) => match[1]);
+
+/** 返回 errcode 提示引用的参数标签：`中文(接口字段名)` 形式的标签，以及「」中属于 plainLabels 的无字段名显示名。 */
+export const hintLabelsOf = (hint: string, plainLabels: string[]): string[] => [
+	...labelsIn(hint),
+	...quotedIn(hint).filter((text) => plainLabels.includes(text)),
+];
+
+/** 把 errcode 登记表展开为 [errcode, 资源, 提示] 列表，未限定资源的条目资源记为 undefined。 */
+export const hintEntriesOf = (hints: ErrcodeHints): Array<[number, string | undefined, string]> =>
+	Object.entries(hints).flatMap(([errcode, entry]) =>
+		(Array.isArray(entry) ? entry : [entry]).map(
+			(rule) => [Number(errcode), rule.resource, rule.hint] as [number, string | undefined, string],
+		),
+	);
 
 /** 返回参数默认值的非法候选值：非整数、0、空对象、把 collection 中的单个字段改为非整数，以及把多值集合中的条目重复一遍。 */
 export const invalidValuesOf = (value: unknown): IDataObject[string][] => {

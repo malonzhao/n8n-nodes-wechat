@@ -6,12 +6,14 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 import {
+	assertUploadBinary,
+	BINARY_FIELD_LABEL,
 	buildGenericApiRequest,
 	createWechatExecutor,
 	CUSTOM_API_CALL_KEY,
 	WechatExecutorConfig,
 } from '../../utils/WechatExecutor';
-import { createFakeContext, fullResponse } from '../helpers/fakeExecuteFunctions';
+import { binaryItem, createFakeContext, fullResponse } from '../helpers/fakeExecuteFunctions';
 
 const freshCred = (baseURL: string) => ({
 	baseURL,
@@ -969,5 +971,135 @@ describe('共用执行器：protocol 扩展', () => {
 			baseURL: 'https://empty.invalid',
 			encoding: 'arraybuffer',
 		});
+	});
+});
+
+describe('共用执行器：上传前校验二进制字段', () => {
+	const upload = (field: unknown): IHttpRequestOptions => ({
+		method: 'POST',
+		url: '/cgi-bin/upload',
+		body: { mediaBINARY_PROPERTY_NAME: field } as IDataObject,
+	});
+
+	const contextWith = (items = [binaryItem('data', Buffer.from('X'), { fileName: 'a.jpg' })]) =>
+		createFakeContext({ items }).ctx;
+
+	const thrown = (fn: () => void) => {
+		try {
+			fn();
+		} catch (error) {
+			return error as NodeOperationError;
+		}
+		throw new Error('没有抛出错误');
+	};
+
+	it('「二进制字段」显示名常量为 二进制字段', () => {
+		expect(BINARY_FIELD_LABEL).toBe('二进制字段');
+	});
+
+	it.each([
+		['空字符串', ''],
+		['undefined', undefined],
+		['null', null],
+	])('字段名为%s时报「二进制字段」不能为空', (_name, field) => {
+		const error = thrown(() => assertUploadBinary(contextWith(), upload(field), 0));
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('「二进制字段」不能为空');
+		expect(error.description).toContain('「二进制字段」');
+	});
+
+	it('输入 item 中没有该字段时报错，信息含显示名与字段名，说明指引核对输入面板', () => {
+		const error = thrown(() => assertUploadBinary(contextWith(), upload('file'), 0));
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('输入 item 中没有「二进制字段」指定的二进制数据：file');
+		expect(error.description).toBe(
+			'请在左侧输入面板的 Binary 视图中确认二进制字段名，并填入「二进制字段」',
+		);
+	});
+
+	it('按下标读取对应 item，字段存在时不报错', () => {
+		const ctx = contextWith([
+			{ json: {} },
+			binaryItem('data', Buffer.from('X'), { fileName: 'a.jpg' }),
+		]);
+		expect(() => assertUploadBinary(ctx, upload('data'), 1)).not.toThrow();
+		expect(() => assertUploadBinary(ctx, upload('data'), 0)).toThrow(/二进制字段/);
+	});
+
+	it('字段值是二进制数据对象时交给 n8n 处理，不校验', () => {
+		const ctx = contextWith([{ json: {} }]);
+		const options = upload({ data: 'WA==', mimeType: 'image/jpeg' });
+		expect(() => assertUploadBinary(ctx, options, 0)).not.toThrow();
+	});
+
+	it.each([
+		['没有二进制键', { media_id: 'M' }],
+		['没有 body', undefined],
+		['body 不是普通对象', 'raw'],
+	])('请求体%s时不校验', (_name, body) => {
+		const ctx = contextWith([{ json: {} }]);
+		const options = { method: 'POST', url: '/cgi-bin/x', body } as IHttpRequestOptions;
+		expect(() => assertUploadBinary(ctx, options, 0)).not.toThrow();
+	});
+
+	it('execute 在获取 access_token 之前完成校验，缺失时不发出任何请求', async () => {
+		const uploadOperation = {
+			option: {
+				name: 'upload',
+				value: 'upload',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/cgi-bin/upload',
+						body: { mediaBINARY_PROPERTY_NAME: '' },
+					},
+				},
+			},
+			description: [],
+		};
+		const { ctx, httpRequestWithAuthentication } = createFakeContext({
+			parameters: { resource: 'demo', operation: 'upload', mediaBINARY_PROPERTY_NAME: 'data' },
+			items: [{ json: {} }],
+			credentials: { credA: { baseURL: 'https://a.invalid', sessionToken: '', expiresAt: 0 } },
+		});
+		const error = await executorA
+			.execute(ctx, { demo: { description: [], upload: uploadOperation } })
+			.catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('输入 item 中没有「二进制字段」指定的二进制数据：data');
+		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+	});
+
+	it('execute 中「二进制字段」求值为空字符串时报不能为空，不发出任何请求', async () => {
+		const uploadOperation = {
+			option: {
+				name: 'upload',
+				value: 'upload',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/cgi-bin/upload',
+						body: { mediaBINARY_PROPERTY_NAME: '', note: '' },
+					},
+				},
+			},
+			description: [],
+		};
+		const { ctx, httpRequestWithAuthentication } = createFakeContext({
+			parameters: {
+				resource: 'demo',
+				operation: 'upload',
+				mediaBINARY_PROPERTY_NAME: '',
+				note: 'x',
+			},
+			items: [binaryItem('data', Buffer.from('X'), { fileName: 'a.jpg' })],
+			credentials: { credA: { baseURL: 'https://a.invalid', sessionToken: '', expiresAt: 0 } },
+		});
+		const error = await executorA
+			.execute(ctx, { demo: { description: [], upload: uploadOperation } })
+			.catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('「二进制字段」不能为空');
+		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });

@@ -26,7 +26,15 @@ export const OFFICIAL_ACCOUNT_CREDENTIAL = 'wechatOfficialAccountApi';
 /** 触发刷新 access_token 并重放一次的 errcode。 */
 export const TOKEN_INVALID_ERRCODES = [40001, 40014, 42001];
 
-/** 常见 errcode 对应的排查提示，不限资源与凭证类型。 */
+/** 素材管理上传文件超过大小上限时的排查提示。 */
+const MATERIAL_SIZE_HINT =
+	'文件超过大小上限：请压缩文件后重试，语音不超过 2MB，视频不超过 10MB，缩略图不超过 64KB，「上传图文消息图片」须小于 1MB';
+
+/** 素材管理上传的二进制数据为空时的排查提示。 */
+const MATERIAL_EMPTY_HINT =
+	'上传的文件内容为空：请确认「二进制字段」指定的二进制数据不为空，例如上游节点是否成功读取或下载了文件';
+
+/** 常见 errcode 对应的排查提示，未限定资源的条目对所有资源生效。 */
 export const ERRCODE_HINTS: ErrcodeHints = {
 	40164: {
 		hint: '调用来源 IP 不在白名单中：请在公众号后台的 IP 白名单中加入 n8n 服务器的出口 IP，保存后重试',
@@ -42,6 +50,46 @@ export const ERRCODE_HINTS: ErrcodeHints = {
 	},
 	45009: {
 		hint: '接口调用超过频率限制：该接口的调用次数已达上限，请降低调用频率或等额度重置后重试，可在公众号后台的接口权限中查看各接口的调用额度',
+	},
+	40004: {
+		resource: 'material',
+		hint: '素材类型不被接口支持：请检查「素材类型(type)」，「上传临时素材」不支持图文，只能选择图片、语音、视频或缩略图',
+	},
+	40005: {
+		resource: 'material',
+		hint: '文件格式不受支持：请按所选素材类型支持的格式转换文件，或改选与文件相符的「素材类型(type)」；「上传图文消息图片」只支持 jpg、png',
+	},
+	40006: { resource: 'material', hint: MATERIAL_SIZE_HINT },
+	45001: { resource: 'material', hint: MATERIAL_SIZE_HINT },
+	40009: {
+		resource: 'material',
+		hint: '图片过大：请压缩图片后重试，「上传图文消息图片」须小于 1MB',
+	},
+	40010: {
+		resource: 'material',
+		hint: '语音过大：语音文件不超过 2MB，请压缩或截短后重试',
+	},
+	40011: {
+		resource: 'material',
+		hint: '视频过大：视频文件不超过 10MB，请压缩后重试',
+	},
+	40012: {
+		resource: 'material',
+		hint: '缩略图过大：缩略图不超过 64KB，请压缩后重试',
+	},
+	40113: {
+		resource: 'material',
+		hint: '文件类型不受支持：请核对文件格式是否在该操作支持的范围内，以及文件名的扩展名是否与文件内容一致',
+	},
+	40137: {
+		resource: 'material',
+		hint: '不是有效图片或图片格式不受支持：请确认上传的是图片文件；「上传图文消息图片」只支持 jpg、png，其他操作支持的图片格式见「素材类型(type)」的选项说明',
+	},
+	41005: { resource: 'material', hint: MATERIAL_EMPTY_HINT },
+	44001: { resource: 'material', hint: MATERIAL_EMPTY_HINT },
+	45007: {
+		resource: 'material',
+		hint: '语音播放长度超过限制：语音播放长度不超过 60 秒，请截短后重试',
 	},
 };
 
