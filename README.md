@@ -64,7 +64,7 @@ n8n 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工�
 
 ## 安装
 
-按照 n8n 社区节点文档中的[安装指南](https://docs.n8n.io/integrations/community-nodes/installation/)操作，包名为 `n8n-nodes-wechat`。
+按照 n8n 社区节点文档中的[安装指南](https://docs.n8n.io/integrations/community-nodes/installation/)操作，包名为 `n8n-nodes-wechat`。运行需要 Node.js 20.15 及以上。
 
 ## 凭证
 
