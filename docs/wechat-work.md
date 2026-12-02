@@ -246,7 +246,7 @@ n8n 会自动在 Wechat Work 节点的资源下拉和每个操作下拉的末尾
 | 回复图文消息                | 文章列表(Articles)：标题(Title) 必填，描述(Description)、图片链接(PicUrl)、跳转链接(Url) 可选，支持 1 到 8 篇 |
 
 - **接收方(ToUserName)** 默认为 `{{$json.fromusername}}`（发消息的成员 UserID），**发送方(FromUserName)** 默认为 `{{$json.tousername}}`（企业 CorpID，同时用作加密的 receiveid），可以按需覆盖。
-- 工作流必须由 Wechat Work Trigger 触发，且 Trigger 的「响应方式」必须是「被动回复」，否则节点报错说明原因。上游 Trigger 按节点类型查找，重命名 Trigger 不影响使用。
+- 工作流必须由 Wechat Work Trigger 触发，且 Trigger 的「响应方式」必须是「被动回复」，否则节点报错说明原因。上游 Trigger 按节点类型查找，重命名 Trigger 不影响使用。Trigger 的「令牌(Token)」「消息加解密密钥(EncodingAESKey)」「响应方式」支持表达式，先求值再使用；「响应方式」求值为空时按「立即返回」处理。
 - 一次回调只能应答一次：输入有多个 item 时，只有第一个 item 生成应答，其余 item 输出 `success: false`、`responded: false` 以及未发送的原因。
 - 内容中的 `<`、`>`、`&` 原样写入 CDATA；含 `]]>` 的文本改用实体转义，不拆成多段 CDATA。公众号真机验证发现微信只读取每个字段的第一段 CDATA，企业微信按同样的规则处理，但未做企业微信真机验证。
 - **被动回复模式下，工作流的每个分支都必须以「被动回复」结束**。如果某个分支（例如 IF 的另一路或报错分支）没有执行到「被动回复」，这次回调的响应由 n8n 的默认行为决定，不受节点控制，企业微信可能把它当作失败并重试。不需要回复的分支也可以接一个「被动回复 - 回复文本消息」给出提示。

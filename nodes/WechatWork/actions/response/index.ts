@@ -73,20 +73,22 @@ export const description: INodeProperties[] = [
 /** 判断节点类型是否为 Wechat Work Trigger，兼容社区节点的包名前缀。 */
 export const isWechatWorkTrigger = (type: string) => isNodeOfType(type, TRIGGER_NODE_TYPE);
 
-/** 查找唯一的上游 Wechat Work Trigger 并校验其响应方式为被动回复，返回 Token 与 EncodingAESKey。 */
+/** 查找唯一的上游 Wechat Work Trigger 并校验其响应方式为被动回复，返回 Trigger 节点与求值后的 Token、EncodingAESKey。 */
 const getTriggerSettings = (ctx: IExecuteFunctions, itemIndex: number) => {
 	const node = ctx.getNode();
 	const trigger = findUniqueUpstreamTrigger(ctx, TRIGGER_NODE_TYPE, itemIndex, {
 		triggerName: 'Wechat Work Trigger',
 	});
-	const { token, aesKey, responseMode = 'immediate' } = trigger.parameters as IDataObject;
-	if (responseMode !== 'passive') {
+	const { token, aesKey, responseMode } = trigger.parameters as IDataObject;
+	const mode = resolveTriggerValue(ctx, responseMode, itemIndex) || 'immediate';
+	if (mode !== 'passive') {
 		throw new NodeOperationError(node, `请把 ${trigger.name} 的「响应方式」设为「被动回复」`, {
 			itemIndex,
 			description: '响应方式为「立即返回」时，Trigger 已经应答了企业微信，无法再发送被动回复',
 		});
 	}
 	return {
+		trigger,
 		token: resolveTriggerValue(ctx, token, itemIndex),
 		aesKey: resolveTriggerValue(ctx, aesKey, itemIndex),
 	};
@@ -94,7 +96,7 @@ const getTriggerSettings = (ctx: IExecuteFunctions, itemIndex: number) => {
 
 /** 被动回复的执行函数：只为第一个 item 生成加密 XML 并应答本次回调。 */
 export const execute: OperationExecute = async (ctx, itemIndex) => {
-	const { token, aesKey } = getTriggerSettings(ctx, itemIndex);
+	const { trigger, token, aesKey } = getTriggerSettings(ctx, itemIndex);
 	if (itemIndex > 0) {
 		return {
 			success: false,
@@ -118,7 +120,11 @@ export const execute: OperationExecute = async (ctx, itemIndex) => {
 	try {
 		WechatCrypto.parseAesKey(aesKey);
 	} catch (error) {
-		throw new NodeOperationError(node, `上游 Trigger 的${error.message}`, { itemIndex });
+		throw new NodeOperationError(node, `上游 Trigger ${trigger.name} 的${error.message}`, {
+			itemIndex,
+			description:
+				'请在 Trigger 的「消息加解密密钥(EncodingAESKey)」中填写与企业微信后台自建应用「接收消息」-「设置API接收」一致的值',
+		});
 	}
 	const reply: IDataObject = {
 		ToUserName: toUserName,
