@@ -1,0 +1,15 @@
+{
+	"node": "n8n-nodes-wechat.wechatOfficialAccount",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Communication"],
+	"resources": {
+		"primaryDocumentation": [
+			{ "url": "https://github.com/malonzhao/n8n-nodes-wechat/blob/main/docs/official-account.md" }
+		],
+		"credentialDocumentation": [
+			{ "url": "https://github.com/malonzhao/n8n-nodes-wechat/blob/main/docs/official-account.md" }
+		]
+	},
+	"alias": ["微信", "公众号", "weixin"]
+}

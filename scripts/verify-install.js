@@ -124,7 +124,44 @@ function loadEntries(tmpDir, packageDir, manifest, shimModules) {
 	return result.status ?? 1;
 }
 
-/** 模拟 n8n 安装社区包的流程并校验全部节点与凭证可以加载。 */
+/** 检查包目录中 package.json 登记的每个节点旁都有可解析且含 resources 对象的同名 .node.json，返回失败列表。 */
+function checkNodeCodex(packageDir, manifest) {
+	const failures = [];
+	for (const entry of manifest.n8n?.nodes ?? []) {
+		const codexFile = path.join(packageDir, `${entry}on`);
+		if (!fs.existsSync(codexFile)) {
+			failures.push({ entry, reason: `元数据文件 ${entry}on 不存在` });
+			continue;
+		}
+		let codex;
+		try {
+			codex = JSON.parse(fs.readFileSync(codexFile, 'utf8'));
+		} catch (error) {
+			failures.push({ entry, reason: `元数据文件 ${entry}on 无法解析: ${error.message}` });
+			continue;
+		}
+		const { resources } = codex ?? {};
+		if (typeof resources !== 'object' || resources === null || Array.isArray(resources)) {
+			failures.push({ entry, reason: `元数据文件 ${entry}on 缺少 resources 对象` });
+		}
+	}
+	return failures;
+}
+
+/** 校验安装后包目录中的节点元数据并输出结果，返回退出码。 */
+function reportNodeCodex(packageDir, manifest) {
+	const failures = checkNodeCodex(packageDir, manifest);
+	for (const { entry, reason } of failures) {
+		console.error(`元数据校验失败: ${entry}\n${reason}`);
+	}
+	if (failures.length) {
+		return 1;
+	}
+	console.log(`元数据校验通过: ${(manifest.n8n?.nodes ?? []).length} 个节点`);
+	return 0;
+}
+
+/** 模拟 n8n 安装社区包的流程并校验全部节点与凭证可以加载、节点元数据随包发布。 */
 function main() {
 	if (!fs.existsSync(path.join(ROOT, 'dist'))) {
 		throw new Error('未找到 dist/，请先执行 npm run build');
@@ -134,7 +171,9 @@ function main() {
 		const tarball = packTarball(tmpDir);
 		const { packageDir, manifest } = installLikeN8n(tmpDir, tarball);
 		const shimModules = createShim(tmpDir);
-		return loadEntries(tmpDir, packageDir, manifest, shimModules);
+		const loadStatus = loadEntries(tmpDir, packageDir, manifest, shimModules);
+		const codexStatus = reportNodeCodex(packageDir, manifest);
+		return loadStatus || codexStatus;
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}
@@ -149,4 +188,4 @@ if (require.main === module) {
 	}
 }
 
-module.exports = { buildLoaderArgs };
+module.exports = { buildLoaderArgs, checkNodeCodex };
