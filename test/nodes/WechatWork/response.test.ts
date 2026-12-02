@@ -1,4 +1,9 @@
-import { IDataObject, INodeExecutionData, NodeTypeAndVersion } from 'n8n-workflow';
+import {
+	IDataObject,
+	INodeExecutionData,
+	NodeOperationError,
+	NodeTypeAndVersion,
+} from 'n8n-workflow';
 import { xml2js } from 'xml-js';
 import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
 import { cdata } from '../../../nodes/WechatWork/actions/response';
@@ -216,7 +221,7 @@ describe('被动回复', () => {
 			{ parentNodes: [triggerNode({ responseMode: 'passive', aesKey: 'short' })] },
 		);
 		await expect(execute()).rejects.toThrow(
-			'上游 Trigger 的「消息加解密密钥(EncodingAESKey)」无效',
+			'上游 Trigger 我的回调 的「消息加解密密钥(EncodingAESKey)」无效',
 		);
 		expect(sendResponse).not.toHaveBeenCalled();
 	});
@@ -273,5 +278,59 @@ describe('被动回复', () => {
 		expect(evaluateExpression).toHaveBeenCalledWith('{{$env.WECOM_AES_KEY}}', 0);
 		const { xml } = decryptResponse(sendResponse);
 		expect(xml.Content._cdata).toBe('已收到');
+	});
+
+	it('上游 Trigger 的响应方式为表达式且求值为被动回复时照常应答', async () => {
+		const { execute, sendResponse, evaluateExpression } = run(
+			'respondText',
+			{ replyContent: '已收到' },
+			{
+				parentNodes: [triggerNode({ responseMode: '={{ $vars.replyMode }}' })],
+				expressionValues: { '{{ $vars.replyMode }}': 'passive' },
+			},
+		);
+		const [output] = await execute();
+		expect(evaluateExpression).toHaveBeenCalledWith('{{ $vars.replyMode }}', 0);
+		const { xml } = decryptResponse(sendResponse);
+		expect(xml.Content._cdata).toBe('已收到');
+		expect(output[0].json).toMatchObject({ success: true, responded: true });
+	});
+
+	it.each([
+		['立即返回', 'immediate'],
+		['空串', ''],
+	])('上游 Trigger 的响应方式为表达式且求值为%s时报错提示设为被动回复', async (_, evaluated) => {
+		const { execute, sendResponse } = run(
+			'respondText',
+			{ replyContent: 'x' },
+			{
+				parentNodes: [triggerNode({ responseMode: '={{ $vars.replyMode }}' })],
+				expressionValues: { '{{ $vars.replyMode }}': evaluated },
+			},
+		);
+		const error = await execute().catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('请把 我的回调 的「响应方式」设为「被动回复」');
+		expect(error.context.itemIndex).toBe(0);
+		expect(sendResponse).not.toHaveBeenCalled();
+	});
+
+	it('上游 Trigger 的 EncodingAESKey 求值后无效时报错指出 Trigger 名称并给出排查提示', async () => {
+		const { execute, sendResponse } = run(
+			'respondText',
+			{ replyContent: 'x' },
+			{
+				parentNodes: [triggerNode({ responseMode: 'passive', aesKey: '={{ $vars.wecomAesKey }}' })],
+				expressionValues: { '{{ $vars.wecomAesKey }}': 'short' },
+			},
+		);
+		const error = await execute().catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toContain('我的回调');
+		expect(error.message).toContain('「消息加解密密钥(EncodingAESKey)」无效');
+		expect(error.description).toContain('「消息加解密密钥(EncodingAESKey)」');
+		expect(error.description).toContain('企业微信');
+		expect(error.context.itemIndex).toBe(0);
+		expect(sendResponse).not.toHaveBeenCalled();
 	});
 });
