@@ -124,7 +124,7 @@ export const fullResponse = (json: IDataObject, headers: IDataObject = {}) => ({
 export const binaryItem = (
 	field: string,
 	buffer: Buffer,
-	meta: { fileName?: string; mimeType?: string } = {},
+	meta: { fileName?: string; mimeType?: string; fileExtension?: string } = {},
 ): INodeExecutionData => ({
 	json: {},
 	binary: {
@@ -132,6 +132,7 @@ export const binaryItem = (
 			data: buffer.toString('base64'),
 			mimeType: meta.mimeType ?? 'application/octet-stream',
 			fileName: meta.fileName,
+			...(meta.fileExtension !== undefined && { fileExtension: meta.fileExtension }),
 		},
 	},
 });

@@ -84,4 +84,41 @@ describe('buildUploadOptions', () => {
 			'name="media"; filename="photo"\r\n',
 		);
 	});
+
+	describe('MIME 为 audio/mpeg', () => {
+		const upload = async (meta: { fileName: string; fileExtension?: string }) => {
+			const { ctx } = createFakeContext({
+				items: [binaryItem('data', Buffer.from('E'), { mimeType: 'audio/mpeg', ...meta })],
+			});
+			const options = await buildUploadOptions(ctx, request());
+			return (options.body as FormData).getBuffer().toString();
+		};
+
+		it.each([
+			['没有 fileExtension 时补全为 mp3', { fileName: 'voice' }, 'voice.mp3'],
+			[
+				'fileExtension 为 mpga 时改为 mp3',
+				{ fileName: 'speech', fileExtension: 'mpga' },
+				'speech.mp3',
+			],
+			[
+				'文件名已以 .mp3 结尾时不重复补全',
+				{ fileName: 'speech.mp3', fileExtension: 'mpga' },
+				'speech.mp3',
+			],
+		])('%s', async (_, meta, expected) => {
+			const body = await upload(meta);
+			expect(body).toContain(`name="media"; filename="${expected}"\r\n`);
+			expect(body).not.toContain('.mpga"');
+		});
+
+		it.each([
+			['文件名以 .mpga 结尾时保持不变', 'clip.mpga'],
+			['文件名以大写的 .MPGA 结尾时保持不变', 'CLIP.MPGA'],
+		])('%s', async (_, fileName) => {
+			const body = await upload({ fileName, fileExtension: 'mpga' });
+			expect(body).toContain(`name="media"; filename="${fileName}"\r\n`);
+			expect(body).not.toContain('.mp3"');
+		});
+	});
 });

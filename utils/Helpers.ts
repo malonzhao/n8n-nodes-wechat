@@ -68,6 +68,9 @@ export const getNodeParameters = (ctx: IExecuteFunctions, itemIndex = 0): IDataO
 	return flattenSameKeyArrays(result) as IDataObject;
 };
 
+/** 上传文件名的扩展名改写表，键为推断出的扩展名，值为微信接受的扩展名。 */
+const UPLOAD_EXTENSION_REWRITES = new Map([['mpga', 'mp3']]);
+
 export const buildUploadOptions = async (
 	ctx: IExecuteFunctions,
 	reqOptions: IHttpRequestOptions,
@@ -86,6 +89,11 @@ export const buildUploadOptions = async (
 			let { fileName: filename, fileExtension } = binaryMeta;
 			const binaryData: Buffer = await ctx.helpers.getBinaryDataBuffer(itemIndex, v as string);
 			if (!fileExtension) fileExtension = extension(contentType) || '';
+			const rewrite = UPLOAD_EXTENSION_REWRITES.get(fileExtension);
+			if (rewrite) {
+				const suffix = filename?.slice(-fileExtension.length - 1) ?? '';
+				fileExtension = suffix.toLowerCase() === `.${fileExtension}` ? suffix.slice(1) : rewrite;
+			}
 			if (fileExtension)
 				filename = filename?.replace(`.${fileExtension}`, '') + `.${fileExtension}`;
 			formData.append(fileField, binaryData, { contentType, filename });
