@@ -11,7 +11,7 @@ export type {
 
 type NodeMap = {
 	login: 'getLoginQrcode' | 'getQrcodeStatus';
-	message: 'sendText' | 'setTyping' | 'sendToolCallProgress';
+	message: 'sendText' | 'sendMedia' | 'setTyping' | 'sendToolCallProgress';
 };
 
 export type IWechatClawBot = AllEntities<NodeMap>;

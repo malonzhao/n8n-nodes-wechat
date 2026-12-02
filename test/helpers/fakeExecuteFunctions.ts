@@ -19,6 +19,7 @@ export interface FakeContextOptions {
 	typeVersion?: number;
 	nodeName?: string;
 	nodeType?: string;
+	cancelSignal?: AbortSignal;
 }
 
 /** 返回伪造上下文以及其中的 HTTP mock。 */
@@ -77,6 +78,7 @@ export const createFakeContext = (options: FakeContextOptions = {}) => {
 			return credentials[type];
 		}),
 		continueOnFail: () => continueOnFail,
+		getExecutionCancelSignal: () => options.cancelSignal,
 		getParentNodes,
 		sendResponse,
 		evaluateExpression,

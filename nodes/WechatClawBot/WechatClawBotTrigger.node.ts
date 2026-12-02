@@ -1,6 +1,8 @@
 import { createHash } from 'crypto';
 import {
+	IBinaryData,
 	IDataObject,
+	INodeExecutionData,
 	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
@@ -12,6 +14,17 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 import { cacheContextToken } from './ContextTokenCache';
+import {
+	buildDownloadUrl,
+	CdnMediaRef,
+	decryptMedia,
+	downloadCdnMedia,
+	formatMegabytes,
+	isOverLimit,
+	MediaAbortedError,
+	MediaError,
+	parseAesKey,
+} from './Media';
 import {
 	baseURLFromCredentials,
 	buildIlinkHeaders,
@@ -88,6 +101,40 @@ const ITEM_TYPE_VALUES: Record<number, string> = {
 const MESSAGE_TYPE_NAMES = Object.fromEntries(
 	MESSAGE_TYPE_OPTIONS.map((option) => [option.value, option.name]),
 );
+
+/** 媒体内容项 type 到内容字段名的映射。 */
+const MEDIA_ITEM_FIELDS: Record<number, string> = {
+	2: 'image_item',
+	3: 'voice_item',
+	4: 'file_item',
+	5: 'video_item',
+};
+
+/** 图片内容项的 type。 */
+const IMAGE_ITEM_TYPE = 2;
+
+/** 语音内容项的 type。 */
+const VOICE_ITEM_TYPE = 3;
+
+/** 文件内容项的 type。 */
+const FILE_ITEM_TYPE = 4;
+
+/** 1 MB 对应的字节数。 */
+const MEGABYTE = 1024 * 1024;
+
+/** 节点静态数据中保存的最近触发过的 message_id 数量上限。 */
+const RECENT_MESSAGE_IDS_LIMIT = 100;
+
+/** 触发去重键的前缀。 */
+const DEDUPLICATION_KEY_PREFIX = 'clawbot:';
+
+/** 带第四个参数 deduplicationKey 的 emit 函数类型。 */
+type EmitWithDeduplicationKey = (
+	data: INodeExecutionData[][],
+	responsePromise: undefined,
+	donePromise: undefined,
+	deduplicationKey: string,
+) => void;
 
 /** 某个凭证因令牌失效而暂停收取的记录。 */
 interface TokenPause {
@@ -274,6 +321,12 @@ const matchesMessageType = (message: IDataObject, messageTypes: string[]): boole
 	return value !== undefined && messageTypes.includes(value);
 };
 
+/** 「下载媒体」开启时的下载配置。 */
+interface MediaDownloadConfig {
+	binaryPropertyName: string;
+	maxBytes: number;
+}
+
 /** 单个 Trigger 实例的运行状态。 */
 interface PollState {
 	controller: AbortController;
@@ -281,6 +334,9 @@ interface PollState {
 	manual: boolean;
 	messageTypes: string[];
 	startNotified: boolean;
+	workflowId: string;
+	nodeId: string;
+	media?: MediaDownloadConfig;
 }
 
 /** 凭证处于令牌失效暂停期时等待到期，期间写一条预计恢复时间的日志；中止或换上新令牌时立即返回。 */
@@ -318,19 +374,217 @@ const backoff = async (
 	return exhausted ? 0 : count;
 };
 
-/** 处理一次长轮询返回的消息：保存游标、缓存上下文令牌并逐条触发工作流。 */
-const dispatchUpdates = (
+/** 返回消息的 message_id 字符串，没有时返回空字符串。 */
+const messageIdOf = (message: IDataObject): string => {
+	const id = message.message_id;
+	return typeof id === 'string' || typeof id === 'number' ? String(id) : '';
+};
+
+/** 读取节点静态数据中最近触发过的 message_id 列表。 */
+const readRecentMessageIds = (nodeData: IDataObject): string[] =>
+	Array.isArray(nodeData.recent_message_ids) ? nodeData.recent_message_ids.map(String) : [];
+
+/** 把 message_id 记入节点静态数据，超出上限时淘汰最早的。 */
+const rememberMessageId = (nodeData: IDataObject, id: string): void => {
+	const ids = readRecentMessageIds(nodeData).filter((existing) => existing !== id);
+	ids.push(id);
+	nodeData.recent_message_ids = ids.slice(-RECENT_MESSAGE_IDS_LIMIT);
+};
+
+/** 返回正式运行时的触发去重键，手动测试、取不到工作流 ID 或消息没有 message_id 时返回 undefined。 */
+const deduplicationKeyOf = (state: PollState, messageId: string): string | undefined => {
+	if (state.manual || state.workflowId === '' || messageId === '') return undefined;
+	const digest = createHash('sha256')
+		.update(`${state.workflowId}\0${state.nodeId}\0${messageId}`)
+		.digest('hex');
+	return `${DEDUPLICATION_KEY_PREFIX}${digest}`;
+};
+
+/** 触发一次工作流，有去重键时作为 emit 的第四个参数传入。 */
+const emitItem = (
+	ctx: ITriggerFunctions,
+	item: INodeExecutionData,
+	deduplicationKey: string | undefined,
+): void => {
+	if (deduplicationKey === undefined) {
+		ctx.emit([[item]]);
+		return;
+	}
+	(ctx.emit as EmitWithDeduplicationKey).call(
+		ctx,
+		[[item]],
+		undefined,
+		undefined,
+		deduplicationKey,
+	);
+};
+
+/** 读取工作流 ID，上下文没有 getWorkflow 或 ID 为空时返回空字符串。 */
+const readWorkflowId = (ctx: ITriggerFunctions): string => {
+	if (typeof ctx.getWorkflow !== 'function') return '';
+	const id = ctx.getWorkflow()?.id;
+	return id === undefined || id === null ? '' : String(id);
+};
+
+/** 消息中第一个媒体内容项的类型与内容字段。 */
+interface MediaItem {
+	type: number;
+	detail: IDataObject;
+}
+
+/** 返回 item_list 中第一个图片、语音、文件或视频内容项，没有时返回 undefined。 */
+const findMediaItem = (message: IDataObject): MediaItem | undefined => {
+	const items = Array.isArray(message.item_list) ? message.item_list : [];
+	for (const item of items) {
+		if (!isPlainObject(item)) continue;
+		const type = Number((item as IDataObject).type);
+		const field = MEDIA_ITEM_FIELDS[type];
+		if (field === undefined) continue;
+		const detail = (item as IDataObject)[field];
+		return { type, detail: isPlainObject(detail) ? (detail as IDataObject) : {} };
+	}
+	return undefined;
+};
+
+/** 返回媒体内容项声明的大小（字节），没有可用的大小字段时返回 undefined。 */
+const declaredSizeOf = ({ type, detail }: MediaItem): number | undefined => {
+	const fields: Record<number, string[]> = {
+		2: ['hd_size', 'mid_size'],
+		4: ['len'],
+		5: ['video_size'],
+	};
+	for (const field of fields[type] ?? []) {
+		const raw = detail[field];
+		if (raw === undefined || raw === null || raw === '') continue;
+		const size = Number(raw);
+		if (Number.isFinite(size) && size > 0) return size;
+	}
+	return undefined;
+};
+
+/** 解密密钥的取值结果：key 为 undefined 表示不解密，reason 为缺少或无法识别密钥的原因。 */
+interface MediaKeyResult {
+	key?: Buffer;
+	reason?: string;
+}
+
+/** 返回媒体的解密密钥，图片优先用十六进制的 aeskey，图片没有任何密钥时不解密。 */
+const resolveMediaKey = ({ type, detail }: MediaItem, media: CdnMediaRef): MediaKeyResult => {
+	const hexKey = typeof detail.aeskey === 'string' ? detail.aeskey.trim() : '';
+	if (type === IMAGE_ITEM_TYPE && /^[0-9a-fA-F]{32}$/.test(hexKey)) {
+		return { key: Buffer.from(hexKey, 'hex') };
+	}
+	const aesKey = typeof media.aes_key === 'string' ? media.aes_key.trim() : '';
+	if (aesKey !== '') return { key: parseAesKey(aesKey) };
+	if (type !== IMAGE_ITEM_TYPE) return { reason: '缺少解密密钥' };
+	return hexKey === '' ? {} : { reason: '密钥格式无法识别' };
+};
+
+/** 按媒体类型把解密后的内容转为二进制数据，并设置文件名与 MIME 类型。 */
+const prepareMediaBinary = async (
+	ctx: ITriggerFunctions,
+	{ type, detail }: MediaItem,
+	content: Buffer,
+): Promise<IBinaryData> => {
+	if (type === IMAGE_ITEM_TYPE) {
+		const binary = await ctx.helpers.prepareBinaryData(content);
+		binary.fileName = binary.fileExtension ? `image.${binary.fileExtension}` : 'image';
+		return binary;
+	}
+	if (type === VOICE_ITEM_TYPE) {
+		return await ctx.helpers.prepareBinaryData(content, 'voice.silk', 'audio/silk');
+	}
+	if (type === FILE_ITEM_TYPE) {
+		const fileName =
+			(typeof detail.file_name === 'string' ? detail.file_name.trim() : '') || 'file';
+		const binary = await ctx.helpers.prepareBinaryData(content, fileName);
+		binary.fileName = fileName;
+		delete binary.directory;
+		return binary;
+	}
+	return await ctx.helpers.prepareBinaryData(content, 'video.mp4', 'video/mp4');
+};
+
+/** 媒体下载的结果：明文内容、失败原因，或已被中止。 */
+type MediaFetchResult = { content: Buffer } | { reason: string } | { aborted: true };
+
+/** 下载并解密媒体内容，失败与中止都以结果返回。 */
+const fetchMediaContent = async (
+	ctx: ITriggerFunctions,
+	config: MediaDownloadConfig,
+	mediaItem: MediaItem,
+	signal: AbortSignal,
+): Promise<MediaFetchResult> => {
+	const declared = declaredSizeOf(mediaItem);
+	if (declared !== undefined && isOverLimit(declared, config.maxBytes)) {
+		return {
+			reason: `文件大小 ${formatMegabytes(declared)} 超过上限 ${formatMegabytes(config.maxBytes)}`,
+		};
+	}
+	const media = (
+		isPlainObject(mediaItem.detail.media) ? mediaItem.detail.media : {}
+	) as CdnMediaRef;
+	try {
+		const url = buildDownloadUrl(media);
+		const { key, reason } = resolveMediaKey(mediaItem, media);
+		if (reason !== undefined) return { reason };
+		const downloaded = await downloadCdnMedia(
+			async (options) => await ctx.helpers.httpRequest(options),
+			url,
+			{ maxBytes: config.maxBytes, signal },
+		);
+		return { content: key ? decryptMedia(downloaded, key) : downloaded };
+	} catch (error) {
+		if (error instanceof MediaAbortedError || signal.aborted) return { aborted: true };
+		if (error instanceof MediaError) return { reason: error.message };
+		return { reason: `下载失败：${(error as Error).message}` };
+	}
+};
+
+/** 为需要下载媒体的消息生成输出 item，失败时在 json 中附带 media_download_error；下载被中止时返回 undefined。 */
+const buildMediaItem = async (
+	ctx: ITriggerFunctions,
+	config: MediaDownloadConfig,
+	message: IDataObject,
+	signal: AbortSignal,
+): Promise<INodeExecutionData | undefined> => {
+	const mediaItem = findMediaItem(message);
+	if (!mediaItem) return { json: message };
+	const fetched = await fetchMediaContent(ctx, config, mediaItem, signal);
+	if ('aborted' in fetched || signal.aborted) return undefined;
+	let reason = 'reason' in fetched ? fetched.reason : '';
+	if ('content' in fetched) {
+		try {
+			const binary = await prepareMediaBinary(ctx, mediaItem, fetched.content);
+			if (signal.aborted) return undefined;
+			return { json: message, binary: { [config.binaryPropertyName]: binary } };
+		} catch (error) {
+			reason = `保存二进制数据失败：${(error as Error).message}`;
+		}
+	}
+	const typeName = MESSAGE_TYPE_NAMES[ITEM_TYPE_VALUES[mediaItem.type]] ?? '媒体';
+	ctx.logger.warn(
+		`Wechat ClawBot Trigger 下载${typeName}失败（message_id=${messageIdOf(message)}）：${reason}`,
+	);
+	return { json: { ...message, media_download_error: reason } };
+};
+
+/** 把一次长轮询返回的消息按「消息类型」与 ID 记录筛选后逐条触发工作流，最后一条触发前保存游标。 */
+const dispatchUpdates = async (
 	ctx: ITriggerFunctions,
 	state: PollState,
 	data: IDataObject,
 	messages: unknown[],
-): void => {
+): Promise<void> => {
 	const { signal } = state.controller;
-	if (typeof data.get_updates_buf === 'string' && data.get_updates_buf !== '') {
-		ctx.getWorkflowStaticData('node').get_updates_buf = data.get_updates_buf;
-	}
+	const nodeData = ctx.getWorkflowStaticData('node');
+	const cursor =
+		typeof data.get_updates_buf === 'string' && data.get_updates_buf !== ''
+			? data.get_updates_buf
+			: undefined;
+	const recentIds = new Set(state.manual ? [] : readRecentMessageIds(nodeData));
+	const candidates: IDataObject[] = [];
 	for (const message of messages) {
-		if (signal.aborted) return;
 		if (!isPlainObject(message)) continue;
 		if (Number(message.message_type) === BOT_MESSAGE_TYPE) continue;
 		if (typeof message.context_token === 'string' && message.context_token !== '') {
@@ -342,7 +596,26 @@ const dispatchUpdates = (
 			);
 		}
 		if (!matchesMessageType(message as IDataObject, state.messageTypes)) continue;
-		ctx.emit([[{ json: message as IDataObject }]]);
+		const messageId = messageIdOf(message as IDataObject);
+		if (messageId !== '' && recentIds.has(messageId)) continue;
+		candidates.push(message as IDataObject);
+	}
+	if (candidates.length === 0) {
+		if (cursor !== undefined) nodeData.get_updates_buf = cursor;
+		return;
+	}
+	for (const [index, message] of candidates.entries()) {
+		if (signal.aborted) return;
+		const item = state.media
+			? await buildMediaItem(ctx, state.media, message, signal)
+			: { json: message };
+		if (!item || signal.aborted) return;
+		if (index === candidates.length - 1 && cursor !== undefined) {
+			nodeData.get_updates_buf = cursor;
+		}
+		const messageId = messageIdOf(message);
+		if (!state.manual && messageId !== '') rememberMessageId(nodeData, messageId);
+		emitItem(ctx, item, deduplicationKeyOf(state, messageId));
 	}
 };
 
@@ -409,11 +682,34 @@ const runPollLoop = async (ctx: ITriggerFunctions, state: PollState): Promise<vo
 		}
 		failures = 0;
 		const messages = Array.isArray(data.msgs) ? data.msgs : [];
-		dispatchUpdates(ctx, state, data, messages);
+		await dispatchUpdates(ctx, state, data, messages);
 		if (messages.length === 0 && Date.now() - startedAt < EMPTY_POLL_INTERVAL_MS) {
 			await sleep(EMPTY_POLL_INTERVAL_MS, signal);
 		}
 	}
+};
+
+/** 读取「下载媒体」及其从属参数，未开启时返回 undefined，参数无效时抛出 NodeOperationError。 */
+const readMediaDownloadConfig = (ctx: ITriggerFunctions): MediaDownloadConfig | undefined => {
+	if (ctx.getNodeParameter('downloadMedia', false) !== true) return undefined;
+	const binaryPropertyName = String(
+		ctx.getNodeParameter('binaryPropertyName', 'data') ?? '',
+	).trim();
+	if (binaryPropertyName === '') {
+		throw new NodeOperationError(ctx.getNode(), '「二进制字段」不能为空', {
+			description: '填写用于存放下载媒体的二进制字段名，如 data',
+		});
+	}
+	const rawMaxFileSize = ctx.getNodeParameter('maxFileSize', 100);
+	const maxFileSize = Number(rawMaxFileSize);
+	if (!Number.isFinite(maxFileSize) || maxFileSize < 1) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			`「文件大小上限」必须是不小于 1 的数字，当前为 ${String(rawMaxFileSize)}`,
+			{ description: '填写以 MB 为单位、不小于 1 的数字，如 100' },
+		);
+	}
+	return { binaryPropertyName, maxBytes: maxFileSize * MEGABYTE };
 };
 
 export class WechatClawBotTrigger implements INodeType {
@@ -445,6 +741,31 @@ export class WechatClawBotTrigger implements INodeType {
 				default: ['text', 'image', 'voice', 'file', 'video'],
 				hint: '只有所选类型的消息才触发工作流，按消息的第一个内容项 item_list[0].type 判断',
 			},
+			{
+				displayName: '下载媒体',
+				name: 'downloadMedia',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to download images, voice messages, files and videos as binary data',
+				hint: '开启后把消息中的图片、语音、文件、视频从微信 CDN 下载并解密为二进制数据，排在媒体后面的消息要等它下载完才触发',
+			},
+			{
+				displayName: '二进制字段',
+				name: 'binaryPropertyName',
+				type: 'string',
+				default: 'data',
+				displayOptions: { show: { downloadMedia: [true] } },
+				hint: '下载到的媒体放在这个二进制字段中',
+			},
+			{
+				displayName: '文件大小上限',
+				name: 'maxFileSize',
+				type: 'number',
+				default: 100,
+				typeOptions: { minValue: 1 },
+				displayOptions: { show: { downloadMedia: [true] } },
+				hint: '单位为 MB，超过上限的媒体不下载，消息照常触发并在 media_download_error 中说明原因',
+			},
 		],
 	};
 
@@ -455,6 +776,9 @@ export class WechatClawBotTrigger implements INodeType {
 			manual: this.getMode() === 'manual',
 			messageTypes: this.getNodeParameter('messageTypes', []) as string[],
 			startNotified: false,
+			workflowId: readWorkflowId(this),
+			nodeId: String(this.getNode().id ?? ''),
+			media: readMediaDownloadConfig(this),
 		};
 		runPollLoop(this, state).catch((error: Error) => {
 			this.logger.error(`Wechat ClawBot Trigger 长轮询异常退出：${error.message}`);

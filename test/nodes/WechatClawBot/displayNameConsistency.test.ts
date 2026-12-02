@@ -18,7 +18,7 @@ import {
 	labelsOf,
 	LocalError,
 } from '../../helpers/displayNameConsistency';
-import { createFakeContext } from '../../helpers/fakeExecuteFunctions';
+import { binaryItem, createFakeContext } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatClawBot();
 const credential = new WechatClawBotApi();
@@ -60,6 +60,12 @@ const propertiesOf = (resource: string, operation: string): INodeProperties[] =>
 		);
 	});
 
+/** 带默认二进制字段 data 的输入 item。 */
+const INPUT_ITEM = binaryItem('data', Buffer.from('png'), {
+	fileName: 'a.png',
+	mimeType: 'image/png',
+});
+
 /** 以节点入口执行一次，返回抛出的本地校验错误，没有报错时返回 undefined。 */
 const tryRun = async (
 	resource: string,
@@ -77,6 +83,7 @@ const tryRun = async (
 				bot_agent: '',
 			},
 		},
+		items: [INPUT_ITEM],
 		nodeName: 'Wechat ClawBot',
 		nodeType: 'n8n-nodes-wechat.wechatClawBot',
 	});
@@ -142,6 +149,7 @@ describe('ClawBot：错误信息中的参数标签与显示名一致', () => {
 	it('「消息」资源的全部操作都参与检查', () => {
 		expect(CASES.filter(([resource]) => resource === 'message').map(([, name]) => name)).toEqual([
 			'sendText',
+			'sendMedia',
 			'setTyping',
 			'sendToolCallProgress',
 		]);
@@ -178,7 +186,7 @@ describe('ClawBot：统一用词', () => {
 		for (const text of texts) expect(withoutUrls(text)).not.toMatch(FORBIDDEN_TERMS);
 	});
 
-	it('ClawBot 源码中的文案与错误信息不出现旧称，缓存键名与链接除外', () => {
+	it('ClawBot 源码中的文案与错误信息不出现旧称，缓存键名、去重键前缀与链接除外', () => {
 		const sources = [
 			...sourcesIn(join(__dirname, '../../../nodes/WechatClawBot')),
 			...sourcesIn(join(__dirname, '../../../credentials')).filter(([path]) =>
@@ -187,7 +195,9 @@ describe('ClawBot：统一用词', () => {
 		];
 		expect(sources.length).toBeGreaterThan(5);
 		for (const [path, text] of sources) {
-			const content = withoutUrls(text).replace("CONTEXT_TOKEN_CACHE_KEY = 'clawbot'", '');
+			const content = withoutUrls(text)
+				.replace("CONTEXT_TOKEN_CACHE_KEY = 'clawbot'", '')
+				.replace("DEDUPLICATION_KEY_PREFIX = 'clawbot:'", '');
 			expect([path, FORBIDDEN_TERMS.exec(content)?.[0]]).toEqual([path, undefined]);
 		}
 	});

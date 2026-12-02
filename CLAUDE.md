@@ -2,6 +2,7 @@
 
 - 参考 [n8n · Create nodes](https://docs.n8n.io/connect/create-nodes/overview)，页面 URL 加 `.md` 取原文，索引见 `https://docs.n8n.io/llms.txt`。
 - `n8n-workflow` 锁定在 1.120.x：使用文档中的 API 前，先查 `node_modules/n8n-workflow` 的类型声明确认存在；不要删除锁文件重建。
+  - 例外：Wechat ClawBot Trigger 调用 `emit` 时传入第四个参数 `deduplicationKey`，该参数只在较新的 n8n 中生效，旧版忽略；除此之外不使用锁定类型声明中不存在的 API。
 - 新功能和对外行为变更走 OpenSpec：在 `openspec/changes/<id>/` 下编写，可以用 `openspec-*` skill。实现以 spec 为契约，需要调整时先改 spec 再改代码。
 
 ## 分支

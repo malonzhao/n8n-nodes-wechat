@@ -55,12 +55,13 @@ describe('Wechat ClawBot 节点描述', () => {
 		]);
 	});
 
-	it('「消息」资源的操作依次为发送文本消息、设置输入状态、发送工具调用进度，name 与 action 相同', () => {
+	it('「消息」资源的操作依次为发送文本消息、发送媒体消息、设置输入状态、发送工具调用进度，name 与 action 相同', () => {
 		const [operation] = operationPropertiesOf(resourceModules.message.description);
 		expect(operation.default).toBe('sendText');
 		const options = optionsOf(operation);
 		expect(options.map((o) => [o.value, o.name])).toEqual([
 			['sendText', '发送文本消息'],
+			['sendMedia', '发送媒体消息'],
 			['setTyping', '设置输入状态'],
 			['sendToolCallProgress', '发送工具调用进度'],
 		]);
@@ -123,6 +124,9 @@ describe('Wechat ClawBot 画布副标题', () => {
 	it('「消息」资源的操作显示为「资源名: 操作名」', () => {
 		expect(evaluateSubtitle(subtitle, { resource: 'message', operation: 'sendText' })).toBe(
 			'消息: 发送文本消息',
+		);
+		expect(evaluateSubtitle(subtitle, { resource: 'message', operation: 'sendMedia' })).toBe(
+			'消息: 发送媒体消息',
 		);
 		expect(evaluateSubtitle(subtitle, { resource: 'message', operation: 'setTyping' })).toBe(
 			'消息: 设置输入状态',
