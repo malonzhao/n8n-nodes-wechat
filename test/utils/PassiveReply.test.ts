@@ -2,11 +2,9 @@ import { IDataObject, NodeOperationError, NodeTypeAndVersion } from 'n8n-workflo
 import { xml2js } from 'xml-js';
 import {
 	buildReplyXml,
-	cdata,
 	findUniqueUpstreamTrigger,
 	isNodeOfType,
 	resolveTriggerValue,
-	toXmlTree,
 } from '../../utils/PassiveReply';
 import { createFakeContext } from '../helpers/fakeExecuteFunctions';
 
@@ -119,26 +117,6 @@ describe('被动回复：读取上游 Trigger 的参数值（resolveTriggerValue
 		expect(resolveTriggerValue(ctx, 42, 0)).toBe('42');
 		expect(resolveTriggerValue(ctx, undefined, 0)).toBe('');
 		expect(evaluateExpression).not.toHaveBeenCalled();
-	});
-});
-
-describe('被动回复：拆分 CDATA 片段（cdata）', () => {
-	it('不含 ]]> 时返回单个片段', () => {
-		expect(cdata('a < b')).toEqual({ _cdata: 'a < b' });
-	});
-
-	it('含 ]]> 时拆为多个片段', () => {
-		expect(cdata('x]]>y]]>z')).toEqual({ _cdata: ['x]]', '>y]]', '>z'] });
-	});
-});
-
-describe('被动回复：转换为 xml-js 结构（toXmlTree）', () => {
-	it('字符串包为 CDATA 片段，数值保持原样，对象与数组递归转换', () => {
-		expect(toXmlTree({ A: 'x]]>y', B: 1, C: [{ D: 'd' }] })).toEqual({
-			A: { _cdata: ['x]]', '>y'] },
-			B: 1,
-			C: [{ D: { _cdata: 'd' } }],
-		});
 	});
 });
 

@@ -3,7 +3,6 @@ import { obj2xml } from '../../../../utils/Helpers';
 import {
 	buildReplyXml,
 	findUniqueUpstreamTrigger,
-	isNodeOfType,
 	resolveTriggerValue,
 } from '../../../../utils/PassiveReply';
 import WechatCrypto from '../../../../utils/WechatCrypto';
@@ -15,7 +14,6 @@ import * as respondVideo from './respondVideo.operation';
 import * as respondNews from './respondNews.operation';
 
 export { respondText, respondImage, respondVoice, respondVideo, respondNews };
-export { cdata } from '../../../../utils/PassiveReply';
 
 /** Wechat Work Trigger 的节点类型名，不含包名前缀。 */
 export const TRIGGER_NODE_TYPE = 'wechatWorkTrigger';
@@ -69,9 +67,6 @@ export const description: INodeProperties[] = [
 	...respondVideo.description,
 	...respondNews.description,
 ];
-
-/** 判断节点类型是否为 Wechat Work Trigger，兼容社区节点的包名前缀。 */
-export const isWechatWorkTrigger = (type: string) => isNodeOfType(type, TRIGGER_NODE_TYPE);
 
 /** 查找唯一的上游 Wechat Work Trigger 并校验其响应方式为被动回复，返回 Trigger 节点与求值后的 Token、EncodingAESKey。 */
 const getTriggerSettings = (ctx: IExecuteFunctions, itemIndex: number) => {

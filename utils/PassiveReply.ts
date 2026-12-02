@@ -14,27 +14,6 @@ export interface TriggerLabels {
 /** 参数一定存在的上游 Trigger 节点信息。 */
 export type UpstreamTrigger = NodeTypeAndVersion & { parameters: INodeParameters };
 
-/** 把字符串拆成 xml-js 的 CDATA 片段，避免内容中的 ]]> 提前结束 CDATA。 */
-export const cdata = (value: string): { _cdata: string | string[] } => {
-	const parts = value.split(']]>');
-	if (parts.length === 1) return { _cdata: value };
-	return {
-		_cdata: parts.map(
-			(part, index) => `${index > 0 ? '>' : ''}${part}${index < parts.length - 1 ? ']]' : ''}`,
-		),
-	};
-};
-
-/** 把回复对象转换为 xml-js 结构：字符串包为 CDATA，数值保持原样。 */
-export const toXmlTree = (value: unknown): unknown => {
-	if (Array.isArray(value)) return value.map(toXmlTree);
-	if (typeof value === 'string') return cdata(value);
-	if (value !== null && typeof value === 'object') {
-		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, toXmlTree(v)]));
-	}
-	return value;
-};
-
 /** 把上游 Trigger 的原始参数值转为字符串，表达式在当前节点上下文中求值。 */
 export const resolveTriggerValue = (
 	ctx: IExecuteFunctions,

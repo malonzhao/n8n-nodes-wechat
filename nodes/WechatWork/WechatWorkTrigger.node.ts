@@ -8,9 +8,9 @@ import {
 	NodeConnectionTypes,
 	NodeOperationError,
 } from 'n8n-workflow';
+import { parseCallbackXml } from '../../utils/CallbackParser';
 import WechatCrypto from '../../utils/WechatCrypto';
 import { API_CREDENTIAL } from './GenericFunctions';
-import { parseCallbackXml } from './CallbackParser';
 
 /** 回调 URL 中企业微信附带的签名参数。 */
 interface CallbackQuery {

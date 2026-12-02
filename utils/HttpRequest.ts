@@ -15,7 +15,6 @@ type Context = IExecuteFunctions | ILoadOptionsFunctions | IHookFunctions;
 export default class HttpRequest {
 	private readonly baseOptions: HttpRequestOptions;
 	private credentialsType: string = '';
-	private reqOptions: IHttpRequestOptions = {} as IHttpRequestOptions;
 	constructor(baseOptions = {}) {
 		this.baseOptions = baseOptions;
 	}
@@ -40,24 +39,8 @@ export default class HttpRequest {
 		} as IAdditionalCredentialOptions);
 	}
 
-	async retry(ctx: Context) {
-		const { credentialsType, reqOptions } = this;
-		const { id, name } = ctx.getNode()?.credentials?.[credentialsType] as INodeCredentialsDetails;
-		const credentialsDecrypted = { id, name, type: credentialsType, data: { sessionToken: '' } };
-		if (credentialsType) {
-			return await ctx.helpers.httpRequestWithAuthentication.call(
-				ctx,
-				credentialsType,
-				reqOptions,
-				{ credentialsDecrypted } as IAdditionalCredentialOptions,
-			);
-		} else {
-			return await ctx.helpers.httpRequest.call(ctx, reqOptions);
-		}
-	}
-
 	async request(ctx: Context, reqOptions = {} as HttpRequestOptions) {
-		this.reqOptions = {
+		const options = {
 			...this.baseOptions,
 			...reqOptions,
 			headers: { ...this.baseOptions.headers, ...reqOptions.headers },
@@ -66,10 +49,10 @@ export default class HttpRequest {
 			return await ctx.helpers.httpRequestWithAuthentication.call(
 				ctx,
 				this.credentialsType,
-				this.reqOptions,
+				options,
 			);
 		} else {
-			return await ctx.helpers.httpRequest.call(ctx, this.reqOptions);
+			return await ctx.helpers.httpRequest.call(ctx, options);
 		}
 	}
 }
