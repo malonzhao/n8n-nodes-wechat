@@ -13,6 +13,7 @@
 
 ## 验收
 
+- 开发需要 Node.js 24 及以上，这是开发工具链 `@n8n/node-cli` 与 `npm run dev` 启动的 n8n 的要求。
 - 交付前必须通过：`npm run lint`（0 个错误，只允许 `icon-prefer-themed-variants` 警告）、`npx tsc --noEmit`、`npm test`。
 - 改动 description、webhook 响应、凭证与 token 刷新、二进制上传下载时，还要用 `npm run dev` 在本地 n8n（`http://localhost:5678`）实测；改了 description 需要重启。
 - 改动 `dependencies`/`peerDependencies` 或新增第三方运行时 import 时，`npm run build` 后还要通过 `node scripts/verify-install.js`。
@@ -46,7 +47,7 @@ utils/WechatExecutor.ts             三组节点共用的执行器与通用接�
 utils/CallbackParser.ts             两组 Trigger 共用的回调 XML 解析
 utils/PassiveReply.ts               两组节点共用的被动回复 XML 构造与上游 Trigger 查找
 test/                               镜像源码目录
-docs/                               两组节点的参数、输出与限制说明
+docs/                               三组节点的参数、输出与限制说明
 ```
 
 - import 一律用相对路径，不用 tsconfig `paths` 别名。
@@ -63,7 +64,7 @@ docs/                               两组节点的参数、输出与限制说�
   - 简单请求只写 routing，参数 `name` 与接口字段同名；
   - 需要拆分列表、本地校验或组装嵌套 body 时，写 `buildRequest(ctx, itemIndex)`；
   - 不是单个 HTTP 请求的流程，才写 `execute(ctx, itemIndex)`。
-- 空的可选字段用 `pruneEmpty` 剔除。分页只声明 `pagination`，复用 `actions/customer/pagination.ts` 的 `pageProperties`、`readPageParams`、`cursorPagination`。
+- 空的可选字段用 `pruneEmpty` 剔除。分页只声明 `pagination`：企业微信复用 `actions/customer/pagination.ts` 的 `pageProperties`、`readPageParams`、`cursorPagination`，公众号复用 `actions/pagination.ts` 的 `returnAllProperty`、`hideWhenReturnAll`。
 - 触发器用 programmatic 的 `webhook()`；服务端只支持拉取时用 `trigger()` 长轮询，并在 `closeFunction` 中中断请求。n8n 只在调用 `trigger()` 期间持有表达式引擎，`trigger()` 返回后的后台循环不能求值表达式：参数在 `trigger()` 中同步读取，请求用 `helpers.httpRequest` 并自行附加鉴权头，不用 `httpRequestWithAuthentication`。
 - 操作直接输出接口的原始响应，不加 `{ deleted: true }`、Simplify；ID 由用户填写，不用 Resource Locator 或 `loadOptions`。
 - 逐项处理：
@@ -122,18 +123,18 @@ docs/                               两组节点的参数、输出与限制说�
 
 ## 文档
 
-- README 面向初次了解本包的用户，一级章节固定为：功能概览、安装、凭证、使用要点、节点版本、兼容性、相关资源、许可证与支持，不再新增。
+- README 面向初次了解本包的用户，一级章节固定为：功能概览、安装、凭证、使用要点、相关资源、许可证与支持，不再新增。
 - 操作的参数、输出、限制、已知问题与排查写进 `docs/`，每个平台一个文件；README 需要展开说明时链接过去，不在 README 里展开。
 - README 各章节的写法：
   - 「功能概览」每个节点一行用途、每个资源一行能力，不逐个列操作；
+  - 「安装」写安装方式与运行所需的 Node.js 版本；
   - 「凭证」每种凭证只写用途、需要填写的字段和关键前提，获取步骤与排查写进 `docs/`；
-  - 「使用要点」只写接入时必须知道、且不限于单个操作的事项，两个平台共通的只写一次；
-  - 「节点版本」写版本间的概要差异与换用方法，并逐项列出 v1 的共享层缺陷修复。
+  - 「使用要点」只写接入时必须知道、且不限于单个操作的事项，两个平台共通的只写一次。
 - 以下变更要更新 README，其余变更只更新 `docs/`：
   - 新增或移除节点、资源、凭证、凭证字段；
-  - 新增节点版本或 v1 共享层缺陷修复；
+  - 新增节点版本；
   - 接入步骤、响应方式变化；
-  - Node.js 或 `n8n-workflow` 的版本要求变化。
+  - 运行所需的 Node.js 版本变化。
 - README 与 `docs/` 之间用相对链接；修改标题时，同步更新指向它的锚点。
 - 改动 README 或 `docs/` 后用 `npx prettier --write` 格式化，并确认内部链接与锚点有效。
 
@@ -152,7 +153,7 @@ docs/                               两组节点的参数、输出与限制说�
 
 - 不得更改：节点 `name`、凭证 `name`、参数 `name`、选项 `value`、webhook path。
 - `utils/*` 只做向后兼容的扩展，不改已有方法的签名和语义。
-- 公众号节点 v1 执行路径冻结（包括只处理第 0 个 item），v2、企业微信与 ClawBot 共用 `utils/WechatExecutor.ts`。例外：只允许经 OpenSpec 立项的共享层缺陷修复（如音乐回复改为 `<Music>`），并在 README「节点版本」中列出。
+- 公众号节点 v1 执行路径冻结（包括只处理第 0 个 item），v2、企业微信与 ClawBot 共用 `utils/WechatExecutor.ts`。例外：只允许经 OpenSpec 立项的共享层缺陷修复（如音乐回复改为 `<Music>`），并在公众号文档（`docs/official-account.md`）的「v1 的共享层缺陷修复」中逐项列出。
 - 新增依赖前先问，优先用 `n8n-workflow` 自带的工具和 Node 内置模块。
 - `package.json` 相对官方模板的以下偏离要保留：
   - `n8n.strict: false`；
