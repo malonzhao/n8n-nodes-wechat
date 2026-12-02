@@ -120,6 +120,19 @@ export type CustomApiCallError = (
 	itemIndex: number,
 ) => NodeOperationError;
 
+/** 不同于微信 errcode 约定的接口协议扩展点，请求相关字段只作用于静态鉴权凭证，readErrcode 与 describeError 作用于整个执行器实例。 */
+export interface WechatExecutorProtocol {
+	resolveBaseURL?: (ctx: IExecuteFunctions, credentialType: string) => Promise<string> | string;
+	prepareRequest?: (
+		ctx: IExecuteFunctions,
+		options: IHttpRequestOptions,
+		credentialType: string,
+	) => Promise<IHttpRequestOptions> | IHttpRequestOptions;
+	parseBody?: (text: string) => IDataObject;
+	readErrcode?: (data: unknown) => number | undefined;
+	describeError?: (data: unknown) => string;
+}
+
 /** 共用执行器的节点配置。 */
 export interface WechatExecutorConfig {
 	productName: string;
@@ -129,6 +142,7 @@ export interface WechatExecutorConfig {
 	errcodeHints: ErrcodeHints;
 	customApiCallError: CustomApiCallError;
 	staticAuthCredentials: string[];
+	protocol?: WechatExecutorProtocol;
 }
 
 /** 按节点配置实例化的执行器。 */
@@ -412,6 +426,21 @@ const toPageRecord = (record: unknown, wrapKey?: string): INodeExecutionData => 
 	return { json: (record ?? {}) as IDataObject };
 };
 
+/** 把产品名作为中文句子开头使用，以 ASCII 字母或数字结尾时补一个半角空格。 */
+const toProductLabel = (productName: string): string =>
+	/[A-Za-z0-9]$/.test(productName) ? `${productName} ` : productName;
+
+/** 把响应体统一为文本，已被解析成对象等非文本形态时返回 undefined。 */
+const readResponseText = (body: unknown): string | undefined => {
+	if (typeof body === 'string') return body;
+	if (Buffer.isBuffer(body)) return body.toString('utf8');
+	if (body instanceof ArrayBuffer) return Buffer.from(body).toString('utf8');
+	if (ArrayBuffer.isView(body)) {
+		return Buffer.from(body.buffer, body.byteOffset, body.byteLength).toString('utf8');
+	}
+	return undefined;
+};
+
 /** 按节点配置创建共用执行器实例。 */
 export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecutor => {
 	const {
@@ -422,8 +451,10 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 		errcodeHints,
 		customApiCallError,
 		staticAuthCredentials,
+		protocol,
 	} = config;
-	const nonJsonResponseMessage = `${productName}接口返回的内容不是 JSON`;
+	const productLabel = toProductLabel(productName);
+	const nonJsonResponseMessage = `${productLabel}接口返回的内容不是 JSON`;
 
 	const getCredentialType: WechatExecutor['getCredentialType'] = (resource) =>
 		resourceCredentials[resource];
@@ -431,15 +462,67 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 	const getErrcodeHint: WechatExecutor['getErrcodeHint'] = (errcode, source = {}) =>
 		matchErrcodeHint(errcodeHints, errcode, source);
 
+	const readErrcode = protocol?.readErrcode ?? getErrcode;
+
 	const assertErrcode: WechatExecutor['assertErrcode'] = (ctx, data, itemIndex, source = {}) => {
-		const errcode = getErrcode(data);
+		const errcode = readErrcode(data);
 		if (errcode === undefined || errcode === 0) return;
 		const { errmsg = '' } = data as IDataObject;
+		const detail = protocol
+			? `${protocol.describeError?.(data) || `errcode=${errcode}`}，errmsg=${errmsg}`
+			: `errcode=${errcode}，errmsg=${errmsg}`;
 		throw new NodeApiError(ctx.getNode(), data as JsonObject, {
-			message: `${productName}接口返回错误：errcode=${errcode}，errmsg=${errmsg}`,
+			message: `${productLabel}接口返回错误：${detail}`,
 			description: getErrcodeHint(errcode, source),
 			itemIndex,
 		});
+	};
+
+	const parseProtocolBody = (
+		ctx: IExecuteFunctions,
+		body: unknown,
+		itemIndex?: number,
+	): IDataObject => {
+		const text = readResponseText(body);
+		if (text === undefined && (body === undefined || body === null)) return {};
+		if (text !== undefined && !text.trim()) return {};
+		let parsed: unknown = body;
+		if (text !== undefined) {
+			try {
+				parsed = protocol?.parseBody ? protocol.parseBody(text) : JSON.parse(text);
+			} catch (error) {
+				throw new NodeOperationError(ctx.getNode(), nonJsonResponseMessage, {
+					itemIndex,
+					description: error.message,
+				});
+			}
+		}
+		if (!isPlainObject(parsed)) {
+			throw new NodeOperationError(ctx.getNode(), nonJsonResponseMessage, {
+				itemIndex,
+				description: '响应不是 JSON 对象',
+			});
+		}
+		return parsed as IDataObject;
+	};
+
+	const requestWithProtocol = async (
+		ctx: IExecuteFunctions,
+		options: IHttpRequestOptions,
+		credentialType: string,
+		itemIndex?: number,
+	): Promise<INodeExecutionData> => {
+		const resolved = protocol?.resolveBaseURL
+			? await protocol.resolveBaseURL(ctx, credentialType)
+			: baseURL;
+		const merged: IHttpRequestOptions = { baseURL: resolved, json: true, ...options };
+		const prepared = protocol?.prepareRequest
+			? await protocol.prepareRequest(ctx, merged, credentialType)
+			: merged;
+		const final: IHttpRequestOptions = { ...prepared, encoding: 'arraybuffer' };
+		delete final.returnFullResponse;
+		const body = await ctx.helpers.httpRequestWithAuthentication.call(ctx, credentialType, final);
+		return { json: parseProtocolBody(ctx, body, itemIndex) };
 	};
 
 	const request: WechatExecutor['request'] = async (
@@ -449,7 +532,9 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 	) => {
 		const buildOptions = async () => (typeof source === 'function' ? await source() : source);
 		let result: INodeExecutionData;
-		if (staticAuthCredentials.includes(credentialType)) {
+		if (protocol && staticAuthCredentials.includes(credentialType)) {
+			result = await requestWithProtocol(ctx, await buildOptions(), credentialType, itemIndex);
+		} else if (staticAuthCredentials.includes(credentialType)) {
 			const body = await ctx.helpers.httpRequestWithAuthentication.call(ctx, credentialType, {
 				baseURL,
 				json: true,
@@ -502,7 +587,7 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 			if (seen.has(next)) {
 				throw new NodeOperationError(ctx.getNode(), `分页游标重复，已停止翻页：${next}`, {
 					itemIndex,
-					description: `${productName}返回的 ${nextCursorField} 与之前的页相同，继续翻页会无限循环`,
+					description: `${productLabel}返回的 ${nextCursorField} 与之前的页相同，继续翻页会无限循环`,
 				});
 			}
 			seen.add(next);
@@ -540,7 +625,7 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 			if (seen.has(key)) {
 				throw new NodeOperationError(ctx.getNode(), `分页游标重复，已停止翻页：${key}`, {
 					itemIndex,
-					description: `${productName}${step.source}与之前的页相同，继续翻页会无限循环`,
+					description: `${productLabel}${step.source}与之前的页相同，继续翻页会无限循环`,
 				});
 			}
 			seen.add(key);
