@@ -59,4 +59,29 @@ describe('buildUploadOptions', () => {
 		expect(ctx.helpers.assertBinaryData).toHaveBeenCalledWith(1, 'data');
 		expect(ctx.helpers.getBinaryDataBuffer).toHaveBeenCalledWith(1, 'data');
 	});
+
+	it('MIME 为 image/jpeg 时文件名补全为 jpg', async () => {
+		const { ctx } = createFakeContext({
+			items: [binaryItem('data', Buffer.from('C'), { fileName: 'photo', mimeType: 'image/jpeg' })],
+		});
+		const options = await buildUploadOptions(ctx, request());
+		const body = (options.body as FormData).getBuffer().toString();
+		expect(body).toContain('name="media"; filename="photo.jpg"');
+		expect(body).not.toContain('photo.jpeg');
+	});
+
+	it('MIME 无法识别时不补扩展名', async () => {
+		const { ctx } = createFakeContext({
+			items: [
+				binaryItem('data', Buffer.from('D'), {
+					fileName: 'photo',
+					mimeType: 'application/x-unknown',
+				}),
+			],
+		});
+		const options = await buildUploadOptions(ctx, request());
+		expect((options.body as FormData).getBuffer().toString()).toContain(
+			'name="media"; filename="photo"\r\n',
+		);
+	});
 });

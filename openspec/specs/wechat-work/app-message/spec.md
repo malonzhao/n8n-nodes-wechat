@@ -87,6 +87,14 @@
 - **WHEN** 二进制数据的文件名没有扩展名，但有可识别的 MIME 类型
 - **THEN** 上传时的文件名会根据 MIME 类型补上扩展名
 
+#### Scenario: JPEG 图片补全为 jpg
+- **WHEN** 二进制数据的文件名为 `photo`，MIME 类型为 `image/jpeg`
+- **THEN** 上传时的文件名为 `photo.jpg`，不是 `photo.jpeg`
+
+#### Scenario: 无法识别的 MIME 类型
+- **WHEN** 二进制数据的文件名为 `photo`，MIME 类型为 `application/x-unknown`
+- **THEN** 上传时的文件名仍为 `photo`，不补扩展名
+
 ### Requirement: 上传图片
 「素材管理」SHALL 提供「上传图片」操作，把二进制字段中的图片上传为永久图片，并输出企业微信返回的图片 URL。
 
