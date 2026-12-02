@@ -550,6 +550,8 @@ describe('getErrcodeHint：按来源选取提示', () => {
 		[60020, { credentialType: 'wechatWorkApi' }, '可信 IP'],
 		[60020, { credentialType: 'wechatWorkMessagePushApi', resource: 'messagePush' }, undefined],
 		[40003, { credentialType: 'wechatWorkApi', resource: 'customer' }, undefined],
+		[40013, { credentialType: 'wechatWorkApi', resource: 'generic' }, undefined],
+		[40001, { credentialType: 'wechatWorkApi', resource: 'generic' }, undefined],
 	])('errcode %d、来源 %j 时提示包含 %s', (errcode, source, hint) => {
 		const result = getErrcodeHint(errcode, source);
 		if (hint) expect(result).toContain(hint);

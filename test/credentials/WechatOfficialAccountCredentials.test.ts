@@ -78,7 +78,7 @@ describe('Wechat OfficialAccount API 凭证', () => {
 		).rejects.toThrow('获取 access_token 失败：errcode=40125，errmsg=invalid appsecret');
 	});
 
-	it('stable_token 返回 40164 时报错信息附带 IP 白名单提示', async () => {
+	it('stable_token 返回 40164 时报错信息附带 IP 白名单提示，文案与业务接口的提示统一', async () => {
 		const errmsg = 'invalid ip 1.2.3.4 ipv6 ::ffff:1.2.3.4, not in whitelist';
 		const httpRequest = jest.fn().mockResolvedValue({ errcode: 40164, errmsg });
 		const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
@@ -90,10 +90,50 @@ describe('Wechat OfficialAccount API 凭证', () => {
 			})
 			.catch((e: Error) => e);
 		expect(error).toBeInstanceOf(Error);
-		const { message } = error as Error;
-		expect(message).toContain('errcode=40164');
-		expect(message).toContain(errmsg);
-		expect(message).toMatch(/出口 IP.*IP 白名单/);
+		expect((error as Error).message).toBe(
+			`获取 access_token 失败：errcode=40164，errmsg=${errmsg}；调用来源 IP 不在白名单中：请在公众号后台的 IP 白名单中加入 n8n 服务器的出口 IP，保存后重试`,
+		);
+	});
+
+	it.each([
+		[40013, 'invalid appid', '开发者ID(appid)', '「基础信息」'],
+		[40125, 'invalid appsecret', '开发者密码(secret)', '「基础信息 - 开发密钥」'],
+	])(
+		'stable_token 返回 %d（%s）时报错信息附带核对凭证字段的提示',
+		async (errcode, errmsg, field, source) => {
+			const httpRequest = jest.fn().mockResolvedValue({ errcode, errmsg });
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			const error = await cred.preAuthentication
+				.call(helper, {
+					baseURL: 'https://api.weixin.qq.com',
+					appid: 'wx1',
+					secret: 'bad',
+				})
+				.catch((e: Error) => e);
+			expect(error).toBeInstanceOf(Error);
+			const { message } = error as Error;
+			expect(
+				message.startsWith(`获取 access_token 失败：errcode=${errcode}，errmsg=${errmsg}；`),
+			).toBe(true);
+			expect(message).toContain(`凭证的「${field}」`);
+			expect(message).toContain(source);
+			expect(message).not.toMatch(/[。.]$/);
+		},
+	);
+
+	it('stable_token 返回没有登记提示的 errcode 时只包含 errcode 与 errmsg', async () => {
+		const httpRequest = jest.fn().mockResolvedValue({ errcode: -1, errmsg: 'system error' });
+		const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+		const error = await cred.preAuthentication
+			.call(helper, {
+				baseURL: 'https://api.weixin.qq.com',
+				appid: 'wx1',
+				secret: 's1',
+			})
+			.catch((e: Error) => e);
+		expect((error as Error).message).toBe(
+			'获取 access_token 失败：errcode=-1，errmsg=system error',
+		);
 	});
 
 	it('凭证自带声明式 test：以换取的 access_token 调用 get_api_domain_ip', () => {
@@ -110,9 +150,9 @@ describe('Wechat OfficialAccount API 凭证', () => {
 			},
 		]);
 		const [rule] = cred.test.rules ?? [];
-		const { message } = rule.properties as { message: string };
-		expect(message).toContain('errcode=40164');
-		expect(message).toMatch(/出口 IP.*IP 白名单/);
+		expect((rule.properties as { message: string }).message).toBe(
+			'凭证测试失败：errcode=40164；调用来源 IP 不在白名单中：请在公众号后台的 IP 白名单中加入 n8n 服务器的出口 IP，保存后重试',
+		);
 	});
 
 	it('以 qs.access_token 注入 sessionToken', () => {

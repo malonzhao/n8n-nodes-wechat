@@ -23,7 +23,14 @@ Wechat Work 与 Wechat Work Trigger 两个节点的参数、输出与限制。�
 - **应用Secret(corpsecret)**：在管理后台「应用管理」-「应用」-「自建」中打开对应应用，在应用详情页查看 Secret（需在企业微信客户端中确认后才能看到明文）。
 - **应用ID(agentid)**：同一个自建应用详情页中的 AgentId，为纯数字。发送应用消息时必填，其他操作可留空。
 
-**可信 IP（60020）**：企业微信要求自建应用配置可信 IP，否则接口会返回 errcode 60020（not allow to access from your ip）。请在自建应用详情页的「企业可信IP」中加入 n8n 服务器的出口 IP。点击凭证的测试按钮即可检查是否已配置正确，测试失败时会展示企业微信返回的 errcode 与 errmsg。
+**换取 access_token 失败（40013、40001）**：corpid 与 corpsecret 在换取 access_token 时校验。校验失败时，凭证测试和节点执行都会报 `获取 access_token 失败：errcode=…，errmsg=…`，下列 errcode 在其后附带同样的排查提示：
+
+- 40013（invalid corpid）：提示核对凭证的「企业ID(corpid)」，并给出企业ID的查看位置；
+- 40001（invalid credential）：提示核对「应用Secret(corpsecret)」是否与「企业ID(corpid)」属于同一企业，并给出 Secret 的查看位置。
+
+其他 errcode 只展示企业微信返回的 errcode 与 errmsg。这些提示只用于换取 access_token 这一步，业务接口返回相同的 errcode 时不会出现。
+
+**可信 IP（60020）**：企业微信要求自建应用配置可信 IP，否则接口会返回 errcode 60020（not allow to access from your ip）。请在自建应用详情页的「企业可信IP」中加入 n8n 服务器的出口 IP。点击凭证的测试按钮即可检查是否已配置正确，返回 60020 时测试失败，并提示为应用配置可信 IP。
 
 **客户联系 Secret（48002）**：调用「客户联系」相关接口时，「应用Secret(corpsecret)」不能直接填写普通自建应用的 Secret，配置方法见[客户联系](#客户联系)。
 

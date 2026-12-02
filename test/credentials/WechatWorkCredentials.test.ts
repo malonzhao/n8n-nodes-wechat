@@ -67,6 +67,41 @@ describe('Wechat Work API 凭证', () => {
 		).rejects.toThrow(/40001.*invalid credential/);
 	});
 
+	it.each([
+		[40013, 'invalid corpid', '企业ID(corpid)', '「我的企业 - 企业信息」'],
+		[40001, 'invalid credential', '应用Secret(corpsecret)', '「应用管理 - 应用 - 自建」'],
+	])(
+		'gettoken 返回 %d（%s）时报错信息附带核对凭证字段的提示',
+		async (errcode, errmsg, field, source) => {
+			const httpRequest = jest.fn().mockResolvedValue({ errcode, errmsg });
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			const error = await cred.preAuthentication
+				.call(helper, { corpid: 'ww1', corpsecret: 'bad' })
+				.catch((e: Error) => e);
+			expect(error).toBeInstanceOf(Error);
+			const { message } = error as Error;
+			expect(
+				message.startsWith(`获取 access_token 失败：errcode=${errcode}，errmsg=${errmsg}；`),
+			).toBe(true);
+			expect(message).toContain(`凭证的「${field}」`);
+			expect(message).toContain(source);
+			expect(message).not.toMatch(/[。.]$/);
+		},
+	);
+
+	it('gettoken 返回没有登记提示的 errcode 时只包含 errcode 与 errmsg', async () => {
+		const httpRequest = jest
+			.fn()
+			.mockResolvedValue({ errcode: 41004, errmsg: 'corpsecret missing' });
+		const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+		const error = await cred.preAuthentication
+			.call(helper, { corpid: 'ww1', corpsecret: '' })
+			.catch((e: Error) => e);
+		expect((error as Error).message).toBe(
+			'获取 access_token 失败：errcode=41004，errmsg=corpsecret missing',
+		);
+	});
+
 	it('凭证自带声明式 test：以换取的 access_token 调用 get_api_domain_ip', () => {
 		expect(cred.test.request).toEqual({
 			url: '={{$credentials.baseURL}}/cgi-bin/get_api_domain_ip',
@@ -81,7 +116,9 @@ describe('Wechat Work API 凭证', () => {
 			},
 		]);
 		const [rule] = cred.test.rules ?? [];
-		expect((rule.properties as { message: string }).message).toMatch(/60020.*可信 IP/);
+		expect((rule.properties as { message: string }).message).toBe(
+			'凭证测试失败：errcode=60020；请求来源 IP 不在可信 IP 列表中：需在企业微信后台为应用配置可信 IP，把 n8n 服务器的出口 IP 加入其中',
+		);
 	});
 
 	it('以 qs.access_token 注入 sessionToken', () => {

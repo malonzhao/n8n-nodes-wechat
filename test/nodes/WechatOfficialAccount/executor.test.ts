@@ -4,6 +4,7 @@ import {
 	executeOfficialAccount,
 	getErrcodeHint,
 	NON_JSON_RESPONSE_MESSAGE,
+	TOKEN_ERRCODE_HINTS,
 } from '../../../nodes/WechatOfficialAccount/GenericFunctions';
 import { WechatOfficialAccount } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccount.node';
 import { CUSTOM_API_CALL_KEY } from '../../../utils/WechatExecutor';
@@ -123,6 +124,12 @@ describe('公众号 v2 执行器：errcode 判定与提示', () => {
 		expect(getErrcodeHint(errcode, { resource: 'customerService' })).toBe(getErrcodeHint(errcode));
 	});
 
+	it('换取 access_token 阶段的 40013、40125 不登记在业务接口的提示中，40164 两处共用同一文案', () => {
+		expect(getErrcodeHint(40013)).toBeUndefined();
+		expect(getErrcodeHint(40125)).toBeUndefined();
+		expect(TOKEN_ERRCODE_HINTS[40164]).toBe(getErrcodeHint(40164));
+	});
+
 	it('提示文字：40164 指向 IP 白名单，45015 说明 48 小时时限', () => {
 		expect(ERRCODE_HINTS[40164]).toEqual({ hint: expect.stringContaining('出口 IP') });
 		expect(getErrcodeHint(40164)).toContain('IP 白名单');
@@ -146,6 +153,23 @@ describe('公众号 v2 执行器：errcode 判定与提示', () => {
 		expect(error.message).toContain('40003');
 		expect(error.message).toContain('invalid openid');
 		expect(error.description ?? undefined).toBeUndefined();
+	});
+
+	it('access_token 获取成功后业务接口返回 40013 时按接口错误报错，不出现核对「开发者ID(appid)」的提示', async () => {
+		const httpRequestWithAuthentication = jest
+			.fn()
+			.mockResolvedValue(fullResponse({ errcode: 40013, errmsg: 'invalid appid' }));
+		const { ctx } = createOfficialAccountContext({
+			...userInfoItems,
+			httpRequestWithAuthentication,
+		});
+
+		const error = await run(ctx).catch((e) => e);
+
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('微信公众号接口返回错误：errcode=40013，errmsg=invalid appid');
+		expect(error.description ?? undefined).toBeUndefined();
+		expect(`${error.message}${error.description ?? ''}`).not.toContain('开发者ID(appid)');
 	});
 
 	it('开启出错时继续，第 2 个 item 失败时输出 3 个 item，第 2 个为错误信息与提示', async () => {

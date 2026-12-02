@@ -7,6 +7,10 @@ import {
 	INodeProperties,
 	IAuthenticateGeneric,
 } from 'n8n-workflow';
+import {
+	IP_WHITELIST_HINT,
+	TOKEN_ERRCODE_HINTS,
+} from '../nodes/WechatOfficialAccount/GenericFunctions';
 
 export class WechatOfficialAccountApi implements ICredentialType {
 	displayName = 'Wechat OfficialAccount API';
@@ -61,12 +65,9 @@ export class WechatOfficialAccountApi implements ICredentialType {
 			json: true,
 		});
 		if (res.errcode !== undefined && Number(res.errcode) !== 0) {
-			const hint =
-				Number(res.errcode) === 40164
-					? '；n8n 服务器的出口 IP 不在公众号的 IP 白名单中，请在公众号后台把该出口 IP 加入 IP 白名单后重试'
-					: '';
+			const hint = TOKEN_ERRCODE_HINTS[Number(res.errcode)];
 			throw new Error(
-				`获取 access_token 失败：errcode=${res.errcode}，errmsg=${res.errmsg}${hint}`,
+				`获取 access_token 失败：errcode=${res.errcode}，errmsg=${res.errmsg}${hint ? `；${hint}` : ''}`,
 			);
 		}
 		return { sessionToken: res.access_token, expiresAt: Date.now() + res.expires_in * 1000 };
@@ -85,8 +86,7 @@ export class WechatOfficialAccountApi implements ICredentialType {
 				properties: {
 					key: 'errcode',
 					value: 40164,
-					message:
-						'凭证测试失败：errcode=40164，n8n 服务器的出口 IP 不在公众号的 IP 白名单中，请在公众号后台把该出口 IP 加入 IP 白名单',
+					message: `凭证测试失败：errcode=40164；${IP_WHITELIST_HINT}`,
 				},
 			},
 		],
