@@ -1,16 +1,18 @@
 # n8n-nodes-wechat
 
-[![GitHub stars](https://img.shields.io/github/stars/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/issues)
-[![GitHub license](https://img.shields.io/github/license/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/blob/main/LICENSE)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.15-brightgreen)](https://nodejs.org/)
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-wechat)](https://www.npmjs.com/package/n8n-nodes-wechat)
+[![npm downloads](https://img.shields.io/npm/dm/n8n-nodes-wechat)](https://www.npmjs.com/package/n8n-nodes-wechat)
+[![Node.js Version](https://img.shields.io/node/v/n8n-nodes-wechat)](https://nodejs.org/)
+[![GitHub license](https://img.shields.io/github/license/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/blob/main/LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/stargazers)
 
-这是一个 n8n 社区节点包，让你在 n8n 工作流中使用微信公众号（订阅号、服务号）、企业微信和个人微信的 ClawBot：调用服务端接口，接收平台推送的消息与事件，并回复消息。
+> n8n community nodes for WeChat Official Account, WeCom (WeChat Work) and WeChat ClawBot. The node UI and documentation are in Chinese.
 
-[n8n](https://n8n.io/) 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工作流自动化平台。
+在 [n8n](https://n8n.io/) 工作流中接入微信公众号（订阅号、服务号）、企业微信和个人微信的 ClawBot：调用服务端接口，接收平台推送的消息与事件，并回复消息。
 
-[功能概览](#功能概览) · [安装](#安装) · [凭证](#凭证) · [使用要点](#使用要点) · [节点版本](#节点版本) · [兼容性](#兼容性) · [相关资源](#相关资源)
+n8n 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工作流自动化平台，本包以社区节点的方式安装。
+
+[功能概览](#功能概览) · [安装](#安装) · [凭证](#凭证) · [使用要点](#使用要点) · [相关资源](#相关资源)
 
 ## 功能概览
 
@@ -120,35 +122,6 @@ Wechat Work Trigger 与 v2 的 Wechat OfficialAccount Trigger 都提供「响应
 资源选择「通用接口」、操作选择「调用接口」，填写接口路径即可，节点会自动附加 access_token。
 
 不要在 HTTP Request 节点中使用 Wechat OfficialAccount API 或 Wechat Work API 凭证：access_token 失效时微信返回的是 HTTP 200 加 errcode，HTTP Request 不会刷新凭证，请求会持续失败。
-
-## 节点版本
-
-公众号的两个节点同时提供 v1 与 v2，企业微信的两个节点只有一个版本。
-
-- 新拖入画布的节点使用 v2；已有工作流中的节点保持 v1，行为不变。
-- v2 逐项执行每个输入 item，按 errcode 判定失败，在 access_token 失效时自动刷新并重放，并新增「返回全部」、「通用接口」和 Trigger 的「响应方式」。
-- 换用 v2 需要删除原节点后重新添加并重新填写参数。Trigger 换用后 Webhook URL 会变，需要到微信开发者平台「消息与事件推送」中更新 URL 并重新验证；主节点的输出结构有变化，下游表达式可能需要调整。
-- 回退到不含 v2 的旧版本 npm 包后，已保存的 v2 节点无法加载，需要重新添加为 v1 节点。
-
-完整差异见 [v2 与 v1 的差异](docs/official-account.md#v2-与-v1-的差异)。
-
-v1 执行路径冻结，只做经立项的共享层缺陷修复，目前有：
-
-- 「回复音乐消息」被动回复原先把音乐信息放在 `<Video>` 元素中，现已改为 `<Music>`，v1 同样生效。节点输出中对应的键也从 `Video` 改为 `Music`，下游引用 `$json.Video.…` 的表达式需要改为 `$json.Music.…`。
-- 请求方式：「获取关注用户列表」的「起始用户OpenID(next_openid)」从请求体改到查询参数，此前填写后不生效；「删除草稿」改为 POST；「获取客户会话状态」改为 GET，「用户OpenID(openid)」放在查询参数中。
-- 默认值与范围：「获取文章留言列表」的「获取数目(count)」默认 49，范围 1–49；「获取聊天记录」的「开始时间(starttime)」默认为 1 小时前，「消息ID(msgid)」默认 1，「数量(number)」上限改为 10000。
-- 选项：「上传临时素材」的「素材类型(type)」新增缩略图。
-- 必填标记：「获取永久素材」「删除永久素材」「获取临时素材」「获取高清语音素材」「更新草稿」的「媒体文件ID(media_id)」，「新增草稿」中图文消息的「封面媒体文件ID(thumb_media_id)」，以及「获取标签下用户列表」的「标签ID(tagid)」改为必填。
-- 节点加载：此前在 Node.js 20.15–20.18、22.0–22.11 上，全部节点都因 `ERR_REQUIRE_ESM` 无法加载，现已修复，v1 同样生效。升级社区包后不需要修改工作流。
-- 上传文件名：「上传临时素材」「上传永久素材」上传 MIME 为 `audio/mpeg`、文件名没有扩展名的 MP3 时，此前以 `.mpga` 上传，公众号返回 40005；现已改为 `.mp3`，v1 同样生效，升级社区包后不需要修改工作流。
-- 参数值为 `null`：参数或其中的子字段求值为 `null`（如表达式引用了上游输出中值为 `null` 的字段）时，此前报 `Cannot convert undefined or null to object`；现已修复，`null` 原样交给接口判定，v1 同样生效，升级社区包后不需要修改工作流。
-
-## 兼容性
-
-- Node.js 20.15 及以上。
-- 基于 `n8n-workflow` 1.120.x 开发与测试。
-- 界面文案与错误信息为中文。
-- ClawBot 节点使用腾讯 iLink Bot 协议，它不是公开的开放平台接口，本包依据官方插件 `@tencent-weixin/openclaw-weixin` 2.4.10 与其协议文档实现。服务端会校验插件版本，腾讯调整支持范围或终止该功能时节点可能失效；使用受《微信ClawBot功能使用条款》约束，只支持绑定者本人私聊。
 
 ## 相关资源
 
