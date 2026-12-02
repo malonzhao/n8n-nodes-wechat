@@ -360,3 +360,78 @@ describe('公众号 v1 表征：被动回复', () => {
 		expect(result).toEqual(expectedOutput);
 	});
 });
+
+describe('公众号 v1：参数值为 null', () => {
+	it('回复文本消息的文本内容求值为 null 时照常应答，XML 中 Content 为空元素', async () => {
+		const { ctx, sendResponse } = createOfficialAccountContext({
+			parameters: {
+				resource: 'response',
+				operation: 'respondText',
+				ToUserName: 'oUser1',
+				FromUserName: 'gh_abc',
+				CreateTime: 1700000000,
+				MsgType: 'text',
+				Content: null,
+			},
+			parentNodes: [
+				{
+					name: 'Wechat OfficialAccount Trigger',
+					type: 'n8n-nodes-wechat.wechatOfficialAccountTrigger',
+					typeVersion: 1,
+					parameters: { encryptType: 'plaintext', token: 'tk', aesKey: AES_KEY },
+				} as never,
+			],
+		});
+
+		const result = await run(ctx);
+
+		expect(sendResponse.mock.calls).toEqual([
+			[
+				{
+					headers: { 'Content-Type': 'application/xml' },
+					statusCode: 200,
+					body:
+						'<xml><ToUserName><![CDATA[oUser1]]></ToUserName><FromUserName><![CDATA[gh_abc]]></FromUserName>' +
+						'<CreateTime>1700000000</CreateTime><MsgType><![CDATA[text]]></MsgType><Content/></xml>',
+				},
+			],
+		]);
+		expect((result[0][0].json as unknown as INodeExecutionData[])[0].json).toMatchObject({
+			Content: null,
+			success: true,
+		});
+	});
+
+	it('发送模板消息的可选参数求值为 null 时照常请求，null 原样放进 body', async () => {
+		const httpRequestWithAuthentication = jest
+			.fn()
+			.mockResolvedValue(fullResponse({ errcode: 0, errmsg: 'ok', msgid: 200228333 }));
+		const { ctx } = createOfficialAccountContext({
+			parameters: {
+				resource: 'template',
+				operation: 'sendTemplateMessage',
+				touser: 'o1',
+				template_id: 'tpl1',
+				url: null,
+				miniprogram: { appid: null, pagepath: '' },
+				data: '{"keyword1":{"value":"巧克力"}}',
+				client_msg_id: null,
+			},
+			httpRequestWithAuthentication,
+		});
+
+		const result = await run(ctx);
+
+		expect(httpRequestWithAuthentication.mock.calls[0][1].body).toEqual({
+			touser: 'o1',
+			template_id: 'tpl1',
+			url: null,
+			miniprogram: { appid: null, pagepath: '' },
+			data: { keyword1: { value: '巧克力' } },
+			client_msg_id: null,
+		});
+		expect(result).toEqual([
+			[{ json: [{ json: { errcode: 0, errmsg: 'ok', msgid: 200228333 } }] }],
+		] as unknown as INodeExecutionData[][]);
+	});
+});

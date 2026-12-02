@@ -1,7 +1,10 @@
 import FormData from 'form-data';
-import { IDataObject, INodeExecutionData, NodeApiError } from 'n8n-workflow';
+import { IDataObject, INodeExecutionData, NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
-import { parseDispositionFileName } from '../../../nodes/WechatWork/GenericFunctions';
+import {
+	getErrcodeHint,
+	parseDispositionFileName,
+} from '../../../nodes/WechatWork/GenericFunctions';
 import { binaryItem, createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 const node = new WechatWork();
@@ -18,17 +21,26 @@ const run = (
 	parameters: IDataObject,
 	items?: INodeExecutionData[],
 	itemParameters?: IDataObject[],
+	continueOnFail = false,
 ) => {
 	const fake = createFakeContext({
 		parameters: { resource: 'media', ...parameters },
 		itemParameters,
 		items,
 		credentials: { wechatWorkApi: credential() },
+		continueOnFail,
 	});
 	return { ...fake, execute: () => node.execute.call(fake.ctx) };
 };
 
 const multipartOf = (options: IDataObject) => (options.body as FormData).getBuffer().toString();
+
+/** 缺少二进制数据时的报错信息。 */
+const missingBinary = (field: string) => `输入 item 中没有「二进制字段」指定的二进制数据：${field}`;
+
+/** 缺少二进制数据时的错误说明。 */
+const MISSING_BINARY_DESCRIPTION =
+	'请在左侧输入面板的 Binary 视图中确认二进制字段名，并填入「二进制字段」';
 
 describe('素材管理：上传临时素材', () => {
 	it('以 multipart 上传，字段名为 media，type 放在 qs 中，输出 type、media_id 与 created_at', async () => {
@@ -128,7 +140,7 @@ describe('素材管理：上传临时素材', () => {
 			{ operation: 'uploadTempMedia', type: 'file', mediaBINARY_PROPERTY_NAME: 'missing' },
 			[binaryItem('data', Buffer.from('PDF'), { fileName: 'report.pdf' })],
 		);
-		await expect(execute()).rejects.toThrow(/missing/);
+		await expect(execute()).rejects.toThrow(missingBinary('missing'));
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
 });
@@ -147,6 +159,59 @@ describe('素材管理：上传图片', () => {
 		expect(options.body).toBeInstanceOf(FormData);
 		expect(multipartOf(options)).toContain('name="media"; filename="x.jpg"');
 		expect(output).toEqual([{ json: response, pairedItem: { item: 0 } }]);
+	});
+});
+
+describe('素材管理：上传前校验二进制字段', () => {
+	it('上传图片时输入 item 没有二进制数据，报错指明「二进制字段」与 data，不发出任何请求', async () => {
+		const fake = createFakeContext({
+			parameters: {
+				resource: 'media',
+				operation: 'uploadImage',
+				mediaBINARY_PROPERTY_NAME: 'data',
+			},
+			items: [{ json: { title: 'x' } }],
+			credentials: { wechatWorkApi: { ...credential(), sessionToken: '', expiresAt: 0 } },
+		});
+
+		const error = await node.execute.call(fake.ctx).catch((e) => e);
+
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe(missingBinary('data'));
+		expect(error.description).toBe(MISSING_BINARY_DESCRIPTION);
+		expect(fake.httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(fake.httpRequest).not.toHaveBeenCalled();
+	});
+
+	it('上传临时素材开启出错时继续，3 个 item 中第 2 个缺少二进制数据，只发出 2 次上传请求', async () => {
+		const { httpRequestWithAuthentication, execute } = run(
+			{ operation: 'uploadTempMedia', type: 'file', mediaBINARY_PROPERTY_NAME: 'data' },
+			[
+				binaryItem('data', Buffer.from('A'), { fileName: 'a.pdf', mimeType: 'application/pdf' }),
+				{ json: {} },
+				binaryItem('data', Buffer.from('C'), { fileName: 'c.pdf', mimeType: 'application/pdf' }),
+			],
+			undefined,
+			true,
+		);
+		httpRequestWithAuthentication
+			.mockResolvedValueOnce(fullResponse({ errcode: 0, type: 'file', media_id: 'M-1' }))
+			.mockResolvedValueOnce(fullResponse({ errcode: 0, type: 'file', media_id: 'M-3' }));
+
+		const [output] = await execute();
+
+		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(2);
+		const [first, second] = httpRequestWithAuthentication.mock.calls.map((c) => multipartOf(c[1]));
+		expect(first).toContain('filename="a.pdf"');
+		expect(second).toContain('filename="c.pdf"');
+		expect(output).toEqual([
+			{ json: { errcode: 0, type: 'file', media_id: 'M-1' }, pairedItem: { item: 0 } },
+			{
+				json: { error: missingBinary('data'), description: MISSING_BINARY_DESCRIPTION },
+				pairedItem: { item: 1 },
+			},
+			{ json: { errcode: 0, type: 'file', media_id: 'M-3' }, pairedItem: { item: 2 } },
+		]);
 	});
 });
 
@@ -252,5 +317,97 @@ describe('素材管理：获取临时素材', () => {
 		);
 		const error = await execute().catch((e) => e);
 		expect(error.description).toContain('可信 IP');
+	});
+});
+
+describe('素材管理：上传失败的排查提示', () => {
+	it('上传临时素材以语音类型上传 MP3 返回 301017 时，说明提示只支持 AMR，MP3 改用文件类型', async () => {
+		const { httpRequestWithAuthentication, execute } = run(
+			{ operation: 'uploadTempMedia', type: 'voice', mediaBINARY_PROPERTY_NAME: 'data' },
+			[binaryItem('data', Buffer.from('MP3'), { fileName: 'voice.mp3', mimeType: 'audio/mpeg' })],
+		);
+		httpRequestWithAuthentication.mockResolvedValue(
+			fullResponse({ errcode: 301017, errmsg: 'invalid voice format' }),
+		);
+
+		const error = await execute().catch((e) => e);
+
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('企业微信接口返回错误：errcode=301017，errmsg=invalid voice format');
+		expect(error.description).toContain('AMR');
+		expect(error.description).toMatch(/MP3.*「素材类型\(type\)」改为文件/);
+	});
+
+	it('返回 40137 时不附带公众号「不支持的图片格式」的提示', async () => {
+		const { httpRequestWithAuthentication, execute } = run(
+			{ operation: 'uploadImage', mediaBINARY_PROPERTY_NAME: 'data' },
+			[binaryItem('data', Buffer.from('JPG'), { fileName: 'x.jpg', mimeType: 'image/jpeg' })],
+		);
+		httpRequestWithAuthentication.mockResolvedValue(
+			fullResponse({ errcode: 40137, errmsg: 'app service expired' }),
+		);
+
+		const error = await execute().catch((e) => e);
+
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toContain('errcode=40137');
+		expect(error.message).toContain('app service expired');
+		expect(error.description ?? '').not.toMatch(/图片格式|有效图片|jpg/);
+		expect(
+			getErrcodeHint(40137, { credentialType: 'wechatWorkApi', resource: 'media' }),
+		).toBeUndefined();
+	});
+
+	it('开启出错时继续，3 个 item 上传图片，第 2 个返回 40009，只有它输出错误与对应提示', async () => {
+		const { httpRequestWithAuthentication, execute } = run(
+			{ operation: 'uploadImage', mediaBINARY_PROPERTY_NAME: 'data' },
+			['a', 'b', 'c'].map((name) =>
+				binaryItem('data', Buffer.from(name), { fileName: `${name}.jpg`, mimeType: 'image/jpeg' }),
+			),
+			undefined,
+			true,
+		);
+		httpRequestWithAuthentication
+			.mockResolvedValueOnce(
+				fullResponse({ errcode: 0, errmsg: 'ok', url: 'https://wework.qpic.cn/a' }),
+			)
+			.mockResolvedValueOnce(fullResponse({ errcode: 40009, errmsg: 'invalid image size' }))
+			.mockResolvedValueOnce(
+				fullResponse({ errcode: 0, errmsg: 'ok', url: 'https://wework.qpic.cn/c' }),
+			);
+
+		const [output] = await execute();
+
+		const hint = getErrcodeHint(40009, { credentialType: 'wechatWorkApi', resource: 'media' });
+		expect(hint).toContain('2MB');
+		expect(output).toEqual([
+			{
+				json: { errcode: 0, errmsg: 'ok', url: 'https://wework.qpic.cn/a' },
+				pairedItem: { item: 0 },
+			},
+			{
+				json: {
+					error: '企业微信接口返回错误：errcode=40009，errmsg=invalid image size',
+					description: hint,
+				},
+				pairedItem: { item: 1 },
+			},
+			{
+				json: { errcode: 0, errmsg: 'ok', url: 'https://wework.qpic.cn/c' },
+				pairedItem: { item: 2 },
+			},
+		]);
+	});
+
+	it('其他资源返回同一 errcode 时不附带素材管理的上传提示', () => {
+		expect(
+			getErrcodeHint(301017, { credentialType: 'wechatWorkApi', resource: 'media' }),
+		).toBeTruthy();
+		expect(
+			getErrcodeHint(301017, { credentialType: 'wechatWorkApi', resource: 'generic' }),
+		).toBeUndefined();
+		expect(
+			getErrcodeHint(40009, { credentialType: 'wechatWorkApi', resource: 'message' }),
+		).toBeUndefined();
 	});
 });

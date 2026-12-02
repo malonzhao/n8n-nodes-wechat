@@ -126,6 +126,26 @@ describe('客户联系：成员、客户列表与客户详情', () => {
 			cursor: 'NEXT',
 		});
 	});
+
+	it('获取客户详情：分页游标求值为 null 时照常请求，qs 中 cursor 为 null，输出接口结果', async () => {
+		const response = {
+			errcode: 0,
+			errmsg: 'ok',
+			external_contact: { external_userid: 'wmA' },
+			follow_user: [{ userid: 'zhangsan' }],
+		};
+		const { httpRequestWithAuthentication, execute } = run('getCustomerDetail', {
+			external_userid: 'wmA',
+			cursor: null,
+		});
+		httpRequestWithAuthentication.mockResolvedValue(fullResponse(response));
+		const [output] = await execute();
+		expect(calls(httpRequestWithAuthentication)[0].qs).toEqual({
+			external_userid: 'wmA',
+			cursor: null,
+		});
+		expect(output).toEqual([{ json: response, pairedItem: { item: 0 } }]);
+	});
 });
 
 describe('客户联系：修改客户备注', () => {

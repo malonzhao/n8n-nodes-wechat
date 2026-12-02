@@ -5,19 +5,24 @@ import {
 	INodePropertyOptions,
 	NodeOperationError,
 } from 'n8n-workflow';
+import { WechatOfficialAccountApi } from '../../../credentials/WechatOfficialAccountApi.credentials';
 import * as resources from '../../../nodes/WechatOfficialAccount/actions';
+import { ERRCODE_HINTS } from '../../../nodes/WechatOfficialAccount/GenericFunctions';
 import { RequestBuilder } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccount.type';
+import { BINARY_FIELD_LABEL, BINARY_PROPERTY_SUFFIX } from '../../../utils/WechatExecutor';
 import {
 	defaultsOf,
 	displayNamesOf,
 	FIELD_LABEL,
 	fillField,
+	hintEntriesOf,
+	hintLabelsOf,
 	invalidValuesOf,
 	labelsIn,
 	labelsOf,
 	LocalError,
 } from '../../helpers/displayNameConsistency';
-import { createOfficialAccountContext } from '../../helpers/officialAccount';
+import { createOfficialAccountContext, nodeProperties } from '../../helpers/officialAccount';
 
 /** 参与一致性检查的公众号资源。 */
 const RESOURCES = [
@@ -142,6 +147,50 @@ describe('公众号：错误信息中的参数标签与显示名一致', () => {
 			}
 			expect(labels.length).toBeGreaterThan(0);
 			for (const label of new Set(labels)) expect(displayNames).toContain(label);
+		},
+	);
+});
+
+/** 凭证中各字段的显示名。 */
+const CREDENTIAL_DISPLAY_NAMES = displayNamesOf(new WechatOfficialAccountApi().properties);
+
+/** 返回在指定资源下显示的参数，未指定资源时返回全部参数。 */
+const propertiesIn = (resource: string | undefined) =>
+	resource === undefined
+		? nodeProperties
+		: nodeProperties.filter((property) =>
+				(property.displayOptions?.show?.resource as string[] | undefined)?.includes(resource),
+			);
+
+describe('公众号：errcode 提示中的参数标签与显示名一致', () => {
+	it('上传操作的「二进制字段」显示名与执行器报错使用的常量一致', () => {
+		const binaryFields = nodeProperties.filter((property) =>
+			property.name.endsWith(BINARY_PROPERTY_SUFFIX),
+		);
+		const operations = binaryFields.flatMap(
+			(property) => (property.displayOptions?.show?.operation as string[] | undefined) ?? [],
+		);
+		expect(new Set(operations)).toEqual(
+			new Set(['uploadTempMedia', 'createMaterial', 'uploadImage']),
+		);
+		for (const property of binaryFields) expect(property.displayName).toBe(BINARY_FIELD_LABEL);
+	});
+
+	it('至少有一条提示引用了参数标签', () => {
+		const labels = hintEntriesOf(ERRCODE_HINTS).flatMap(([, , hint]) =>
+			hintLabelsOf(hint, [BINARY_FIELD_LABEL]),
+		);
+		expect(labels).toContain('素材类型(type)');
+		expect(labels).toContain(BINARY_FIELD_LABEL);
+	});
+
+	it.each(hintEntriesOf(ERRCODE_HINTS))(
+		'%s 在资源 %s 下的提示引用的参数标签都能在该资源的参数或凭证的显示名中找到',
+		(_errcode, resource, hint) => {
+			const displayNames = [...displayNamesOf(propertiesIn(resource)), ...CREDENTIAL_DISPLAY_NAMES];
+			for (const label of hintLabelsOf(hint, [BINARY_FIELD_LABEL])) {
+				expect(displayNames).toContain(label);
+			}
 		},
 	);
 });
