@@ -1,6 +1,6 @@
 import { parseCallbackXml } from '../../../nodes/WechatWork/CallbackParser';
 
-describe('parseCallbackXml', () => {
+describe('企业微信回调 XML 解析（parseCallbackXml）', () => {
 	it('普通文本消息：字段名转小写，去掉 xml 根节点，数字转为数值', () => {
 		const xml = `<xml>
 			<ToUserName><![CDATA[ww123]]></ToUserName>

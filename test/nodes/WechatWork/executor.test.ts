@@ -639,7 +639,7 @@ describe('执行器：Custom API Call', () => {
 	});
 });
 
-describe('pruneEmpty', () => {
+describe('企业微信执行器：剔除空值字段（pruneEmpty）', () => {
 	it('剔除 undefined、空字符串、空数组、只含空字符串的数组、空对象，保留 0、false 与 null', () => {
 		expect(
 			pruneEmpty({

@@ -31,7 +31,7 @@ const catchError = (parentNodes: NodeTypeAndVersion[], itemIndex = 0) => {
 	throw new Error('未抛出错误');
 };
 
-describe('isNodeOfType', () => {
+describe('被动回复：判断节点类型（isNodeOfType）', () => {
 	it.each([TYPE, `n8n-nodes-wechat.${TYPE}`, `@scope/n8n-nodes-wechat.${TYPE}`])(
 		'%s 视为匹配',
 		(type) => {
@@ -47,7 +47,7 @@ describe('isNodeOfType', () => {
 	);
 });
 
-describe('findUniqueUpstreamTrigger', () => {
+describe('被动回复：查找唯一的上游 Trigger（findUniqueUpstreamTrigger）', () => {
 	it('唯一的上游 Trigger 返回该节点，并以 includeNodeParameters 查询当前节点的上游', () => {
 		const trigger = parent('企业微信回调', `@scope/n8n-nodes-wechat.${TYPE}`);
 		const { ctx, getParentNodes } = createFakeContext({
@@ -99,7 +99,7 @@ describe('findUniqueUpstreamTrigger', () => {
 	});
 });
 
-describe('resolveTriggerValue', () => {
+describe('被动回复：读取上游 Trigger 的参数值（resolveTriggerValue）', () => {
 	it('以 = 开头的值按当前 item 求值表达式', () => {
 		const { ctx, evaluateExpression } = createFakeContext({
 			expressionValues: { '{{ $vars.token }}': 'secret' },
@@ -122,7 +122,7 @@ describe('resolveTriggerValue', () => {
 	});
 });
 
-describe('cdata', () => {
+describe('被动回复：拆分 CDATA 片段（cdata）', () => {
 	it('不含 ]]> 时返回单个片段', () => {
 		expect(cdata('a < b')).toEqual({ _cdata: 'a < b' });
 	});
@@ -132,7 +132,7 @@ describe('cdata', () => {
 	});
 });
 
-describe('toXmlTree', () => {
+describe('被动回复：转换为 xml-js 结构（toXmlTree）', () => {
 	it('字符串包为 CDATA 片段，数值保持原样，对象与数组递归转换', () => {
 		expect(toXmlTree({ A: 'x]]>y', B: 1, C: [{ D: 'd' }] })).toEqual({
 			A: { _cdata: ['x]]', '>y'] },
@@ -142,7 +142,7 @@ describe('toXmlTree', () => {
 	});
 });
 
-describe('buildReplyXml', () => {
+describe('被动回复：生成回复 XML（buildReplyXml）', () => {
 	it('字符串原样写入 CDATA，数值不包 CDATA', () => {
 		expect(buildReplyXml({ Content: 'a < b & c > d', CreateTime: 1700000000 })).toBe(
 			'<xml><Content><![CDATA[a < b & c > d]]></Content><CreateTime>1700000000</CreateTime></xml>',

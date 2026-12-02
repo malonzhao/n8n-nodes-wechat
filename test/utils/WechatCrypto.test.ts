@@ -15,7 +15,7 @@ const legacyDecrypt = (text: string, encodingAESKey: string) => {
 	return content.subarray(4, length + 4).toString();
 };
 
-describe('WechatCrypto.decryptMessage', () => {
+describe('回调加解密：解密消息（WechatCrypto.decryptMessage）', () => {
 	it('解密独立拼装的密文并提取 receiveId', () => {
 		const xml = '<xml><Content><![CDATA[你好，企业微信]]></Content></xml>';
 		const encrypted = wecomEncrypt(xml, 'ww123');
@@ -78,7 +78,7 @@ describe('WechatCrypto.decrypt 向后兼容', () => {
 	});
 });
 
-describe('WechatCrypto.checkSignature', () => {
+describe('回调加解密：校验签名（WechatCrypto.checkSignature）', () => {
 	const args = ['QDG6eK', '1409659813', '1372623149', 'ENCRYPTED'] as const;
 	const valid = wecomSign(...args);
 
