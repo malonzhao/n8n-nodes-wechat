@@ -95,6 +95,18 @@
 - **WHEN** 二进制数据的文件名为 `photo`，MIME 类型为 `application/x-unknown`
 - **THEN** 上传时的文件名仍为 `photo`，不补扩展名
 
+#### Scenario: MP3 补全为 mp3
+- **WHEN** 用户选择文件类型，二进制数据的文件名为 `voice`、MIME 类型为 `audio/mpeg`，且没有扩展名
+- **THEN** 上传时的文件名为 `voice.mp3`，不是 `voice.mpga`，接收方看到的文件名为 `voice.mp3`
+
+#### Scenario: n8n 推断出的 mpga
+- **WHEN** 二进制数据由 n8n 生成，文件名为 `speech`、MIME 类型为 `audio/mpeg`，扩展名为 n8n 按 MIME 推断出的 `mpga`
+- **THEN** 上传时的文件名为 `speech.mp3`
+
+#### Scenario: 文件名已以 .mpga 结尾
+- **WHEN** 二进制数据的文件名为 `clip.mpga`，扩展名为 `mpga`
+- **THEN** 上传时的文件名仍为 `clip.mpga`
+
 ### Requirement: 上传图片
 「素材管理」SHALL 提供「上传图片」操作，把二进制字段中的图片上传为永久图片，并输出企业微信返回的图片 URL。
 
