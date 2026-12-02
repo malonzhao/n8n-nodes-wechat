@@ -359,7 +359,7 @@ describe('应用消息：响应处理', () => {
 });
 
 describe('撤回应用消息', () => {
-	const recall = (msgid: string) => {
+	const recall = (msgid: string | null) => {
 		const fake = createFakeContext({
 			parameters: { resource: 'message', operation: 'recallAppMessage', msgid },
 			credentials: { wechatWorkApi: credential() },
@@ -387,5 +387,17 @@ describe('撤回应用消息', () => {
 		expect(error).toBeInstanceOf(NodeApiError);
 		expect(error.message).toContain('301040');
 		expect(error.message).toContain('recall msg time exceed');
+	});
+
+	it('消息ID 求值为 null 时照常请求，请求体中 msgid 为 null，接口返回 errcode 时抛 NodeApiError', async () => {
+		const { httpRequestWithAuthentication, execute } = recall(null);
+		httpRequestWithAuthentication.mockResolvedValue(
+			fullResponse({ errcode: 40008, errmsg: 'invalid message type' }),
+		);
+		const error = await execute().catch((e) => e);
+		expect(httpRequestWithAuthentication.mock.calls[0][1].body).toEqual({ msgid: null });
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toContain('errcode=40008');
+		expect(error.message).toContain('errmsg=invalid message type');
 	});
 });

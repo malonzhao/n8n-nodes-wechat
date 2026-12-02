@@ -418,3 +418,71 @@ describe('公众号 v2 素材管理：批量上传图文消息图片（issue #11
 		]);
 	});
 });
+
+describe('公众号 v2 素材管理：参数值为 null', () => {
+	it('删除永久素材的媒体文件ID 求值为 null 时照常请求，接口返回 errcode 时抛 NodeApiError', async () => {
+		const httpRequestWithAuthentication = respond({ errcode: 40007, errmsg: 'invalid media_id' });
+		const { ctx } = createOfficialAccountContext({
+			parameters: { resource: 'material', operation: 'deleteMaterial', media_id: null },
+			httpRequestWithAuthentication,
+		});
+
+		const error = await run(ctx).catch((e) => e);
+
+		expect(sent(httpRequestWithAuthentication).map((options) => options.body)).toEqual([
+			{ media_id: null },
+		]);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('微信公众号接口返回错误：errcode=40007，errmsg=invalid media_id');
+	});
+
+	it('上传永久素材的描述中标题求值为 null 时照常上传，并输出接口结果', async () => {
+		const response = { media_id: 'V-1', url: '' };
+		const httpRequestWithAuthentication = respond(response);
+		const { ctx } = createOfficialAccountContext({
+			parameters: {
+				resource: 'material',
+				operation: 'createMaterial',
+				type: 'video',
+				mediaBINARY_PROPERTY_NAME: 'data',
+				description: { title: null, introduction: '简介' },
+			},
+			items: [binaryItem('data', Buffer.from('MP4'), { fileName: 'v.mp4', mimeType: 'video/mp4' })],
+			httpRequestWithAuthentication,
+		});
+
+		const result = await run(ctx);
+
+		const [options] = sent(httpRequestWithAuthentication);
+		expect(options).toMatchObject({
+			method: 'POST',
+			url: '/cgi-bin/material/add_material',
+			qs: { type: 'video' },
+		});
+		const multipart = multipartOf(options);
+		expect(multipart).toContain('name="media"; filename="v.mp4"');
+		expect(multipart).toContain('{"title":null,"introduction":"简介"}');
+		expect(result).toEqual([[{ json: response, pairedItem: { item: 0 } }]]);
+	});
+
+	it('上传图文消息图片的「二进制字段」求值为 null 时报不能为空，凭证已过期也不发出任何请求', async () => {
+		const httpRequestWithAuthentication = jest.fn();
+		const httpRequest = jest.fn();
+		const { ctx } = createOfficialAccountContext({
+			parameters: { ...UPLOAD_IMAGE, mediaBINARY_PROPERTY_NAME: null },
+			items: [jpgItem('a')],
+			credentials: {
+				wechatOfficialAccountApi: { ...freshCredential(), sessionToken: '', expiresAt: 0 },
+			},
+			httpRequestWithAuthentication,
+			httpRequest,
+		});
+
+		const error = await run(ctx).catch((e) => e);
+
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('「二进制字段」不能为空');
+		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(httpRequest).not.toHaveBeenCalled();
+	});
+});

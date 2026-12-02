@@ -24,26 +24,17 @@ export const xml2obj = (xml: string, options: Options.XML2JS = {}): ElementCompa
 		...options,
 	}) as ElementCompact;
 };
-/**
- * 缩减同名数组冗余层级
- * @param obj
- */
+/** 递归把「只含一个同名数组键」的对象缩减为该数组，null 与其他值原样保留。 */
 export const flattenSameKeyArrays = (obj: unknown): unknown => {
-	// 处理数组：递归处理每个元素
 	if (Array.isArray(obj)) return obj.map((item) => flattenSameKeyArrays(item));
-	// 处理对象：递归处理每个属性
 	if (typeof obj === 'object' && obj !== null) {
 		const result: Record<string, unknown> = {};
 		for (const key in obj) {
 			if (Object.prototype.hasOwnProperty.call(obj, key)) {
 				const value = flattenSameKeyArrays((obj as IDataObject)[key]) as IDataObject;
-				// 检查是否满足缩减条件：
-				// 1. 值是非数组对象
-				// 2. 对象只有一个属性
-				// 3. 该属性名与当前key相同
-				// 4. 该属性的值是数组类型
 				if (
 					typeof value === 'object' &&
+					value !== null &&
 					!Array.isArray(value) &&
 					Object.keys(value).length === 1 &&
 					value[key] !== undefined &&
@@ -57,7 +48,6 @@ export const flattenSameKeyArrays = (obj: unknown): unknown => {
 		}
 		return result;
 	}
-	// 基本类型直接返回
 	return obj;
 };
 

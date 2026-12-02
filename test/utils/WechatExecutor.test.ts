@@ -1102,4 +1102,38 @@ describe('共用执行器：上传前校验二进制字段', () => {
 		expect(error.message).toBe('「二进制字段」不能为空');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 	});
+
+	it('execute 中「二进制字段」求值为 null 时报不能为空，不发出任何请求', async () => {
+		const uploadOperation = {
+			option: {
+				name: 'upload',
+				value: 'upload',
+				routing: {
+					request: {
+						method: 'POST',
+						url: '/cgi-bin/upload',
+						body: { mediaBINARY_PROPERTY_NAME: '', note: '' },
+					},
+				},
+			},
+			description: [],
+		};
+		const { ctx, httpRequestWithAuthentication, httpRequest } = createFakeContext({
+			parameters: {
+				resource: 'demo',
+				operation: 'upload',
+				mediaBINARY_PROPERTY_NAME: null,
+				note: 'x',
+			},
+			items: [binaryItem('data', Buffer.from('X'), { fileName: 'a.jpg' })],
+			credentials: { credA: { baseURL: 'https://a.invalid', sessionToken: '', expiresAt: 0 } },
+		});
+		const error = await executorA
+			.execute(ctx, { demo: { description: [], upload: uploadOperation } })
+			.catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('「二进制字段」不能为空');
+		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+		expect(httpRequest).not.toHaveBeenCalled();
+	});
 });

@@ -1,5 +1,5 @@
 import FormData from 'form-data';
-import { IHttpRequestOptions } from 'n8n-workflow';
+import { IDataObject, IHttpRequestOptions } from 'n8n-workflow';
 import { buildUploadOptions, getNodeParameters } from '../../utils/Helpers';
 import { binaryItem, createFakeContext } from '../helpers/fakeExecuteFunctions';
 
@@ -20,6 +20,40 @@ describe('getNodeParameters', () => {
 		const { ctx, getNodeParameter } = build();
 		expect(getNodeParameters(ctx, 1)).toEqual({ chat_id: 'chat-1' });
 		expect(getNodeParameter).toHaveBeenCalledWith('chat_id', 1);
+	});
+
+	describe('参数值为 null', () => {
+		const read = (parameters: IDataObject) =>
+			getNodeParameters(
+				createFakeContext({ parameters: { resource: 'demo', operation: 'demo', ...parameters } })
+					.ctx,
+			);
+
+		it('顶层参数为 null 时原样保留', () => {
+			expect(read({ next_openid: null, media_id: 'M' })).toEqual({
+				next_openid: null,
+				media_id: 'M',
+			});
+		});
+
+		it('collection 子字段为 null 时原样保留', () => {
+			expect(read({ description: { title: null, introduction: '简介' } })).toEqual({
+				description: { title: null, introduction: '简介' },
+			});
+		});
+
+		it('fixedCollection 数组元素中有 null 时缩减同名数组并原样保留 null', () => {
+			expect(read({ button: { button: [{ name: '菜单', key: null }, null] } })).toEqual({
+				button: [{ name: '菜单', key: null }, null],
+			});
+		});
+
+		it('同名数组旁边有 null 时仍正常缩减', () => {
+			expect(read({ button: { button: [{ name: '菜单' }] }, remark: null })).toEqual({
+				button: [{ name: '菜单' }],
+				remark: null,
+			});
+		});
 	});
 });
 

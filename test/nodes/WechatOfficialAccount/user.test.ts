@@ -66,6 +66,45 @@ describe('公众号用户管理：获取关注用户列表的起始 OpenID（v1 
 			{ ...BASE_OPTIONS, method: 'GET', url: '/cgi-bin/user/get', qs: {} },
 		]);
 	});
+
+	it('v2 起始用户OpenID 求值为 null 时照常请求，qs 中 next_openid 为 null，输出接口结果', async () => {
+		const response = { total: 2, count: 2, data: { openid: ['o1', 'o2'] }, next_openid: 'o2' };
+		const httpRequestWithAuthentication = respond(response);
+		const { ctx } = createOfficialAccountContext({
+			parameters: { resource: 'user', operation: 'getFans', returnAll: false, next_openid: null },
+			httpRequestWithAuthentication,
+		});
+
+		const result = await run(ctx);
+
+		expect(sent(httpRequestWithAuthentication)).toEqual([
+			{ ...BASE_OPTIONS, method: 'GET', url: '/cgi-bin/user/get', qs: { next_openid: null } },
+		]);
+		expect(result).toEqual([[{ json: response, pairedItem: { item: 0 } }]]);
+	});
+
+	it('v1 起始用户OpenID 求值为 null 时照常请求，并原样输出接口返回的 JSON', async () => {
+		const response = { total: 1, count: 1, data: { openid: ['o1'] }, next_openid: 'o1' };
+		const httpRequestWithAuthentication = respond(response);
+		const { ctx } = createOfficialAccountContext({
+			typeVersion: 1,
+			parameters: { resource: 'user', operation: 'getFans', next_openid: null },
+			httpRequestWithAuthentication,
+		});
+
+		const result = await run(ctx);
+
+		expect(sent(httpRequestWithAuthentication)).toEqual([
+			{
+				...BASE_OPTIONS,
+				method: 'GET',
+				url: '/cgi-bin/user/get',
+				qs: { next_openid: null },
+				body: {},
+			},
+		]);
+		expect(result).toEqual([[{ json: response, binary: {} }]]);
+	});
 });
 
 describe('公众号用户管理：标签字段的表单（v1 与 v2 共用）', () => {
