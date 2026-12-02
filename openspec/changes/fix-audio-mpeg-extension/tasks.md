@@ -44,7 +44,7 @@
     - 公众号 v1 的语音 MP3 上传成功；
     - 企业微信下载文件名分别为 `voice.mp3` 与 `speech.mp3`；
     - 其余用例（JPEG、PNG、AMR、MP4、缩略图、PDF、无法识别的 MIME）的结果与上一轮实测一致。
-- [ ] 3.3 在分支 `fix/audio-mpeg-extension` 上提交，主题以 `fix:` 开头。推送前先征得用户确认，再创建 PR。PR 描述写明三项：复现方式（40005 与 `voice.mpga`）、改写规则与边界、本地实测结果。
+- [x] 3.3 在分支 `fix/audio-mpeg-extension` 上提交，主题以 `fix:` 开头。推送前先征得用户确认，再创建 PR。PR 描述写明三项：复现方式（40005 与 `voice.mpga`）、改写规则与边界、本地实测结果。
   - 验证：PR 描述包含这三项，PR 的 CI 全部通过。
 
 ## Workflow follow-up
