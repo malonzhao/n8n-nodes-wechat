@@ -3,7 +3,7 @@ import { IDataObject, IHttpRequestOptions } from 'n8n-workflow';
 import { buildUploadOptions, getNodeParameters } from '../../utils/Helpers';
 import { binaryItem, createFakeContext } from '../helpers/fakeExecuteFunctions';
 
-describe('getNodeParameters', () => {
+describe('共用工具：逐项读取节点参数（getNodeParameters）', () => {
 	const build = () =>
 		createFakeContext({
 			parameters: { resource: 'customer', operation: 'getGroupChatList' },
@@ -57,7 +57,7 @@ describe('getNodeParameters', () => {
 	});
 });
 
-describe('buildUploadOptions', () => {
+describe('共用工具：构造上传请求（buildUploadOptions）', () => {
 	const build = () =>
 		createFakeContext({
 			items: [

@@ -58,7 +58,7 @@ const properties: INodeProperties[] = [
 	},
 ];
 
-describe('buildSubtitleTables', () => {
+describe('节点副标题：生成资源与操作显示名表（buildSubtitleTables）', () => {
 	it('合并多个资源参数的选项', () => {
 		expect(buildSubtitleTables(properties).resources).toEqual({ a: '资源甲', b: '资源乙' });
 	});
@@ -72,7 +72,7 @@ describe('buildSubtitleTables', () => {
 	});
 });
 
-describe('buildSubtitle', () => {
+describe('节点副标题：生成副标题表达式（buildSubtitle）', () => {
 	const subtitle = buildSubtitle(properties);
 
 	it('显示「资源名: 操作名」', () => {

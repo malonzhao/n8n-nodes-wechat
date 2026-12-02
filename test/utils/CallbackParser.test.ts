@@ -1,6 +1,6 @@
-import { performance } from 'perf_hooks';
 import { xml2js } from 'xml-js';
 import { parseCallbackXml } from '../../utils/CallbackParser';
+import { growthRatio, MAX_LINEAR_RATIO, SCALE_FACTOR } from '../helpers/growthRatio';
 
 /** 构造只含 Content 与 MsgId 的回调 XML，Content 的 CDATA 内容原样拼接。 */
 const contentXml = (raw: string) =>
@@ -119,38 +119,53 @@ describe('parseCallbackXml 合法 XML 结果不变', () => {
 const flood = (unit: string, bytes: number) =>
 	`<xml>${unit.repeat(Math.ceil(bytes / unit.length))}</xml>`;
 
-/** 取三次解析中最短的耗时（毫秒），解析抛错也计入。 */
-const fastest = (xml: string): number => {
-	const timings = [0, 1, 2].map(() => {
-		const started = performance.now();
-		try {
-			parseCallbackXml(xml);
-		} catch {
-			return performance.now() - started;
-		}
-		return performance.now() - started;
-	});
-	return Math.min(...timings);
+/** 解析一段 XML，返回解析结果或抛出的错误。 */
+const parseOrError = (xml: string) => {
+	try {
+		return parseCallbackXml(xml);
+	} catch (error) {
+		return error;
+	}
 };
+
+/** 由指定数量的不同名元素组成的 XML。 */
+const distinctTags = (count: number) =>
+	`<xml>${Array.from({ length: count }, (_, i) => `<t${i}>1</t${i}>`).join('')}</xml>`;
 
 describe('parseCallbackXml 面对恶意输入时耗时线性', () => {
 	const SIZE = 256 * 1024;
+	const BASE = 48 * 1024;
 
 	it.each([
 		['大量未闭合的 CDATA 开头', '<a><![CDATA[x'],
 		['大量 CDATA 后带空白的同名元素', '<a><![CDATA[x]]> </a>'],
 		['大量触发容错但找不到结束位置的 CDATA', '<a><![CDATA[x]]> y</a>'],
 		['大量需要容错还原的 CDATA', '<a><![CDATA[x ]]> y]]></a>'],
-	])('%s：256KB 在 400 毫秒内完成（平方级实现需要 1 秒以上）', (_label, unit) => {
-		expect(fastest(flood(unit, SIZE))).toBeLessThan(400);
-	});
+	])(
+		`%s：输入放大 ${SCALE_FACTOR} 倍时耗时比低于 ${MAX_LINEAR_RATIO}（平方级约为 ${SCALE_FACTOR ** 2}）`,
+		(_label, unit) => {
+			const small = flood(unit, BASE);
+			const large = flood(unit, BASE * SCALE_FACTOR);
+			expect(
+				growthRatio(
+					() => parseOrError(small),
+					() => parseOrError(large),
+				),
+			).toBeLessThan(MAX_LINEAR_RATIO);
+		},
+	);
 
-	it('大量不同名的元素：256KB 在 400 毫秒内完成', () => {
-		const tags = Array.from({ length: 16000 }, (_, i) => `<t${i}>1</t${i}>`).join('');
-		const xml = `<xml>${tags}</xml>`;
-		expect(xml.length).toBeGreaterThan(SIZE);
-		expect(fastest(xml)).toBeLessThan(400);
-		expect(Object.keys(parseCallbackXml(xml))).toHaveLength(16000);
+	it(`大量不同名的元素：元素数放大 ${SCALE_FACTOR} 倍到 16000 个时耗时比低于 ${MAX_LINEAR_RATIO}`, () => {
+		const small = distinctTags(16000 / SCALE_FACTOR);
+		const large = distinctTags(16000);
+		expect(large.length).toBeGreaterThan(SIZE);
+		expect(
+			growthRatio(
+				() => parseCallbackXml(small),
+				() => parseCallbackXml(large),
+			),
+		).toBeLessThan(MAX_LINEAR_RATIO);
+		expect(Object.keys(parseCallbackXml(large))).toHaveLength(16000);
 	});
 
 	it('大量需要容错还原的 CDATA 逐个完整还原', () => {

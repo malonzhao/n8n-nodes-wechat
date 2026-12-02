@@ -1,7 +1,7 @@
 import HttpRequest from '../../utils/HttpRequest';
 import { createFakeContext } from '../helpers/fakeExecuteFunctions';
 
-describe('HttpRequest.create', () => {
+describe('HTTP 请求封装：创建请求实例（HttpRequest.create）', () => {
 	it('两次 create() 返回不同实例，各自保留 baseOptions 与 credentialsType', async () => {
 		const oa = HttpRequest.create(
 			{ baseURL: 'https://api.weixin.qq.com' },

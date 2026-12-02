@@ -64,7 +64,7 @@ describe('节点元数据（.node.json）', () => {
 		}
 	});
 
-	describe.each(NODES)('$entry', ({ platform, className, sourceFile, codexFile }) => {
+	describe.each(NODES)('节点元数据：$entry', ({ platform, className, sourceFile, codexFile }) => {
 		const expected = PLATFORMS[platform];
 
 		it('节点文件同目录存在同名的 .node.json', () => {
