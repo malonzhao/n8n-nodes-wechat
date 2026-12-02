@@ -16,6 +16,9 @@ const NPM_INSTALL_ARGS = [
 	'--package-lock=false',
 ];
 
+/** 禁用 require(esm) 的 Node.js 参数。 */
+const DISABLE_REQUIRE_ESM_FLAG = '--no-experimental-require-module';
+
 /** 在子进程中逐个加载节点与凭证并实例化的脚本源码。 */
 const LOADER_SOURCE = `
 const path = require('path');
@@ -93,6 +96,15 @@ function createShim(tmpDir) {
 	return shimModules;
 }
 
+/** 按允许的 Node.js 参数集合构造加载子进程的启动参数，支持时禁用 require(esm)。 */
+function buildLoaderArgs(allowedFlags) {
+	if (allowedFlags.has(DISABLE_REQUIRE_ESM_FLAG)) {
+		return [DISABLE_REQUIRE_ESM_FLAG, '-e', LOADER_SOURCE];
+	}
+	console.warn(`当前 Node.js 不支持 ${DISABLE_REQUIRE_ESM_FLAG}，本次未能禁用 require(esm)`);
+	return ['-e', LOADER_SOURCE];
+}
+
 /** 在隔离环境中加载 package.json 登记的全部节点与凭证，返回子进程退出码。 */
 function loadEntries(tmpDir, packageDir, manifest, shimModules) {
 	const entries = [...(manifest.n8n?.nodes ?? []), ...(manifest.n8n?.credentials ?? [])];
@@ -100,7 +112,8 @@ function loadEntries(tmpDir, packageDir, manifest, shimModules) {
 		throw new Error('package.json 的 n8n.nodes 与 n8n.credentials 为空');
 	}
 	const files = entries.map((entry) => path.join(packageDir, entry));
-	const result = spawnSync(process.execPath, ['-e', LOADER_SOURCE, JSON.stringify(files)], {
+	const loaderArgs = buildLoaderArgs(process.allowedNodeEnvironmentFlags);
+	const result = spawnSync(process.execPath, [...loaderArgs, JSON.stringify(files)], {
 		cwd: tmpDir,
 		env: { ...process.env, NODE_PATH: shimModules },
 		stdio: 'inherit',
@@ -135,3 +148,5 @@ if (require.main === module) {
 		process.exitCode = 1;
 	}
 }
+
+module.exports = { buildLoaderArgs };

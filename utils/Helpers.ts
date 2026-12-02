@@ -1,7 +1,7 @@
 import { IDataObject, IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
 import { ElementCompact, Options, js2xml, xml2js } from 'xml-js';
 import FormData from 'form-data';
-import mime from 'mime';
+import { extension } from 'mime-types';
 /**
  * 将对象转换为XML格式字符串
  */
@@ -85,7 +85,7 @@ export const buildUploadOptions = async (
 			const contentType = binaryMeta.mimeType;
 			let { fileName: filename, fileExtension } = binaryMeta;
 			const binaryData: Buffer = await ctx.helpers.getBinaryDataBuffer(itemIndex, v as string);
-			if (!fileExtension) fileExtension = mime.getExtension(contentType) || '';
+			if (!fileExtension) fileExtension = extension(contentType) || '';
 			if (fileExtension)
 				filename = filename?.replace(`.${fileExtension}`, '') + `.${fileExtension}`;
 			formData.append(fileField, binaryData, { contentType, filename });
