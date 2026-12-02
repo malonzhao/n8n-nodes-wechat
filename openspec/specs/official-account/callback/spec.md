@@ -76,7 +76,7 @@ v2 Trigger 收到 GET 请求时，SHALL 用 Token、timestamp 与 nonce 校验 s
 加解密方式为明文模式时，v2 Trigger 收到 POST 请求 SHALL 用 Token、timestamp 与 nonce 校验 signature。签名参数缺失或签名错误时，MUST 返回 403 并写日志说明原因，不触发工作流。
 
 #### Scenario: 正常消息
-- **WHEN** 粉丝发送文本消息，公众号推送签名正确的明文 POST 请求
+- **WHEN** 用户发送文本消息，公众号推送签名正确的明文 POST 请求
 - **THEN** Trigger 触发工作流
 
 #### Scenario: 缺少签名参数
@@ -93,7 +93,7 @@ v2 Trigger 收到 GET 请求时，SHALL 用 Token、timestamp 与 nonce 校验 s
 处理时 MUST NOT 依赖 signature。签名缺失或错误、AppID 不一致时，MUST 返回 403；解密失败时，MUST 报错说明 EncodingAESKey 可能不一致。这几种情况都不触发工作流。
 
 #### Scenario: 安全模式正常消息
-- **WHEN** 后台为安全模式，粉丝发送文本消息，推送的 msg_signature 正确
+- **WHEN** 后台为安全模式，用户发送文本消息，推送的 msg_signature 正确
 - **THEN** Trigger 解密消息并触发工作流
 
 #### Scenario: 不依赖 signature
@@ -137,7 +137,7 @@ v2 Trigger SHALL 把回调 XML 转换为 JSON 作为工作流输入，三种加�
 - 字段名统一转为小写；
 - 嵌套元素递归转换为嵌套对象，重复出现的同名元素转换为数组；
 - CDATA 文本原样保留为字符串，不得压缩其中的空白或换行；
-- 微信推送粉丝文本时不拆分其中的 `]]>`。CDATA 中出现未拆分的 `]]>` 时，MUST 以紧跟闭合标签的 `]]>` 作为 CDATA 的结束，完整保留原文，不得截断或解析失败；粉丝文本本身含 `]]></标签名>` 或 `]]><![CDATA[` 这类与 XML 结构相同的片段时无法区分，不在此保证范围内。已知限制：明文模式与兼容模式下，如果 `]]>` 之后还有 `<` 或 `&`，n8n 会在调用节点之前因无法解析请求体而返回 422，节点收不到这条消息；安全模式不受影响；
+- 微信推送用户文本时不拆分其中的 `]]>`。CDATA 中出现未拆分的 `]]>` 时，MUST 以紧跟闭合标签的 `]]>` 作为 CDATA 的结束，完整保留原文，不得截断或解析失败；用户文本本身含 `]]></标签名>` 或 `]]><![CDATA[` 这类与 XML 结构相同的片段时无法区分，不在此保证范围内。已知限制：明文模式与兼容模式下，如果 `]]>` 之后还有 `<` 或 `&`，n8n 会在调用节点之前因无法解析请求体而返回 422，节点收不到这条消息；安全模式不受影响；
 - 安全整数范围内的整数转为数值，超出范围的数字（如 MsgId）以字符串保留。
 
 #### Scenario: 普通文本消息
@@ -145,7 +145,7 @@ v2 Trigger SHALL 把回调 XML 转换为 JSON 作为工作流输入，三种加�
 - **THEN** 工作流输入包含 tousername、fromusername、createtime、msgtype、content、msgid 字段，其中 createtime 为数值
 
 #### Scenario: 多行文本
-- **WHEN** 粉丝发送的文本为"第一行"、空一行、再"第二行"
+- **WHEN** 用户发送的文本为"第一行"、空一行、再"第二行"
 - **THEN** 工作流输入中的 content 保留原有的换行与空行
 
 #### Scenario: 嵌套事件
@@ -156,12 +156,12 @@ v2 Trigger SHALL 把回调 XML 转换为 JSON 作为工作流输入，三种加�
 - **WHEN** 回调的 MsgId 为 `7225616052734251018`
 - **THEN** 工作流输入中的 msgid 为字符串 `"7225616052734251018"`
 
-#### Scenario: 安全模式下粉丝文本含 CDATA 结束符
-- **WHEN** 加解密方式为安全模式，粉丝发送 `a ]]> b < c`，解密后的 Content 为 `<![CDATA[a ]]> b < c]]>`
+#### Scenario: 安全模式下用户文本含 CDATA 结束符
+- **WHEN** 加解密方式为安全模式，用户发送 `a ]]> b < c`，解密后的 Content 为 `<![CDATA[a ]]> b < c]]>`
 - **THEN** Trigger 正常触发工作流，工作流输入中的 content 为 `a ]]> b < c`
 
-#### Scenario: 明文模式下粉丝文本含 CDATA 结束符
-- **WHEN** 加解密方式为明文模式，粉丝发送 `asjx]]>jjhs`，`]]>` 之后没有 `<` 或 `&`
+#### Scenario: 明文模式下用户文本含 CDATA 结束符
+- **WHEN** 加解密方式为明文模式，用户发送 `asjx]]>jjhs`，`]]>` 之后没有 `<` 或 `&`
 - **THEN** Trigger 正常触发工作流，工作流输入中的 content 为 `asjx]]>jjhs`
 
 #### Scenario: 不同模式结构相同
@@ -180,18 +180,18 @@ v2 Trigger SHALL 把回调 XML 转换为 JSON 作为工作流输入，三种加�
 
 #### Scenario: 正常被动回复
 - **WHEN** 响应方式为被动回复，工作流在 2 秒内执行到「被动回复」操作
-- **THEN** 微信收到该操作生成的应答，粉丝在公众号会话中看到回复
+- **THEN** 微信收到该操作生成的应答，用户在公众号会话中看到回复
 
 ### Requirement: 被动回复消息
 主节点 v2 的「被动回复」资源 SHALL 支持回复以下六种消息：文本、图片、语音、视频、音乐、图文。具体约定如下：
 - 接收方与发送方默认取自回调数据，用户可以覆盖；
 - 上游 Trigger 为明文模式时，以明文 XML 应答；为兼容模式或安全模式时，以主节点所选凭证中的 AppID 生成加密 XML 应答；
-- 内容中的 `<`、`>`、`&`、`]]>` MUST 原样送达粉丝。微信只读取元素的第一段内容，拆成多段 CDATA 会被截断，因此不含 `]]>` 的文本放在单段 CDATA 中，含 `]]>` 的文本 MUST 改用实体转义（`&amp;`、`&lt;`、`&gt;`）且不使用 CDATA；
+- 内容中的 `<`、`>`、`&`、`]]>` MUST 原样送达用户。微信只读取元素的第一段内容，拆成多段 CDATA 会被截断，因此不含 `]]>` 的文本放在单段 CDATA 中，含 `]]>` 的文本 MUST 改用实体转义（`&amp;`、`&lt;`、`&gt;`）且不使用 CDATA；
 - 节点输出回复内容，以及 `success`、`responded` 两个标识。
 
 #### Scenario: 回复文本
 - **WHEN** 上游 Trigger 为明文模式，用户添加「回复文本消息」并填写"已收到"
-- **THEN** 粉丝看到"已收到"，节点输出中包含回复内容，且 success 与 responded 均为 true
+- **THEN** 用户看到"已收到"，节点输出中包含回复内容，且 success 与 responded 均为 true
 
 #### Scenario: 安全模式回复
 - **WHEN** 上游 Trigger 为安全模式
@@ -199,11 +199,11 @@ v2 Trigger SHALL 把回调 XML 转换为 JSON 作为工作流输入，三种加�
 
 #### Scenario: 内容含 CDATA 结束符
 - **WHEN** 回复的文本内容为 `a < b ]]> c`，后面还有第二行
-- **THEN** 应答 XML 合法，Content 不拆成多段 CDATA，粉丝看到的两行文本与填写的完全一致
+- **THEN** 应答 XML 合法，Content 不拆成多段 CDATA，用户看到的两行文本与填写的完全一致
 
 #### Scenario: 内容含特殊字符
 - **WHEN** 回复的文本内容为 `a < b & c > d`
-- **THEN** 粉丝看到的文本为 `a < b & c > d`，不出现 `&lt;`、`&amp;`、`&gt;` 等转义形式
+- **THEN** 用户看到的文本为 `a < b & c > d`，不出现 `&lt;`、`&amp;`、`&gt;` 等转义形式
 
 #### Scenario: 回复图文
 - **WHEN** 用户选择「回复图文消息」并添加两篇文章
