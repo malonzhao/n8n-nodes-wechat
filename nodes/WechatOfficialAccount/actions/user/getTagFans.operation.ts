@@ -1,11 +1,5 @@
-import {
-	IDataObject,
-	INodeProperties,
-	INodePropertyOptions,
-	updateDisplayOptions,
-} from 'n8n-workflow';
-import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
-import { toIntegerFields } from '../../GenericFunctions';
+import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import { integerFieldsRequest } from '../../GenericFunctions';
 import { Pagination, RequestBuilder } from '../../WechatOfficialAccount.type';
 import { hideWhenReturnAll, returnAllProperty } from '../pagination';
 
@@ -62,8 +56,7 @@ export const pagination: Pagination = {
 };
 
 /** v2 按 routing 取参后把标签ID 转为整数。 */
-export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
-	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
-	const body = options.body as IDataObject;
-	return { ...options, body: toIntegerFields(ctx, body, { tagid: '标签ID(tagid)' }, itemIndex) };
-};
+export const buildRequest: RequestBuilder = integerFieldsRequest(
+	{ option, description },
+	{ tagid: '标签ID(tagid)' },
+);
