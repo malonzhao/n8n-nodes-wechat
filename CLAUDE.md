@@ -38,6 +38,7 @@
 credentials/<Name>Api.credentials.ts
 nodes/<NodeName>/                   WechatOfficialAccount、WechatWork、WechatClawBot
   <NodeName>.node.ts / <NodeName>Trigger.node.ts
+  <NodeName>.node.json              节点元数据：搜索别名、分类与文档链接
   <NodeName>.type.ts                资源到操作的 NodeMap
   GenericFunctions.ts               执行器、请求封装、errcode 处理
   actions/<resource>/index.ts       操作选项与 description 汇总
@@ -51,7 +52,7 @@ docs/                               三组节点的参数、输出与限制说�
 ```
 
 - import 一律用相对路径，不用 tsconfig `paths` 别名。
-- 新增节点或凭证时，在 `package.json` 的 `n8n.nodes`/`n8n.credentials` 登记 `dist/...js`，图标放在同目录。png/svg 只能放在 `nodes/`、`credentials/` 下。
+- 新增节点或凭证时，在 `package.json` 的 `n8n.nodes`/`n8n.credentials` 登记 `dist/...js`，图标放在同目录。png/svg 只能放在 `nodes/`、`credentials/` 下。新增节点时在节点文件同目录添加同名的 `.node.json`，写明搜索别名、分类与文档链接，并同步 `node-discovery` spec 的别名表。
 - 每个操作一个文件，导出 `option`（`name`、`value`、`action`、`description`，可带 `routing.request`）和 `description`（用 `updateDisplayOptions({ show: { resource, operation } }, properties)`），按需导出 `execute`、`buildRequest`、`pagination`。
 - 新增操作要同步三处：`actions/<resource>/index.ts`、`<NodeName>.type.ts` 的 `NodeMap`、`docs/` 对应章节。参数或凭证配置有变更时，也要同步更新 `docs/`；是否还要更新 README 见「文档」。
 
