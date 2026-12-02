@@ -12,7 +12,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
   publish:
+    needs: verify
     runs-on: ubuntu-latest
     env:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
@@ -42,25 +46,9 @@ jobs:
         if: steps.bump.outputs.bump
         run: npm ci --ignore-scripts
 
-      - name: Lint
-        if: steps.bump.outputs.bump
-        run: npm run lint
-
-      - name: Type check
-        if: steps.bump.outputs.bump
-        run: npx tsc --noEmit
-
-      - name: Test
-        if: steps.bump.outputs.bump
-        run: npm test
-
       - name: Build
         if: steps.bump.outputs.bump
         run: npm run build
-
-      - name: Verify install
-        if: steps.bump.outputs.bump
-        run: node scripts/verify-install.js
 
       - name: Update version
         if: steps.bump.outputs.bump
