@@ -45,7 +45,7 @@
   - 验证：lint 与 tsc 无错误，测试全部通过。
 - [x] 4.2 `npm run dev` 后在本地 n8n（`http://localhost:5678`）实测：用测试公众号的 v2 节点「上传临时素材」上传一个文件名没有扩展名的 JPEG 二进制，再用「获取临时素材」下载这个 media_id。
   - 验证：上传成功并返回 media_id；下载得到的二进制文件名以 `.jpg` 结尾。
-- [ ] 4.3 在分支 `fix/require-esm-mime` 上提交，主题以 `fix:` 开头。PR 描述写明三项：复现方式（含 1.3 的基线结果）、扩展名推断的对比数据、本地实测结果。
+- [x] 4.3 在分支 `fix/require-esm-mime` 上提交，主题以 `fix:` 开头。PR 描述写明三项：复现方式（含 1.3 的基线结果）、扩展名推断的对比数据、本地实测结果。
   - 验证：PR 描述包含这三项；PR 的 CI 全部通过，其中 `Verify install` 步骤已在禁用 require(esm) 的条件下加载。
 
 ## Workflow follow-up
