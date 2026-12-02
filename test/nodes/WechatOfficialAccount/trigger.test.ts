@@ -4,6 +4,7 @@ import { createFakeWebhookContext, FakeWebhookOptions } from '../../helpers/fake
 import { AES_KEY, officialSign, wecomEncrypt, wecomSign } from '../../helpers/wecomCrypto';
 import type { IHookFunctions } from 'n8n-workflow';
 import { validateOfficialAccountConfig } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node';
+import * as CallbackParser from '../../../utils/CallbackParser';
 
 const trigger = new WechatOfficialAccountTrigger();
 const TOKEN = 'QDG6eK';
@@ -59,6 +60,8 @@ const cipherRequest = (extra: { query?: IDataObject; msgSignature?: string } = {
 		parameters: { encryptType: 'ciphertext' },
 	};
 };
+
+afterEach(() => jest.restoreAllMocks());
 
 describe('Wechat OfficialAccount Trigger v1 表征', () => {
 	describe('GET 服务器配置验证', () => {
@@ -594,12 +597,13 @@ describe('Wechat OfficialAccount Trigger v2 加密模式', () => {
 		expect(firstJson(await fake.call())).toEqual({ ...V2_TEXT_OUTPUT, content: '密文内容' });
 	});
 
-	it('验签前不自行解析请求体：原始请求体含大量未闭合的 CDATA 开头时仍以预解析的 Encrypt 很快处理', async () => {
-		const flood = '<a><![CDATA[x'.repeat(20000);
-		const fake = runV2({ ...cipherV2Request(), rawBody: `<xml>${flood}</xml>` });
-		const started = Date.now();
+	it('验签前不自行解析请求体：原始请求体含大量未闭合的 CDATA 开头时仍以预解析的 Encrypt 处理', async () => {
+		const rawBody = `<xml>${'<a><![CDATA[x'.repeat(20000)}</xml>`;
+		const parse = jest.spyOn(CallbackParser, 'parseCallbackXml');
+		const fake = runV2({ ...cipherV2Request(), rawBody });
 		expect(firstJson(await fake.call())).toEqual(V2_TEXT_OUTPUT);
-		expect(Date.now() - started).toBeLessThan(500);
+		expect(parse).toHaveBeenCalledTimes(1);
+		expect(parse).not.toHaveBeenCalledWith(rawBody);
 	});
 
 	it('AppID 不一致时返回 403，日志写明两个 AppID', async () => {
@@ -708,9 +712,9 @@ describe('Wechat OfficialAccount Trigger v2 请求前置检查', () => {
 			body: flood,
 			headers: { 'content-type': 'text/plain' },
 		});
-		const started = Date.now();
+		const parse = jest.spyOn(CallbackParser, 'parseCallbackXml');
 		await expectRejected(fake, '请求体不是以 <xml> 为根节点的 XML');
-		expect(Date.now() - started).toBeLessThan(500);
+		expect(parse).not.toHaveBeenCalled();
 	});
 });
 
