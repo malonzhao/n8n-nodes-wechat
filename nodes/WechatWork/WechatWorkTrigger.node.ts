@@ -1,6 +1,5 @@
 import {
 	IDataObject,
-	IHookFunctions,
 	INodeType,
 	INodeTypeDescription,
 	IWebhookFunctions,
@@ -9,47 +8,26 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 import { parseCallbackXml } from '../../utils/CallbackParser';
+import {
+	completeCallback,
+	createCallbackWebhookMethods,
+	decryptCallback,
+	readQueryStrings,
+	rejectCallback,
+} from '../../utils/CallbackWebhook';
 import WechatCrypto from '../../utils/WechatCrypto';
 import { API_CREDENTIAL } from './GenericFunctions';
 
-/** 回调 URL 中企业微信附带的签名参数。 */
-interface CallbackQuery {
-	msg_signature: string;
-	timestamp: string;
-	nonce: string;
-	echostr: string;
-}
+/** 回调 URL 中企业微信附带的签名参数名。 */
+const QUERY_KEYS = ['msg_signature', 'timestamp', 'nonce', 'echostr'] as const;
 
-/** 读取 query 中的字符串参数，缺失或不是字符串时返回空字符串。 */
-const readQuery = (query: unknown): CallbackQuery => {
-	const source = (query ?? {}) as Record<string, unknown>;
-	const pick = (key: string) => (typeof source[key] === 'string' ? (source[key] as string) : '');
-	return {
-		msg_signature: pick('msg_signature'),
-		timestamp: pick('timestamp'),
-		nonce: pick('nonce'),
-		echostr: pick('echostr'),
-	};
-};
+/** 回调解密失败时的解决办法。 */
+const DECRYPT_DESCRIPTION =
+	'请确认节点的「消息加解密密钥(EncodingAESKey)」与企业微信后台自建应用「接收消息」-「设置API接收」中的 EncodingAESKey 一致';
 
 /** 以 403 空响应体拒绝请求，不触发工作流。 */
-const reject = (ctx: IWebhookFunctions, reason: string): IWebhookResponseData => {
-	ctx.logger.warn(`Wechat Work Trigger 拒绝回调请求：${reason}`);
-	ctx.getResponseObject().status(403).end();
-	return { noWebhookResponse: true };
-};
-
-/** 解密密文，密钥无效或解密失败时抛出带原因的错误。 */
-const decryptOrThrow = (ctx: IWebhookFunctions, text: string, aesKey: string) => {
-	try {
-		return WechatCrypto.decryptMessage(text, aesKey);
-	} catch (error) {
-		throw new NodeOperationError(ctx.getNode(), `回调解密失败：${error.message}`, {
-			description:
-				'请确认节点的「消息加解密密钥(EncodingAESKey)」与企业微信后台自建应用「接收消息」-「设置API接收」中的 EncodingAESKey 一致',
-		});
-	}
-};
+const reject = (ctx: IWebhookFunctions, reason: string): IWebhookResponseData =>
+	rejectCallback(ctx, 'Wechat Work Trigger', reason);
 
 /** 选择了 Wechat Work API 凭证时比对 corpid 与 receiveId，返回不一致的原因。 */
 const checkReceiveId = async (
@@ -145,34 +123,22 @@ export class WechatWorkTrigger implements INodeType {
 		],
 	};
 
-	webhookMethods = {
-		default: {
-			async checkExists(this: IHookFunctions): Promise<boolean> {
-				return false;
-			},
-			async create(this: IHookFunctions): Promise<boolean> {
-				const reason = validateCallbackConfig(
-					this.getNodeParameter('token'),
-					this.getNodeParameter('aesKey'),
-				);
-				if (reason) {
-					throw new NodeOperationError(this.getNode(), `Wechat Work Trigger 配置无效：${reason}`, {
-						description:
-							'请从企业微信后台自建应用「接收消息」-「设置API接收」中重新复制 Token 与 EncodingAESKey，填入「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」',
-					});
-				}
-				return true;
-			},
-			async delete(this: IHookFunctions): Promise<boolean> {
-				return true;
-			},
+	webhookMethods = createCallbackWebhookMethods(
+		(ctx) => validateCallbackConfig(ctx.getNodeParameter('token'), ctx.getNodeParameter('aesKey')),
+		{
+			triggerName: 'Wechat Work Trigger',
+			description:
+				'请从企业微信后台自建应用「接收消息」-「设置API接收」中重新复制 Token 与 EncodingAESKey，填入「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」',
 		},
-	};
+	);
 
 	async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
 		const request = this.getRequestObject();
 		const response = this.getResponseObject();
-		const { msg_signature, timestamp, nonce, echostr } = readQuery(request.query);
+		const { msg_signature, timestamp, nonce, echostr } = readQueryStrings(
+			request.query,
+			QUERY_KEYS,
+		);
 		const token = this.getNodeParameter('token') as string;
 		const aesKey = this.getNodeParameter('aesKey') as string;
 		if (!msg_signature || !timestamp || !nonce) return reject(this, '缺少签名参数');
@@ -182,7 +148,7 @@ export class WechatWorkTrigger implements INodeType {
 			if (!WechatCrypto.checkSignature(msg_signature, token, timestamp, nonce, echostr)) {
 				return reject(this, 'URL 验证签名错误');
 			}
-			const { message, receiveId } = decryptOrThrow(this, echostr, aesKey);
+			const { message, receiveId } = decryptCallback(this, echostr, aesKey, DECRYPT_DESCRIPTION);
 			const mismatch = await checkReceiveId(this, receiveId);
 			if (mismatch) return reject(this, mismatch);
 			response.status(200).type('text/plain').send(message);
@@ -195,7 +161,7 @@ export class WechatWorkTrigger implements INodeType {
 		if (!WechatCrypto.checkSignature(msg_signature, token, timestamp, nonce, encrypt)) {
 			return reject(this, '消息签名错误');
 		}
-		const { message, receiveId } = decryptOrThrow(this, encrypt, aesKey);
+		const { message, receiveId } = decryptCallback(this, encrypt, aesKey, DECRYPT_DESCRIPTION);
 		const mismatch = await checkReceiveId(this, receiveId);
 		if (mismatch) return reject(this, mismatch);
 		let data: IDataObject;
@@ -204,9 +170,6 @@ export class WechatWorkTrigger implements INodeType {
 		} catch (error) {
 			throw new NodeOperationError(this.getNode(), `回调明文解析失败：${error.message}`);
 		}
-		const workflowData = [this.helpers.returnJsonArray(data)];
-		if (this.getNodeParameter('responseMode', 'immediate') === 'passive') return { workflowData };
-		response.status(200).send('');
-		return { noWebhookResponse: true, workflowData };
+		return completeCallback(this, data);
 	}
 }
