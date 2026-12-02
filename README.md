@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-wechat)](https://www.npmjs.com/package/n8n-nodes-wechat)
 [![npm downloads](https://img.shields.io/npm/dm/n8n-nodes-wechat)](https://www.npmjs.com/package/n8n-nodes-wechat)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.15-brightgreen)](https://nodejs.org/)
+[![Node.js Version](https://img.shields.io/node/v/n8n-nodes-wechat)](https://nodejs.org/)
 [![GitHub license](https://img.shields.io/github/license/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/blob/main/LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/stargazers)
 
@@ -147,7 +147,8 @@ v1 执行路径冻结，只做经立项的共享层缺陷修复，目前有：
 
 ## 兼容性
 
-- Node.js 20.15 及以上。
+- 运行需要 Node.js 20.15 及以上。
+- 参与开发需要 Node.js 24 及以上，这是开发工具链 `@n8n/node-cli` 与 `npm run dev` 启动的 n8n 的要求。
 - 基于 `n8n-workflow` 1.120.x 开发与测试。
 - 界面文案与错误信息为中文。
 - ClawBot 节点使用腾讯 iLink Bot 协议，它不是公开的开放平台接口，本包依据官方插件 `@tencent-weixin/openclaw-weixin` 2.4.10 与其协议文档实现。服务端会校验插件版本，腾讯调整支持范围或终止该功能时节点可能失效；使用受《微信ClawBot功能使用条款》约束，只支持绑定者本人私聊。
