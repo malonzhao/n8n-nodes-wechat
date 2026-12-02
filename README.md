@@ -1,14 +1,16 @@
 # n8n-nodes-wechat
 
-[![GitHub stars](https://img.shields.io/github/stars/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/issues)
-[![GitHub license](https://img.shields.io/github/license/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/blob/main/LICENSE)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.15-brightgreen)](https://nodejs.org/)
 [![npm version](https://img.shields.io/npm/v/n8n-nodes-wechat)](https://www.npmjs.com/package/n8n-nodes-wechat)
+[![npm downloads](https://img.shields.io/npm/dm/n8n-nodes-wechat)](https://www.npmjs.com/package/n8n-nodes-wechat)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.15-brightgreen)](https://nodejs.org/)
+[![GitHub license](https://img.shields.io/github/license/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/blob/main/LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/stargazers)
 
-这是一个 n8n 社区节点包，让你在 n8n 工作流中使用微信公众号（订阅号、服务号）、企业微信和个人微信的 ClawBot：调用服务端接口，接收平台推送的消息与事件，并回复消息。
+> n8n community nodes for WeChat Official Account, WeCom (WeChat Work) and WeChat ClawBot. The node UI and documentation are in Chinese.
 
-[n8n](https://n8n.io/) 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工作流自动化平台。
+在 [n8n](https://n8n.io/) 工作流中接入微信公众号（订阅号、服务号）、企业微信和个人微信的 ClawBot：调用服务端接口，接收平台推送的消息与事件，并回复消息。
+
+n8n 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工作流自动化平台，本包以社区节点的方式安装。
 
 [功能概览](#功能概览) · [安装](#安装) · [凭证](#凭证) · [使用要点](#使用要点) · [节点版本](#节点版本) · [兼容性](#兼容性) · [相关资源](#相关资源)
 
