@@ -43,6 +43,10 @@ export const MESSAGE_PUSH_CREDENTIAL = 'wechatWorkMessagePushApi';
 /** 触发强制刷新 access_token 并重放一次的 errcode。 */
 export const TOKEN_INVALID_ERRCODES = [40014, 42001];
 
+/** 请求来源 IP 不在可信 IP 列表中（60020）的排查提示，业务接口与凭证测试共用。 */
+export const TRUSTED_IP_HINT =
+	'请求来源 IP 不在可信 IP 列表中：需在企业微信后台为应用配置可信 IP，把 n8n 服务器的出口 IP 加入其中';
+
 /** 常见 errcode 对应的排查提示，只在匹配的凭证类型与资源下生效，同一 errcode 可按来源给出多条。 */
 export const ERRCODE_HINTS: ErrcodeHints = {
 	93000: {
@@ -63,10 +67,7 @@ export const ERRCODE_HINTS: ErrcodeHints = {
 			hint: '接口无权限调用：请确认凭证「应用Secret(corpsecret)」中填写的 Secret 有权调用该接口，例如通讯录接口需使用「通讯录同步」Secret，客户联系接口需使用「客户联系」Secret 或把自建应用设为可调用应用；部分接口还需要在管理后台为应用授权',
 		},
 	],
-	60020: {
-		credentialType: API_CREDENTIAL,
-		hint: '请求来源 IP 不在可信 IP 列表中：需在企业微信后台为应用配置可信 IP，把 n8n 服务器的出口 IP 加入其中',
-	},
+	60020: { credentialType: API_CREDENTIAL, hint: TRUSTED_IP_HINT },
 	40004: {
 		resource: 'media',
 		hint: '文件类型不满足要求：请确认文件格式符合「素材类型(type)」所选类型的要求，各类型支持的格式见该参数的选项说明；「上传图片」只支持 JPG、PNG',
@@ -115,6 +116,14 @@ export const ERRCODE_HINTS: ErrcodeHints = {
 		resource: 'media',
 		hint: '语音只支持 AMR 格式：「素材类型(type)」为语音时只接受 AMR，MP3 等其他音频请把「素材类型(type)」改为文件后上传',
 	},
+};
+
+/** 换取 access_token 时常见 errcode 对应的排查提示，只用于凭证的 preAuthentication。 */
+export const TOKEN_ERRCODE_HINTS: Record<number, string> = {
+	40013:
+		'corpid 无效：请核对凭证的「企业ID(corpid)」，可在企业微信管理后台「我的企业 - 企业信息」中查看「企业ID」',
+	40001:
+		'Secret 无效：请核对凭证的「应用Secret(corpsecret)」是否与「企业ID(corpid)」属于同一企业，自建应用的 Secret 在管理后台「应用管理 - 应用 - 自建」中打开对应应用查看，重置后旧值失效',
 };
 
 /** 资源名到凭证类型的映射，未列出的资源不需要凭证。 */

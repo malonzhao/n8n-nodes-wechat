@@ -7,6 +7,7 @@ import {
 	INodeProperties,
 	IAuthenticateGeneric,
 } from 'n8n-workflow';
+import { TOKEN_ERRCODE_HINTS, TRUSTED_IP_HINT } from '../nodes/WechatWork/GenericFunctions';
 
 export class WechatWorkApi implements ICredentialType {
 	displayName = 'Wechat Work API';
@@ -67,7 +68,10 @@ export class WechatWorkApi implements ICredentialType {
 			qs: { corpid, corpsecret },
 		});
 		if (res.errcode !== undefined && Number(res.errcode) !== 0) {
-			throw new Error(`获取 access_token 失败：errcode=${res.errcode}，errmsg=${res.errmsg}`);
+			const hint = TOKEN_ERRCODE_HINTS[Number(res.errcode)];
+			throw new Error(
+				`获取 access_token 失败：errcode=${res.errcode}，errmsg=${res.errmsg}${hint ? `；${hint}` : ''}`,
+			);
 		}
 		return { sessionToken: res.access_token, expiresAt: Date.now() + res.expires_in * 1000 };
 	}
@@ -85,8 +89,7 @@ export class WechatWorkApi implements ICredentialType {
 				properties: {
 					key: 'errcode',
 					value: 60020,
-					message:
-						'凭证测试失败：errcode=60020，n8n 服务器的出口 IP 不在可信 IP 列表中，请在企业微信后台为该应用配置可信 IP',
+					message: `凭证测试失败：errcode=60020；${TRUSTED_IP_HINT}`,
 				},
 			},
 		],

@@ -31,7 +31,13 @@ Wechat OfficialAccount 与 Wechat OfficialAccount Trigger 两个节点的参数�
 
 **稳定版 access_token**：凭证通过稳定版接口 `/cgi-bin/stable_token` 以普通模式（不使用强制刷新）获取 access_token。同一 AppID 的其他系统以普通模式获取 token（无论使用普通版接口还是稳定版接口）不会让 n8n 持有的 token 失效；只有其他系统以强制刷新模式（`force_refresh=true`）获取稳定版 token 时，旧 token 约 5 分钟后失效，此时 v2 节点收到 40001 会自动刷新 access_token 并重放一次请求，v1 节点不会。
 
-**IP 白名单（40164）**：IP 白名单在换取 access_token 时校验。n8n 服务器的出口 IP 不在白名单中时，凭证测试和节点执行都会报 `获取 access_token 失败：errcode=40164…`，并提示把 n8n 服务器的出口 IP 加入公众号的 IP 白名单；AppSecret 错误时展示公众号返回的 errcode 与 errmsg。
+**换取 access_token 失败（40013、40125、40164）**：AppID、AppSecret 与 IP 白名单都在换取 access_token 时校验。校验失败时，凭证测试和节点执行（v1 与 v2 相同）都会报 `获取 access_token 失败：errcode=…，errmsg=…`，下列 errcode 在其后附带同样的排查提示：
+
+- 40013（invalid appid）：AppID 无效，提示核对凭证的「开发者ID(appid)」，并给出 AppID 的查看位置；
+- 40125（invalid appsecret）：AppSecret 无效，提示核对「开发者密码(secret)」是否为该公众号当前的 AppSecret，并给出重置位置；
+- 40164：n8n 服务器的出口 IP 不在 IP 白名单中，提示在公众号后台把该出口 IP 加入 IP 白名单。
+
+其他 errcode 只展示公众号返回的 errcode 与 errmsg。上面的 40013、40125 提示只用于换取 access_token 这一步，业务接口返回相同的 errcode 时不会出现。
 
 ## Wechat OfficialAccount Trigger
 

@@ -34,11 +34,13 @@ const MATERIAL_SIZE_HINT =
 const MATERIAL_EMPTY_HINT =
 	'上传的文件内容为空：请确认「二进制字段」指定的二进制数据不为空，例如上游节点是否成功读取或下载了文件';
 
+/** 调用来源 IP 不在白名单中（40164）的排查提示，换取 access_token 与业务接口共用。 */
+export const IP_WHITELIST_HINT =
+	'调用来源 IP 不在白名单中：请在公众号后台的 IP 白名单中加入 n8n 服务器的出口 IP，保存后重试';
+
 /** 常见 errcode 对应的排查提示，未限定资源的条目对所有资源生效。 */
 export const ERRCODE_HINTS: ErrcodeHints = {
-	40164: {
-		hint: '调用来源 IP 不在白名单中：请在公众号后台的 IP 白名单中加入 n8n 服务器的出口 IP，保存后重试',
-	},
+	40164: { hint: IP_WHITELIST_HINT },
 	48001: {
 		hint: '接口未授权：公众号未完成微信认证，或未获得该接口的权限；请在公众号后台的接口权限中确认该接口已开通，部分接口仅对已认证的服务号开放',
 	},
@@ -91,6 +93,15 @@ export const ERRCODE_HINTS: ErrcodeHints = {
 		resource: 'material',
 		hint: '语音播放长度超过限制：语音播放长度不超过 60 秒，请截短后重试',
 	},
+};
+
+/** 换取 access_token 时常见 errcode 对应的排查提示，只用于凭证的 preAuthentication。 */
+export const TOKEN_ERRCODE_HINTS: Record<number, string> = {
+	40013:
+		'AppID 无效：请核对凭证的「开发者ID(appid)」，应填写公众号的 AppID，可在微信开发者平台「我的业务」中选择对应公众号，于「基础信息」中查看',
+	40125:
+		'AppSecret 无效：请核对凭证的「开发者密码(secret)」是否为该公众号当前的 AppSecret，可在微信开发者平台「我的业务」中选择对应公众号，于「基础信息 - 开发密钥」中重置获取，重置后旧值失效',
+	40164: IP_WHITELIST_HINT,
 };
 
 /** 资源名到凭证类型的映射，未列出的资源不需要凭证。 */

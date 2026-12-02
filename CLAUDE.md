@@ -86,7 +86,8 @@ docs/                               三组节点的参数、输出与限制说�
 
 - 接口失败（HTTP 错误、errcode 不为 0）抛 `NodeApiError`；参数、配置、转换问题抛 `NodeOperationError`。两者都带 `itemIndex`。
 - `message` 写发生了什么，带上参数显示名和原始 errcode/errmsg；`description` 写怎么解决。
-- errcode 的排查提示统一登记在 `GenericFunctions.ts` 的 `ERRCODE_HINTS`。
+- errcode 的排查提示统一登记在 `GenericFunctions.ts` 的 `ERRCODE_HINTS`；换取 access_token 阶段的提示登记在同一文件的 `TOKEN_ERRCODE_HINTS`，不放进 `ERRCODE_HINTS`。
+- 凭证测试只展示 `message`，所以凭证 `preAuthentication` 的报错把提示并入 `message`，写成 `获取 access_token 失败：errcode=…，errmsg=…；<提示>`，不另设 `description`，是上述拆分的例外。
 - catch 之后，要么转成上述两类错误，要么在 `continueOnFail` 下输出失败项。需要原样抛出时写成 `throw error instanceof NodeApiError || error instanceof NodeOperationError ? error : new NodeOperationError(...)`。
 - 日志用 `this.logger`。
 
