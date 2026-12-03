@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-wechat",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "n8n community nodes for WeChat Official Account, WeCom (WeChat Work) and WeChat ClawBot · 微信公众号、企业微信与个人微信 ClawBot 的 n8n 社区节点",
   "license": "MIT",
   "homepage": "https://github.com/malonzhao/n8n-nodes-wechat",
