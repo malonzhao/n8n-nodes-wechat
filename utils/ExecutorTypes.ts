@@ -101,8 +101,7 @@ export interface RequestContext extends ErrcodeSource {
 
 /** 请求选项，或每次调用都返回新请求选项的构造函数。 */
 export type RequestOptionsSource =
-	| IHttpRequestOptions
-	| (() => IHttpRequestOptions | Promise<IHttpRequestOptions>);
+	IHttpRequestOptions | (() => IHttpRequestOptions | Promise<IHttpRequestOptions>);
 
 /** 资源或操作选中 Custom API Call 时构造报错的函数，从资源入口调用时 operation 为 undefined。 */
 export type CustomApiCallError = (

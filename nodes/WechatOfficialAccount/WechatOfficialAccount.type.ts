@@ -83,11 +83,7 @@ type NodeMap = {
 		| 'tryMatchMenu';
 
 	publish:
-		| 'getPublish'
-		| 'getPublishArticle'
-		| 'batchGetPublish'
-		| 'draftPublish'
-		| 'deletePublish';
+		'getPublish' | 'getPublishArticle' | 'batchGetPublish' | 'draftPublish' | 'deletePublish';
 
 	response:
 		| 'respondText'
