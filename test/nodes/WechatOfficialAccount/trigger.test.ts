@@ -1,7 +1,7 @@
 import { IDataObject, NodeOperationError } from 'n8n-workflow';
 import { WechatOfficialAccountTrigger } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node';
 import { createFakeWebhookContext, FakeWebhookOptions } from '../../helpers/fakeWebhookFunctions';
-import { AES_KEY, officialSign, wecomEncrypt, wecomSign } from '../../helpers/wecomCrypto';
+import { AES_KEY, officialSign, weComEncrypt, weComSign } from '../../helpers/weComCrypto';
 import type { IHookFunctions } from 'n8n-workflow';
 import { validateOfficialAccountConfig } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node';
 import * as CallbackParser from '../../../utils/CallbackParser';
@@ -48,12 +48,12 @@ const signedQuery = (extra: IDataObject = {}) => ({
 
 /** 构造安全模式的 POST 请求参数。 */
 const cipherRequest = (extra: { query?: IDataObject; msgSignature?: string } = {}) => {
-	const encrypt = wecomEncrypt(TEXT_XML, APP_ID);
+	const encrypt = weComEncrypt(TEXT_XML, APP_ID);
 	return {
 		method: 'POST' as const,
 		query: signedQuery({
 			encrypt_type: 'aes',
-			msg_signature: extra.msgSignature ?? wecomSign(TOKEN, TIMESTAMP, NONCE, encrypt),
+			msg_signature: extra.msgSignature ?? weComSign(TOKEN, TIMESTAMP, NONCE, encrypt),
 			...extra.query,
 		}),
 		body: { xml: { tousername: 'gh_abc', encrypt } },
@@ -232,14 +232,14 @@ const cipherV2Request = (
 		encryptType?: string;
 	} = {},
 ) => {
-	const encrypt = extra.encrypt ?? wecomEncrypt(extra.message ?? TEXT_XML, extra.appId ?? APP_ID);
+	const encrypt = extra.encrypt ?? weComEncrypt(extra.message ?? TEXT_XML, extra.appId ?? APP_ID);
 	return {
 		method: 'POST' as const,
 		query: {
 			timestamp: TIMESTAMP,
 			nonce: NONCE,
 			encrypt_type: 'aes',
-			msg_signature: extra.msgSignature ?? wecomSign(TOKEN, TIMESTAMP, NONCE, encrypt),
+			msg_signature: extra.msgSignature ?? weComSign(TOKEN, TIMESTAMP, NONCE, encrypt),
 			...extra.query,
 		},
 		...encryptedBody(encrypt, extra.plainFields, extra.plainParsed),
@@ -518,7 +518,7 @@ describe('Wechat OfficialAccount Trigger v2 加密模式', () => {
 
 	it('msg_signature 不是对 Encrypt 计算得到的签名时返回 403', async () => {
 		const fake = runV2(
-			cipherV2Request({ msgSignature: wecomSign(TOKEN, TIMESTAMP, NONCE, 'other') }),
+			cipherV2Request({ msgSignature: weComSign(TOKEN, TIMESTAMP, NONCE, 'other') }),
 		);
 		await expectRejected(fake, '消息签名 msg_signature 错误，请确认节点的「令牌(Token)」');
 	});

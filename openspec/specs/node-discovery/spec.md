@@ -12,7 +12,7 @@
 | 节点 | 别名 |
 |---|---|
 | Wechat OfficialAccount、Wechat OfficialAccount Trigger | 微信、公众号、weixin |
-| Wechat Work、Wechat Work Trigger | 微信、企业微信、wecom、weixin |
+| WeCom、WeCom Trigger | 微信、企业微信、wecom、weixin、wechat |
 | Wechat ClawBot、Wechat ClawBot Trigger | 微信、weixin |
 
 #### Scenario: 搜索公众号
@@ -21,15 +21,19 @@
 
 #### Scenario: 搜索企业微信
 - **WHEN** 用户在节点面板中输入「企业微信」或「wecom」
-- **THEN** 搜索结果包含 Wechat Work 与 Wechat Work Trigger
+- **THEN** 搜索结果包含 WeCom 与 WeCom Trigger
 
 #### Scenario: 搜索微信
 - **WHEN** 用户在节点面板中输入「微信」
 - **THEN** 搜索结果包含本包的全部六个节点
 
 #### Scenario: 按显示名搜索
-- **WHEN** 用户在节点面板中输入「Wechat Work」
-- **THEN** 搜索结果仍包含 Wechat Work 与 Wechat Work Trigger，与此前一致
+- **WHEN** 用户在节点面板中输入「WeCom」
+- **THEN** 搜索结果包含 WeCom 与 WeCom Trigger
+
+#### Scenario: 搜索 wechat
+- **WHEN** 用户在节点面板中输入「wechat」
+- **THEN** 搜索结果包含本包的全部六个节点，其中企业微信的两个节点显示为 WeCom 与 WeCom Trigger
 
 ### Requirement: 节点分类
 本包的全部节点 SHALL 归入 n8n 的 Communication 分类。
@@ -46,7 +50,7 @@
 - **THEN** 浏览器打开本包的公众号文档
 
 #### Scenario: 打开 Trigger 的文档
-- **WHEN** 用户在 Wechat Work Trigger 的设置面板中点击文档链接
+- **WHEN** 用户在 WeCom Trigger 的设置面板中点击文档链接
 - **THEN** 浏览器打开本包的企业微信文档
 
 ### Requirement: 安装后元数据仍然有效

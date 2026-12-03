@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import WechatCrypto from '../../utils/WechatCrypto';
-import { AES_KEY, wecomEncrypt, wecomSign } from '../helpers/wecomCrypto';
+import { AES_KEY, weComEncrypt, weComSign } from '../helpers/weComCrypto';
 
 /** 改动前 decrypt 的实现副本，用于比对返回值。 */
 const legacyDecrypt = (text: string, encodingAESKey: string) => {
@@ -18,7 +18,7 @@ const legacyDecrypt = (text: string, encodingAESKey: string) => {
 describe('回调加解密：解密消息（WechatCrypto.decryptMessage）', () => {
 	it('解密独立拼装的密文并提取 receiveId', () => {
 		const xml = '<xml><Content><![CDATA[你好，企业微信]]></Content></xml>';
-		const encrypted = wecomEncrypt(xml, 'ww123');
+		const encrypted = weComEncrypt(xml, 'ww123');
 		expect(WechatCrypto.decryptMessage(encrypted, AES_KEY)).toEqual({
 			message: xml,
 			receiveId: 'ww123',
@@ -26,7 +26,7 @@ describe('回调加解密：解密消息（WechatCrypto.decryptMessage）', () =
 	});
 
 	it('receiveId 为空时返回空字符串', () => {
-		const encrypted = wecomEncrypt('plain', '');
+		const encrypted = weComEncrypt('plain', '');
 		expect(WechatCrypto.decryptMessage(encrypted, AES_KEY)).toEqual({
 			message: 'plain',
 			receiveId: '',
@@ -39,12 +39,12 @@ describe('回调加解密：解密消息（WechatCrypto.decryptMessage）', () =
 		['空字符串', '', /应为 43 个字符，实际为 0 个字符/],
 		['含非法字符', `${AES_KEY.slice(0, 42)}-`, /只能包含字母、数字、\+ 与 \//],
 	])('aesKey %s 时报错说明密钥无效', (_, aesKey, message) => {
-		expect(() => WechatCrypto.decryptMessage(wecomEncrypt('x', 'ww1'), aesKey)).toThrow(message);
+		expect(() => WechatCrypto.decryptMessage(weComEncrypt('x', 'ww1'), aesKey)).toThrow(message);
 	});
 
 	it('密钥不匹配时报错，不返回乱码', () => {
 		const other = Buffer.alloc(32, 9).toString('base64').replace(/=$/, '');
-		expect(() => WechatCrypto.decryptMessage(wecomEncrypt('x', 'ww1'), other)).toThrow();
+		expect(() => WechatCrypto.decryptMessage(weComEncrypt('x', 'ww1'), other)).toThrow();
 	});
 });
 
@@ -55,14 +55,14 @@ describe('WechatCrypto.decrypt 向后兼容', () => {
 		['恰好 32 字节边界', 'x'.repeat(32 - 16 - 4 - 6), 'wxabcd'],
 		['长文本', 'y'.repeat(5000), 'wxlong'],
 	])('%s：返回值与改动前一致且只返回 message', (_, message, appId) => {
-		const encrypted = wecomEncrypt(message, appId);
+		const encrypted = weComEncrypt(message, appId);
 		const result = WechatCrypto.decrypt(encrypted, AES_KEY);
 		expect(result).toBe(legacyDecrypt(encrypted, AES_KEY));
 		expect(result).toBe(message);
 	});
 
 	it('密钥带首尾空格时仍按原有宽松规则解密，decryptMessage 则拒绝', () => {
-		const encrypted = wecomEncrypt('<xml>ok</xml>', 'wxappid');
+		const encrypted = weComEncrypt('<xml>ok</xml>', 'wxappid');
 		const padded = ` ${AES_KEY} `;
 		expect(WechatCrypto.decrypt(encrypted, padded)).toBe(legacyDecrypt(encrypted, padded));
 		expect(WechatCrypto.decrypt(encrypted, padded)).toBe('<xml>ok</xml>');
@@ -80,14 +80,14 @@ describe('WechatCrypto.decrypt 向后兼容', () => {
 
 describe('回调加解密：校验签名（WechatCrypto.checkSignature）', () => {
 	const args = ['QDG6eK', '1409659813', '1372623149', 'ENCRYPTED'] as const;
-	const valid = wecomSign(...args);
+	const valid = weComSign(...args);
 
 	it('签名正确时返回 true', () => {
 		expect(WechatCrypto.checkSignature(valid, ...args)).toBe(true);
 	});
 
 	it('不带 encrypt 时按公众号的三参数签名校验', () => {
-		const plain = wecomSign('QDG6eK', '1409659813', '1372623149', '');
+		const plain = weComSign('QDG6eK', '1409659813', '1372623149', '');
 		expect(WechatCrypto.checkSignature(plain, 'QDG6eK', '1409659813', '1372623149')).toBe(true);
 	});
 

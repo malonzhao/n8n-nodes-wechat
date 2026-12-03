@@ -37,8 +37,8 @@ export const createFakeWebhookContext = (options: FakeWebhookOptions = {}) => {
 	response.end.mockReturnValue(response);
 	const node = {
 		id: 'trigger-id',
-		name: 'Wechat Work Trigger',
-		type: 'n8n-nodes-wechat.wechatWorkTrigger',
+		name: 'WeCom Trigger',
+		type: 'n8n-nodes-wechat.weComTrigger',
 		typeVersion,
 		position: [0, 0] as [number, number],
 		parameters,

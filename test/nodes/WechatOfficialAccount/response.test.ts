@@ -9,7 +9,7 @@ import * as respondVideo from '../../../nodes/WechatOfficialAccount/actions/resp
 import * as respondVoice from '../../../nodes/WechatOfficialAccount/actions/response/respondVoice.operation';
 import { buildReplyXml } from '../../../utils/PassiveReply';
 import { createFakeContext } from '../../helpers/fakeExecuteFunctions';
-import { AES_KEY, wecomDecrypt, wecomSign } from '../../helpers/wecomCrypto';
+import { AES_KEY, weComDecrypt, weComSign } from '../../helpers/weComCrypto';
 
 const TOKEN = 'tk123';
 const APP_ID = 'wx1';
@@ -114,8 +114,8 @@ const decryptResponse = (sendResponse: jest.Mock) => {
 	const encrypt = outer.Encrypt._cdata;
 	const timestamp = String(outer.TimeStamp._text);
 	const nonce = String(outer.Nonce._cdata);
-	expect(outer.MsgSignature._cdata).toBe(wecomSign(TOKEN, timestamp, nonce, encrypt));
-	return wecomDecrypt(encrypt);
+	expect(outer.MsgSignature._cdata).toBe(weComSign(TOKEN, timestamp, nonce, encrypt));
+	return weComDecrypt(encrypt);
 };
 
 describe('公众号被动回复：build', () => {
