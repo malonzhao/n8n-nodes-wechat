@@ -338,8 +338,7 @@ export const downloadCdnMedia = async (
 
 /** 一次上传尝试的结果：成功时带下载参数，失败时带原因、状态码与是否可以重试。 */
 type UploadAttempt =
-	| { ok: true; param: string }
-	| { ok: false; reason: string; status?: number; retryable: boolean };
+	{ ok: true; param: string } | { ok: false; reason: string; status?: number; retryable: boolean };
 
 /** 发起一次限时的上传尝试，以结果返回成功或失败原因，不抛出错误。 */
 const attemptUpload = async (

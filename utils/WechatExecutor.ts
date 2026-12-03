@@ -330,8 +330,7 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 					throw customApiCallError(ctx, resourceName, operationName, i);
 				}
 				const resource = resources[resourceName] as
-					| (Resource & Record<string, unknown>)
-					| undefined;
+					(Resource & Record<string, unknown>) | undefined;
 				const operation = resource?.[operationName] as Operation | undefined;
 				if (!resource || !operation) {
 					throw new NodeOperationError(

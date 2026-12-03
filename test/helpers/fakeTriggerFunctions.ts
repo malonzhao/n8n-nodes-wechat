@@ -10,9 +10,7 @@ import { createObservableObject } from './fakeObservableObject';
 
 /** 一次编排好的 HTTP 响应：返回响应体、抛错、挂起直到中止或超时，可选延迟。 */
 export type ScriptedResponse =
-	| { body: unknown; delayMs?: number }
-	| { error: Error; delayMs?: number }
-	| { hang: true };
+	{ body: unknown; delayMs?: number } | { error: Error; delayMs?: number } | { hang: true };
 
 /** 工作流静态数据，按 node 与 global 分开，跨 Trigger 实例共享即可模拟重新创建；root 为带修改标记的根对象。 */
 export interface FakeStaticData {
