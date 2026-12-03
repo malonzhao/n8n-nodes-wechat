@@ -273,7 +273,7 @@ export class WechatOfficialAccountTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Wechat OfficialAccount Trigger',
 		name: 'wechatOfficialAccountTrigger',
-		icon: 'file:WechatOfficialAccount.svg',
+		icon: { light: 'file:WechatOfficialAccount.svg', dark: 'file:WechatOfficialAccount.svg' },
 		group: ['trigger'],
 		version: [1, 2],
 		subtitle:

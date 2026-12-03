@@ -15,7 +15,7 @@ import {
 export class WechatOfficialAccountApi implements ICredentialType {
 	displayName = 'Wechat OfficialAccount API';
 	name = 'wechatOfficialAccountApi';
-	icon: Icon = 'file:WechatOfficialAccount.svg';
+	icon: Icon = { light: 'file:WechatOfficialAccount.svg', dark: 'file:WechatOfficialAccount.svg' };
 	documentationUrl = 'https://developers.weixin.qq.com/doc/service/guide/';
 	properties: INodeProperties[] = [
 		{

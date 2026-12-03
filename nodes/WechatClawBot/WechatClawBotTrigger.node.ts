@@ -515,7 +515,7 @@ export class WechatClawBotTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Wechat ClawBot Trigger',
 		name: 'wechatClawBotTrigger',
-		icon: 'file:WechatClawBot.svg',
+		icon: { light: 'file:WechatClawBot.svg', dark: 'file:WechatClawBot.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: `={{ [].concat($parameter["messageTypes"] || []).map((type) => (${JSON.stringify(MESSAGE_TYPE_NAMES)})[type] || type).join("、") }}`,

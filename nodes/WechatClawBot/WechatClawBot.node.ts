@@ -37,7 +37,7 @@ export class WechatClawBot implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Wechat ClawBot',
 		name: 'wechatClawBot',
-		icon: 'file:WechatClawBot.svg',
+		icon: { light: 'file:WechatClawBot.svg', dark: 'file:WechatClawBot.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: buildSubtitle(nodeProperties),

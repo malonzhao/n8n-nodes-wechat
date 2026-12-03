@@ -32,7 +32,7 @@ const settingOrDefault = (field: string, fallback: string): string =>
 export class WechatClawBotApi implements ICredentialType {
 	displayName = 'Wechat ClawBot API';
 	name = 'wechatClawBotApi';
-	icon: Icon = 'file:WechatClawBot.svg';
+	icon: Icon = { light: 'file:WechatClawBot.svg', dark: 'file:WechatClawBot.svg' };
 	documentationUrl = 'https://github.com/malonzhao/n8n-nodes-wechat/blob/main/docs/clawbot.md';
 	properties: INodeProperties[] = [
 		{
