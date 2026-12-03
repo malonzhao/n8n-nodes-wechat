@@ -196,7 +196,7 @@ const properties: INodeProperties[] = [
 		default: '{}',
 		required: true,
 		displayOptions: { show: { msgtype: ['template_card'] } },
-		hint: '填写 template_card 对象的 JSON，原样发送；card_type 支持 text_notice、news_notice、button_interaction、vote_interaction、multiple_interaction，格式见企业微信「发送应用消息」文档',
+		hint: '填写 template_card 对象的 JSON，原样发送；card_type 的取值（如 text_notice、news_notice、button_interaction）与各字段格式见企业微信「发送应用消息」文档',
 	},
 	{
 		displayName: '选项',
