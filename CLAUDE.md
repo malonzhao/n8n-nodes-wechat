@@ -13,9 +13,12 @@
 
 ## 验收
 
-- 开发需要 Node.js 24 及以上，这是开发工具链 `@n8n/node-cli` 与 `npm run dev` 启动的 n8n 的要求。
+- 开发需要 Node.js 24 及以上，这是开发工具链 `@n8n/node-cli` 与本地 n8n 的要求。
 - 交付前必须通过：`npm run lint`（0 个错误，只允许 `icon-prefer-themed-variants` 警告）、`npx tsc --noEmit`、`npm test`。
-- 改动 description、webhook 响应、凭证与 token 刷新、二进制上传下载时，还要用 `npm run dev` 在本地 n8n（`http://localhost:5678`）实测；改了 description 需要重启。
+- 改动 description、webhook 响应、凭证与 token 刷新、二进制上传下载时，还要在本地 n8n（`http://localhost:5678`）实测：
+  - 本地 n8n 固定为 2.50.6，数据目录为 `~/.n8n-node-cli`：在该目录下运行 `N8N_USER_FOLDER="$PWD" N8N_DEV_RELOAD=true npx n8n@2.50.6` 启动，n8n 会读取该目录的 `.env`。
+  - 再在项目目录运行 `npm run dev`：它把本项目链接进上述数据目录，编译通过后通知 n8n 热重载节点；改了 description 不用重启 n8n，刷新编辑器页面即可。
+  - 不直接运行不带 `--external-n8n` 的 `n8n-node dev`，也不升级上述 n8n：前者会在 Docker 中新建一个没有账号与回归工作流的实例，后者会迁移数据目录且无法回退。在新版本 n8n 上验证兼容性时另起独立实例。
 - 改动 `dependencies`/`peerDependencies` 或新增第三方运行时 import 时，`npm run build` 后还要通过 `node scripts/verify-install.js`。
 - `npm run format` 只覆盖 `nodes`、`credentials`，其他文件用 `npx prettier --write`。
 
