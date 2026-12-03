@@ -33,7 +33,7 @@ describe('Wechat ClawBot API 凭证', () => {
 	it('名称、显示名与图标符合约定', () => {
 		expect(cred.name).toBe('wechatClawBotApi');
 		expect(cred.displayName).toBe('Wechat ClawBot API');
-		expect(cred.icon).toBe('file:WechatClawBot.svg');
+		expect(cred.icon).toEqual({ light: 'file:WechatClawBot.svg', dark: 'file:WechatClawBot.svg' });
 		expect(cred.documentationUrl).toContain('docs/clawbot.md');
 	});
 

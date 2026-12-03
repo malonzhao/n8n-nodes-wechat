@@ -56,7 +56,7 @@ export class WeComTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'WeCom Trigger',
 		name: 'weComTrigger',
-		icon: 'file:WeCom.svg',
+		icon: { light: 'file:WeCom.svg', dark: 'file:WeCom.svg' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["responseMode"] === "passive" ? "被动回复" : "立即返回"}}',

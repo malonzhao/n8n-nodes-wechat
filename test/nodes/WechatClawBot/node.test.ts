@@ -33,7 +33,10 @@ describe('Wechat ClawBot 节点描述', () => {
 	it('节点名称、显示名、图标与默认名称符合约定', () => {
 		expect(description.name).toBe('wechatClawBot');
 		expect(description.displayName).toBe('Wechat ClawBot');
-		expect(description.icon).toBe('file:WechatClawBot.svg');
+		expect(description.icon).toEqual({
+			light: 'file:WechatClawBot.svg',
+			dark: 'file:WechatClawBot.svg',
+		});
 		expect(description.defaults.name).toBe('Wechat ClawBot');
 		expect(description.version).toBe(1);
 		expect(description.usableAsTool).toBe(true);

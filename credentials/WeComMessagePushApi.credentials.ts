@@ -20,7 +20,7 @@ export const normalizeMessagePushKey = (value: unknown): string => {
 export class WeComMessagePushApi implements ICredentialType {
 	displayName = 'WeCom Message Push API';
 	name = 'weComMessagePushApi';
-	icon: Icon = 'file:WeCom.svg';
+	icon: Icon = { light: 'file:WeCom.svg', dark: 'file:WeCom.svg' };
 	documentationUrl = 'https://developer.work.weixin.qq.com/document/path/99110';
 	properties: INodeProperties[] = [
 		// eslint-disable-next-line @n8n/community-nodes/credential-unnecessary-password

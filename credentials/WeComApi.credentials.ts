@@ -12,7 +12,7 @@ import { TOKEN_ERRCODE_HINTS, TRUSTED_IP_HINT } from '../nodes/WeCom/GenericFunc
 export class WeComApi implements ICredentialType {
 	displayName = 'WeCom API';
 	name = 'weComApi';
-	icon: Icon = 'file:WeCom.svg';
+	icon: Icon = { light: 'file:WeCom.svg', dark: 'file:WeCom.svg' };
 	documentationUrl = 'https://developer.work.weixin.qq.com/document/path/91039';
 	properties: INodeProperties[] = [
 		{

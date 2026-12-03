@@ -41,7 +41,7 @@ export class WeCom implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'WeCom',
 		name: 'weCom',
-		icon: 'file:WeCom.svg',
+		icon: { light: 'file:WeCom.svg', dark: 'file:WeCom.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: buildSubtitle(nodeProperties),

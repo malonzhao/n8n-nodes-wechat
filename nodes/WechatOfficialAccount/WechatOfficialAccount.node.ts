@@ -66,7 +66,7 @@ export class WechatOfficialAccount implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Wechat OfficialAccount',
 		name: 'wechatOfficialAccount',
-		icon: 'file:WechatOfficialAccount.svg',
+		icon: { light: 'file:WechatOfficialAccount.svg', dark: 'file:WechatOfficialAccount.svg' },
 		group: ['transform'],
 		version: [1, 2],
 		subtitle: buildSubtitle(nodeProperties),

@@ -145,7 +145,7 @@ describe('ClawBot Trigger：描述', () => {
 			group: ['trigger'],
 			version: 1,
 			inputs: [],
-			icon: 'file:WechatClawBot.svg',
+			icon: { light: 'file:WechatClawBot.svg', dark: 'file:WechatClawBot.svg' },
 			credentials: [{ name: 'wechatClawBotApi', required: true }],
 		});
 		const [notice, messageTypes] = description.properties;
