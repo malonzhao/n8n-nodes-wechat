@@ -6,7 +6,7 @@
 [![GitHub license](https://img.shields.io/github/license/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/blob/main/LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/malonzhao/n8n-nodes-wechat)](https://github.com/malonzhao/n8n-nodes-wechat/stargazers)
 
-> n8n community nodes for WeChat Official Account, WeCom (WeChat Work) and WeChat ClawBot. The node UI and documentation are in Chinese.
+> n8n community nodes for WeChat Official Account, WeCom and WeChat ClawBot. The node UI and documentation are in Chinese.
 
 在 [n8n](https://n8n.io/) 工作流中接入微信公众号（订阅号、服务号）、企业微信和个人微信的 ClawBot：调用服务端接口，接收平台推送的消息与事件，并回复消息。
 
@@ -20,8 +20,8 @@ n8n 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工�
 | ------------------------------ | ------------------------------------------------------------------------------------- |
 | Wechat OfficialAccount         | 调用公众号服务端接口，或被动回复用户消息                                              |
 | Wechat OfficialAccount Trigger | 接收公众号推送的消息与事件，支持明文、兼容、安全三种模式                              |
-| Wechat Work                    | 调用企业微信服务端接口，向群聊推送消息，或被动回复成员消息                            |
-| Wechat Work Trigger            | 接收企业微信自建应用的消息与事件回调                                                  |
+| WeCom                          | 调用企业微信服务端接口，向群聊推送消息，或被动回复成员消息                            |
+| WeCom Trigger                  | 接收企业微信自建应用的消息与事件回调                                                  |
 | Wechat ClawBot                 | 扫码绑定个人微信，以 ClawBot 身份给绑定者本人发消息                                   |
 | Wechat ClawBot Trigger         | 以长轮询接收绑定者在微信里发给 ClawBot 的私聊消息，可下载其中的图片、语音、文件与视频 |
 
@@ -40,7 +40,7 @@ n8n 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工�
 | 发布管理 | 发布草稿，查询发布状态与已发布文章，删除已发布文章           |
 | 通用接口 | 调用节点尚未覆盖的公众号服务端接口                           |
 
-### Wechat Work
+### WeCom
 
 | 资源                   | 能力                                                                                                 |
 | ---------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -60,7 +60,7 @@ n8n 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工�
 
 部分列表操作提供「返回全部」，开启后自动翻页。本包不支持企业微信的智能机器人；ClawBot 不支持群聊和他人绑定。
 
-各操作的参数、输出与限制见[公众号文档](docs/official-account.md)、[企业微信文档](docs/wechat-work.md)和 [ClawBot 文档](docs/clawbot.md)。
+各操作的参数、输出与限制见[公众号文档](docs/official-account.md)、[企业微信文档](docs/wecom.md)和 [ClawBot 文档](docs/clawbot.md)。
 
 ## 安装
 
@@ -68,20 +68,20 @@ n8n 是一个[公平代码许可](https://docs.n8n.io/reference/license/)的工�
 
 ## 凭证
 
-Wechat OfficialAccount API 与 Wechat Work API 凭证会自动获取、缓存并刷新 access_token。
+Wechat OfficialAccount API 与 WeCom API 凭证会自动获取、缓存并刷新 access_token。
 
 **Wechat OfficialAccount API**：用于两个公众号节点。
 
 - 填写开发者ID(appid) 与开发者密码(secret)，即公众号的 AppID 与 AppSecret。
 - 需要把 n8n 服务器的出口 IP 加入公众号的 IP 白名单，否则接口返回 errcode 40164。
 
-**Wechat Work API**：用于 Wechat Work 节点的应用消息、素材管理、客户联系与通用接口，Wechat Work Trigger 可选。
+**WeCom API**：用于 WeCom 节点的应用消息、素材管理、客户联系与通用接口，WeCom Trigger 可选。
 
 - 填写企业ID(corpid)、应用Secret(corpsecret) 与应用ID(agentid)；应用ID(agentid) 只在发送应用消息时必填。
 - 需要在自建应用的「企业可信IP」中加入 n8n 服务器的出口 IP，否则接口返回 errcode 60020。
 - 调用客户联系接口还需要「客户联系」的 Secret，或把自建应用设为可调用接口的应用，否则接口返回 errcode 48002。
 
-**Wechat Work Message Push API**：只用于「消息推送（原群机器人）」。
+**WeCom Message Push API**：只用于「消息推送（原群机器人）」。
 
 - 在消息推送Key(key) 中填写内部群聊「消息推送」Webhook 地址中的 key，也可以直接粘贴完整地址。
 
@@ -90,7 +90,7 @@ Wechat OfficialAccount API 与 Wechat Work API 凭证会自动获取、缓存并
 - 填写 Bot令牌(bot_token)、接口地址(baseurl) 与扫码用户ID(ilink_user_id)，三者都来自「登录」资源中「查询扫码状态」的输出；插件版本(channel_version) 与 Bot标识(bot_agent) 一般留空。
 - 同一个微信号同一时间只能绑定一个 ClawBot 宿主：重新扫码后，之前的令牌（包括 OpenClaw 的绑定）立即失效。
 
-获取步骤与排查方法见[公众号凭证](docs/official-account.md#凭证)、[企业微信凭证](docs/wechat-work.md#凭证)和 [ClawBot 凭证](docs/clawbot.md#凭证)。
+获取步骤与排查方法见[公众号凭证](docs/official-account.md#凭证)、[企业微信凭证](docs/wecom.md#凭证)和 [ClawBot 凭证](docs/clawbot.md#凭证)。
 
 ## 使用要点
 
@@ -110,7 +110,7 @@ Wechat ClawBot 的「消息」资源中，接收方与上下文令牌都可以�
 
 ### 立即返回与被动回复
 
-Wechat Work Trigger 与 v2 的 Wechat OfficialAccount Trigger 都提供「响应方式」：
+WeCom Trigger 与 v2 的 Wechat OfficialAccount Trigger 都提供「响应方式」：
 
 - **立即返回**（默认）：Trigger 立刻应答平台，再执行工作流。适合耗时较长的流程，需要回消息时用客服消息或应用消息主动发送。
 - **被动回复**：由工作流中的「被动回复」操作生成应答。平台 5 秒内收不到响应会重试并重复触发工作流，所以工作流须在 5 秒内执行到「被动回复」，并且每个分支都要以它结束。
@@ -121,11 +121,11 @@ Wechat Work Trigger 与 v2 的 Wechat OfficialAccount Trigger 都提供「响应
 
 资源选择「通用接口」、操作选择「调用接口」，填写接口路径即可，节点会自动附加 access_token。
 
-不要在 HTTP Request 节点中使用 Wechat OfficialAccount API 或 Wechat Work API 凭证：access_token 失效时微信返回的是 HTTP 200 加 errcode，HTTP Request 不会刷新凭证，请求会持续失败。
+不要在 HTTP Request 节点中使用 Wechat OfficialAccount API 或 WeCom API 凭证：access_token 失效时微信返回的是 HTTP 200 加 errcode，HTTP Request 不会刷新凭证，请求会持续失败。
 
 ## 相关资源
 
-- [公众号文档](docs/official-account.md)、[企业微信文档](docs/wechat-work.md)、[ClawBot 文档](docs/clawbot.md)
+- [公众号文档](docs/official-account.md)、[企业微信文档](docs/wecom.md)、[ClawBot 文档](docs/clawbot.md)
 - [微信开放文档](https://developers.weixin.qq.com/doc/)
 - [企业微信开发者中心](https://developer.work.weixin.qq.com/document/path/90664)
 - [n8n 社区节点文档](https://docs.n8n.io/integrations/community-nodes/installation/)

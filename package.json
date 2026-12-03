@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-wechat",
   "version": "1.8.1",
-  "description": "n8n community nodes for WeChat Official Account, WeCom (WeChat Work) and WeChat ClawBot · 微信公众号、企业微信与个人微信 ClawBot 的 n8n 社区节点",
+  "description": "n8n community nodes for WeChat Official Account, WeCom and WeChat ClawBot · 微信公众号、企业微信与个人微信 ClawBot 的 n8n 社区节点",
   "license": "MIT",
   "homepage": "https://github.com/malonzhao/n8n-nodes-wechat",
   "keywords": [
@@ -13,7 +13,6 @@
     "official-account",
     "wechat-official-account",
     "wecom",
-    "wechat-work",
     "clawbot",
     "微信",
     "公众号",
@@ -49,15 +48,15 @@
     "strict": false,
     "credentials": [
       "dist/credentials/WechatOfficialAccountApi.credentials.js",
-      "dist/credentials/WechatWorkApi.credentials.js",
-      "dist/credentials/WechatWorkMessagePushApi.credentials.js",
+      "dist/credentials/WeComApi.credentials.js",
+      "dist/credentials/WeComMessagePushApi.credentials.js",
       "dist/credentials/WechatClawBotApi.credentials.js"
     ],
     "nodes": [
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccount.node.js",
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node.js",
-      "dist/nodes/WechatWork/WechatWork.node.js",
-      "dist/nodes/WechatWork/WechatWorkTrigger.node.js",
+      "dist/nodes/WeCom/WeCom.node.js",
+      "dist/nodes/WeCom/WeComTrigger.node.js",
       "dist/nodes/WechatClawBot/WechatClawBot.node.js",
       "dist/nodes/WechatClawBot/WechatClawBotTrigger.node.js"
     ]

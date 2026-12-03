@@ -12,7 +12,7 @@ const DOCS_URL_PREFIX = `${packageJson.homepage}/blob/main/docs/`;
 /** 各平台目录对应的文档文件与搜索别名，即 node-discovery spec 的别名表。 */
 const PLATFORMS: Record<string, { docFile: string; alias: string[] }> = {
 	WechatOfficialAccount: { docFile: 'official-account.md', alias: ['微信', '公众号', 'weixin'] },
-	WechatWork: { docFile: 'wechat-work.md', alias: ['微信', '企业微信', 'wecom', 'weixin'] },
+	WeCom: { docFile: 'wecom.md', alias: ['微信', '企业微信', 'wecom', 'weixin', 'wechat'] },
 	WechatClawBot: { docFile: 'clawbot.md', alias: ['微信', 'weixin'] },
 };
 

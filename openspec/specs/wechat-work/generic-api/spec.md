@@ -2,7 +2,7 @@
 
 ## Purpose
 
-让工作流以 Wechat Work API 凭证调用 Wechat Work 节点尚未覆盖的任意企业微信服务端接口，并在用户选中 n8n 自动注入的「Custom API Call」时给出明确的引导与报错。
+让工作流以 WeCom API 凭证调用 WeCom 节点尚未覆盖的任意企业微信服务端接口，并在用户选中 n8n 自动注入的「Custom API Call」时给出明确的引导与报错。
 
 ## Requirements
 
