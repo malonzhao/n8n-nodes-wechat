@@ -1,12 +1,17 @@
 import { IDataObject, NodeOperationError, NodeTypeAndVersion } from 'n8n-workflow';
 import { xml2js } from 'xml-js';
 import {
+	assertReplyParties,
+	assertTriggerAesKey,
 	buildReplyXml,
-	cdata,
+	findPassiveTrigger,
 	findUniqueUpstreamTrigger,
+	getReplyBuilder,
 	isNodeOfType,
+	notRespondedResult,
 	resolveTriggerValue,
-	toXmlTree,
+	sendPassiveReply,
+	UpstreamTrigger,
 } from '../../utils/PassiveReply';
 import { createFakeContext } from '../helpers/fakeExecuteFunctions';
 
@@ -122,26 +127,6 @@ describe('被动回复：读取上游 Trigger 的参数值（resolveTriggerValue
 	});
 });
 
-describe('被动回复：拆分 CDATA 片段（cdata）', () => {
-	it('不含 ]]> 时返回单个片段', () => {
-		expect(cdata('a < b')).toEqual({ _cdata: 'a < b' });
-	});
-
-	it('含 ]]> 时拆为多个片段', () => {
-		expect(cdata('x]]>y]]>z')).toEqual({ _cdata: ['x]]', '>y]]', '>z'] });
-	});
-});
-
-describe('被动回复：转换为 xml-js 结构（toXmlTree）', () => {
-	it('字符串包为 CDATA 片段，数值保持原样，对象与数组递归转换', () => {
-		expect(toXmlTree({ A: 'x]]>y', B: 1, C: [{ D: 'd' }] })).toEqual({
-			A: { _cdata: ['x]]', '>y'] },
-			B: 1,
-			C: [{ D: { _cdata: 'd' } }],
-		});
-	});
-});
-
 describe('被动回复：生成回复 XML（buildReplyXml）', () => {
 	it('字符串原样写入 CDATA，数值不包 CDATA', () => {
 		expect(buildReplyXml({ Content: 'a < b & c > d', CreateTime: 1700000000 })).toBe(
@@ -200,5 +185,169 @@ describe('被动回复：生成回复 XML（buildReplyXml）', () => {
 				'<Articles><item><Title><![CDATA[t1]]></Title></item>' +
 				'<item><Title><![CDATA[t2]]></Title></item></Articles></xml>',
 		);
+	});
+});
+
+/** findPassiveTrigger 的显示文案与默认响应方式。 */
+const PASSIVE_OPTIONS = {
+	triggerName: 'Wechat Work Trigger',
+	platformName: '企业微信',
+	defaultResponseMode: () => 'immediate',
+};
+
+/** 构造指定响应方式与版本的上游 Trigger。 */
+const passiveParent = (
+	parameters: NodeTypeAndVersion['parameters'],
+	typeVersion = 1,
+): NodeTypeAndVersion => ({
+	name: '回调',
+	type: `n8n-nodes-wechat.${TYPE}`,
+	typeVersion,
+	disabled: false,
+	parameters,
+});
+
+/** 执行函数并返回抛出的 NodeOperationError。 */
+const catchThrown = (fn: () => unknown) => {
+	try {
+		fn();
+	} catch (error) {
+		return error as NodeOperationError;
+	}
+	throw new Error('未抛出错误');
+};
+
+describe('被动回复：查找响应方式为被动回复的上游 Trigger（findPassiveTrigger）', () => {
+	it('响应方式为被动回复时返回该 Trigger', () => {
+		const trigger = passiveParent({ responseMode: 'passive' });
+		const { ctx } = createFakeContext({ parentNodes: [trigger] });
+		expect(findPassiveTrigger(ctx, TYPE, 0, PASSIVE_OPTIONS)).toBe(trigger);
+	});
+
+	it('响应方式为表达式时按当前 item 求值', () => {
+		const trigger = passiveParent({ responseMode: '={{ $vars.mode }}' });
+		const { ctx, evaluateExpression } = createFakeContext({
+			parentNodes: [trigger],
+			expressionValues: { '{{ $vars.mode }}': 'passive' },
+		});
+		expect(findPassiveTrigger(ctx, TYPE, 3, PASSIVE_OPTIONS)).toBe(trigger);
+		expect(evaluateExpression).toHaveBeenCalledWith('{{ $vars.mode }}', 3);
+	});
+
+	it('响应方式为空时取 defaultResponseMode 按 Trigger 给出的默认值', () => {
+		const defaultResponseMode = jest.fn(({ typeVersion }: UpstreamTrigger) =>
+			typeVersion < 2 ? 'passive' : 'immediate',
+		);
+		const v1 = passiveParent({ token: 't' }, 1);
+		const { ctx } = createFakeContext({ parentNodes: [v1] });
+		expect(findPassiveTrigger(ctx, TYPE, 0, { ...PASSIVE_OPTIONS, defaultResponseMode })).toBe(v1);
+		expect(defaultResponseMode).toHaveBeenCalledWith(v1);
+
+		const v2 = createFakeContext({ parentNodes: [passiveParent({ token: 't' }, 2)] });
+		const error = catchThrown(() =>
+			findPassiveTrigger(v2.ctx, TYPE, 0, { ...PASSIVE_OPTIONS, defaultResponseMode }),
+		);
+		expect(error.message).toBe('请把 回调 的「响应方式」设为「被动回复」');
+	});
+
+	it('响应方式为立即返回时报错，说明中带平台名称与 itemIndex', () => {
+		const { ctx } = createFakeContext({
+			parentNodes: [passiveParent({ responseMode: 'immediate' })],
+		});
+		const error = catchThrown(() => findPassiveTrigger(ctx, TYPE, 2, PASSIVE_OPTIONS));
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('请把 回调 的「响应方式」设为「被动回复」');
+		expect(error.description).toBe(
+			'响应方式为「立即返回」时，Trigger 已经应答了企业微信，无法再发送被动回复',
+		);
+		expect(error.context.itemIndex).toBe(2);
+	});
+
+	it('找不到上游 Trigger 时沿用 findUniqueUpstreamTrigger 的报错', () => {
+		const { ctx } = createFakeContext({ parentNodes: [] });
+		const error = catchThrown(() => findPassiveTrigger(ctx, TYPE, 0, PASSIVE_OPTIONS));
+		expect(error.message).toBe('该操作需要由 Wechat Work Trigger 触发');
+	});
+});
+
+describe('被动回复：非第一个 item 的输出（notRespondedResult）', () => {
+	it('输出未应答标记与原因，每次返回新对象', () => {
+		const first = notRespondedResult();
+		expect(first).toEqual({
+			success: false,
+			responded: false,
+			reason: '被动回复只为第一个 item 应答，本 item 未发送',
+		});
+		expect(notRespondedResult()).not.toBe(first);
+	});
+});
+
+describe('被动回复：按操作取回复构造函数（getReplyBuilder）', () => {
+	it('有对应函数时返回该函数', () => {
+		const { ctx } = createFakeContext();
+		const build = jest.fn();
+		expect(getReplyBuilder(ctx, { respondText: build }, 'respondText', 0)).toBe(build);
+	});
+
+	it('没有对应函数时报错并带 itemIndex', () => {
+		const { ctx } = createFakeContext();
+		const error = catchThrown(() => getReplyBuilder(ctx, {}, 'respondUnknown', 1));
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('不支持的被动回复类型：respondUnknown');
+		expect(error.context.itemIndex).toBe(1);
+	});
+});
+
+describe('被动回复：校验接收方与发送方（assertReplyParties）', () => {
+	it('两者都已填写时不报错', () => {
+		const { ctx } = createFakeContext();
+		expect(() => assertReplyParties(ctx, 'to', 'from', 0)).not.toThrow();
+	});
+
+	it.each([
+		['', 'from'],
+		['to', ''],
+	])('ToUserName=%j、FromUserName=%j 时报错并带 itemIndex', (to, from) => {
+		const { ctx } = createFakeContext();
+		const error = catchThrown(() => assertReplyParties(ctx, to, from, 0));
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('「接收方(ToUserName)」与「发送方(FromUserName)」不能为空');
+		expect(error.context.itemIndex).toBe(0);
+	});
+});
+
+describe('被动回复：校验上游 Trigger 的 EncodingAESKey（assertTriggerAesKey）', () => {
+	const trigger = passiveParent({}) as UpstreamTrigger;
+
+	it('43 个字符的密钥不报错', () => {
+		const { ctx } = createFakeContext();
+		expect(() => assertTriggerAesKey(ctx, trigger, 'a'.repeat(43), 0, '说明')).not.toThrow();
+	});
+
+	it('密钥不合规时报错，信息带 Trigger 名，说明取调用方传入的文案', () => {
+		const { ctx } = createFakeContext();
+		const error = catchThrown(() => assertTriggerAesKey(ctx, trigger, 'short', 1, '请重新填写'));
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message.startsWith('上游 Trigger 回调 的')).toBe(true);
+		expect(error.description).toBe('请重新填写');
+		expect(error.context.itemIndex).toBe(1);
+	});
+});
+
+describe('被动回复：应答回调（sendPassiveReply）', () => {
+	it('以 XML 应答并输出带成功标记的回复内容', () => {
+		const { ctx, sendResponse } = createFakeContext();
+		const reply: IDataObject = { ToUserName: 'to', MsgType: 'text' };
+		expect(sendPassiveReply(ctx, reply, '<xml/>')).toEqual({
+			ToUserName: 'to',
+			MsgType: 'text',
+			success: true,
+			responded: true,
+		});
+		expect(sendResponse).toHaveBeenCalledWith({
+			headers: { 'Content-Type': 'application/xml' },
+			statusCode: 200,
+			body: '<xml/>',
+		});
 	});
 });

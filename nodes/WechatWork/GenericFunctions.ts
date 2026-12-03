@@ -1,34 +1,18 @@
-import {
-	IExecuteFunctions,
-	IHttpRequestOptions,
-	INodeExecutionData,
-	NodeOperationError,
-} from 'n8n-workflow';
+import { IExecuteFunctions, INodeExecutionData, NodeOperationError } from 'n8n-workflow';
 import {
 	createWechatExecutor,
 	CustomApiCallError,
 	ErrcodeHints,
 	ErrcodeSource,
-	Pagination,
 	RequestContext,
 	RequestOptionsSource,
 } from '../../utils/WechatExecutor';
 
 export {
-	BINARY_PROPERTY_SUFFIX,
-	buildRoutingRequest,
-	createHttpClient,
 	CUSTOM_API_CALL_KEY,
 	isPlainObject,
 	parseDispositionFileName,
 	pruneEmpty,
-	toUploadSource,
-} from '../../utils/WechatExecutor';
-export type {
-	ErrcodeHint,
-	ErrcodeSource,
-	RequestContext,
-	RequestOptionsSource,
 } from '../../utils/WechatExecutor';
 
 /** 企业微信服务端接口的基础地址。 */
@@ -188,21 +172,9 @@ const wechatWork = createWechatExecutor({
 /** 接口响应无法解析为 JSON 时的错误信息。 */
 export const NON_JSON_RESPONSE_MESSAGE = wechatWork.nonJsonResponseMessage;
 
-/** 返回资源对应的凭证类型。 */
-export const getCredentialType = (resource: string): string | undefined =>
-	wechatWork.getCredentialType(resource);
-
 /** 返回 errcode 在指定来源下适用的提示，来源不匹配时返回 undefined。 */
 export const getErrcodeHint = (errcode: number, source: ErrcodeSource = {}): string | undefined =>
 	wechatWork.getErrcodeHint(errcode, source);
-
-/** errcode 存在且不为 0 时抛出 NodeApiError，按来源附上适用的提示。 */
-export const assertErrcode = (
-	ctx: IExecuteFunctions,
-	data: unknown,
-	itemIndex?: number,
-	source: ErrcodeSource = {},
-) => wechatWork.assertErrcode(ctx, data, itemIndex, source);
 
 /** 以指定凭证调用企业微信接口，返回输出 item，errcode 不为 0 时抛错；传入函数时每次发送前重新构造请求选项。 */
 export const wechatWorkRequest = async (
@@ -211,15 +183,6 @@ export const wechatWorkRequest = async (
 	{ credentialType = API_CREDENTIAL, itemIndex, resource }: RequestContext = {},
 ): Promise<INodeExecutionData> =>
 	wechatWork.request(ctx, source, { credentialType, itemIndex, resource });
-
-/** 按 next_cursor 自动翻页直到游标为空，把每页记录逐条转为输出 item，游标重复时报错。 */
-export const requestAllPages = async (
-	ctx: IExecuteFunctions,
-	options: IHttpRequestOptions,
-	pagination: Pagination,
-	{ credentialType = API_CREDENTIAL, itemIndex, resource }: RequestContext & { itemIndex: number },
-): Promise<INodeExecutionData[]> =>
-	wechatWork.requestAllPages(ctx, options, pagination, { credentialType, itemIndex, resource });
 
 /** 企业微信节点的通用执行器，逐项执行并按 errcode 判定成败。 */
 export const executeWechatWork = async (

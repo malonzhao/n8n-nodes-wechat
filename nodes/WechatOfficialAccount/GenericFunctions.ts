@@ -8,14 +8,21 @@ import {
 import HttpRequest from '../../utils/HttpRequest';
 import { buildUploadOptions, getNodeParameters } from '../../utils/Helpers';
 import {
+	buildRoutingRequest,
 	createWechatExecutor,
 	CustomApiCallError,
 	ErrcodeHints,
 	ErrcodeSource,
+	isPlainObject,
 	RequestContext,
 	RequestOptionsSource,
 } from '../../utils/WechatExecutor';
-import { IWechatOfficialAccount, Operation, Resource } from './WechatOfficialAccount.type';
+import {
+	IWechatOfficialAccount,
+	Operation,
+	RequestBuilder,
+	Resource,
+} from './WechatOfficialAccount.type';
 
 /** 微信公众号服务端接口的基础地址。 */
 export const BASE_URL = 'https://api.weixin.qq.com';
@@ -212,6 +219,20 @@ export const toIntegerFields = (
 	}
 	return result;
 };
+
+/** 返回按 routing 取参后用 toIntegerFields 转换请求体数值字段的 RequestBuilder，指定 bodyKey 时只转换请求体中该对象字段内的字段。 */
+export const integerFieldsRequest =
+	(operation: Operation, labels: Record<string, string>, bodyKey?: string): RequestBuilder =>
+	(ctx, itemIndex) => {
+		const options = buildRoutingRequest(ctx, operation, itemIndex);
+		const body = options.body as IDataObject;
+		if (bodyKey === undefined) {
+			return { ...options, body: toIntegerFields(ctx, body, labels, itemIndex) };
+		}
+		if (!isPlainObject(body[bodyKey])) return options;
+		const nested = toIntegerFields(ctx, body[bodyKey] as IDataObject, labels, itemIndex);
+		return { ...options, body: { ...body, [bodyKey]: nested } };
+	};
 
 /** 创建 v1 执行路径使用的请求客户端，token 剩余不足 5 分钟时先刷新。 */
 export const createHttpClient = async (ctx: IExecuteFunctions, credentialType: string = '') => {

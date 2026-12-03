@@ -1,6 +1,5 @@
 import {
 	IDataObject,
-	IHookFunctions,
 	INodeType,
 	INodeTypeDescription,
 	IWebhookFunctions,
@@ -11,52 +10,37 @@ import {
 import WechatCrypto from '../../utils/WechatCrypto';
 import { xml2obj } from '../../utils/Helpers';
 import { parseCallbackXml } from '../../utils/CallbackParser';
+import {
+	completeCallback,
+	createCallbackWebhookMethods,
+	decryptCallback,
+	readQueryStrings,
+	rejectCallback,
+} from '../../utils/CallbackWebhook';
 
 /** Trigger 使用的公众号凭证名称。 */
 const CREDENTIAL = 'wechatOfficialAccountApi';
 
-/** 回调 URL 中公众号附带的签名与加密参数。 */
-interface CallbackQuery {
-	signature: string;
-	timestamp: string;
-	nonce: string;
-	echostr: string;
-	encrypt_type: string;
-	msg_signature: string;
-}
+/** 回调 URL 中公众号附带的签名与加密参数名。 */
+const QUERY_KEYS = [
+	'signature',
+	'timestamp',
+	'nonce',
+	'echostr',
+	'encrypt_type',
+	'msg_signature',
+] as const;
 
-/** 读取 query 中的字符串参数，缺失或不是字符串时返回空字符串。 */
-const readQuery = (query: unknown): CallbackQuery => {
-	const source = (query ?? {}) as Record<string, unknown>;
-	const pick = (key: string) => (typeof source[key] === 'string' ? (source[key] as string) : '');
-	return {
-		signature: pick('signature'),
-		timestamp: pick('timestamp'),
-		nonce: pick('nonce'),
-		echostr: pick('echostr'),
-		encrypt_type: pick('encrypt_type'),
-		msg_signature: pick('msg_signature'),
-	};
-};
+/** 回调 URL 中公众号附带的签名与加密参数。 */
+type CallbackQuery = Record<(typeof QUERY_KEYS)[number], string>;
+
+/** 回调解密失败时的解决办法。 */
+const DECRYPT_DESCRIPTION =
+	'请确认节点的「消息加解密密钥(EncodingAESKey)」与微信开发者平台「消息与事件推送」中的 EncodingAESKey 一致';
 
 /** 以 403 空响应体拒绝请求，不触发工作流。 */
-const reject = (ctx: IWebhookFunctions, reason: string): IWebhookResponseData => {
-	ctx.logger.warn(`Wechat OfficialAccount Trigger 拒绝回调请求：${reason}`);
-	ctx.getResponseObject().status(403).end();
-	return { noWebhookResponse: true };
-};
-
-/** 解密密文，密钥无效或解密失败时抛出带原因的错误。 */
-const decryptOrThrow = (ctx: IWebhookFunctions, text: string, aesKey: string) => {
-	try {
-		return WechatCrypto.decryptMessage(text, aesKey);
-	} catch (error) {
-		throw new NodeOperationError(ctx.getNode(), `回调解密失败：${error.message}`, {
-			description:
-				'请确认节点的「消息加解密密钥(EncodingAESKey)」与微信开发者平台「消息与事件推送」中的 EncodingAESKey 一致',
-		});
-	}
-};
+const reject = (ctx: IWebhookFunctions, reason: string): IWebhookResponseData =>
+	rejectCallback(ctx, 'Wechat OfficialAccount Trigger', reason);
 
 /** 解析回调 XML，失败时抛出带原因的错误。 */
 const parseOrThrow = (ctx: IWebhookFunctions, xml: string): IDataObject => {
@@ -192,8 +176,7 @@ const verifyUrl = (ctx: IWebhookFunctions, query: CallbackQuery): IWebhookRespon
 /** v2 的 webhook 处理流程。 */
 async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData> {
 	const request = this.getRequestObject();
-	const response = this.getResponseObject();
-	const query = readQuery(request.query);
+	const query = readQueryStrings(request.query, QUERY_KEYS);
 	if (request.method === 'GET') return verifyUrl(this, query);
 
 	const token = this.getNodeParameter('token') as string;
@@ -272,7 +255,7 @@ async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData>
 			);
 		}
 		const aesKey = this.getNodeParameter('aesKey', '') as string;
-		const { message, receiveId } = decryptOrThrow(this, encrypt, aesKey);
+		const { message, receiveId } = decryptCallback(this, encrypt, aesKey, DECRYPT_DESCRIPTION);
 		const { appid } = await this.getCredentials(CREDENTIAL);
 		if (receiveId !== appid) {
 			return reject(
@@ -283,10 +266,7 @@ async function webhookV2(this: IWebhookFunctions): Promise<IWebhookResponseData>
 		data = parseOrThrow(this, message);
 	}
 
-	const workflowData = [this.helpers.returnJsonArray(data)];
-	if (this.getNodeParameter('responseMode', 'immediate') === 'passive') return { workflowData };
-	response.status(200).send('');
-	return { noWebhookResponse: true, workflowData };
+	return completeCallback(this, data);
 }
 
 export class WechatOfficialAccountTrigger implements INodeType {
@@ -397,35 +377,21 @@ export class WechatOfficialAccountTrigger implements INodeType {
 		],
 	};
 
-	webhookMethods = {
-		default: {
-			async checkExists(this: IHookFunctions): Promise<boolean> {
-				return false;
-			},
-			async create(this: IHookFunctions): Promise<boolean> {
-				if (this.getNode().typeVersion < 2) return true;
-				const reason = validateOfficialAccountConfig(
-					this.getNodeParameter('token'),
-					this.getNodeParameter('encryptType', 'plaintext'),
-					this.getNodeParameter('aesKey', ''),
-				);
-				if (reason) {
-					throw new NodeOperationError(
-						this.getNode(),
-						`Wechat OfficialAccount Trigger 配置无效：${reason}`,
-						{
-							description:
-								'请从微信开发者平台「消息与事件推送」中重新复制 Token 与 EncodingAESKey，填入「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」',
-						},
-					);
-				}
-				return true;
-			},
-			async delete(this: IHookFunctions): Promise<boolean> {
-				return true;
-			},
+	webhookMethods = createCallbackWebhookMethods(
+		(ctx) =>
+			ctx.getNode().typeVersion < 2
+				? undefined
+				: validateOfficialAccountConfig(
+						ctx.getNodeParameter('token'),
+						ctx.getNodeParameter('encryptType', 'plaintext'),
+						ctx.getNodeParameter('aesKey', ''),
+					),
+		{
+			triggerName: 'Wechat OfficialAccount Trigger',
+			description:
+				'请从微信开发者平台「消息与事件推送」中重新复制 Token 与 EncodingAESKey，填入「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」',
 		},
-	};
+	);
 
 	async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
 		if (this.getNode().typeVersion < 2) return webhookV1.call(this);

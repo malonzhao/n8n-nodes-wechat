@@ -1,10 +1,14 @@
-import { IDataObject, IExecuteFunctions, INodeProperties, NodeOperationError } from 'n8n-workflow';
+import { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 import { obj2xml } from '../../../../utils/Helpers';
 import {
+	assertReplyParties,
+	assertTriggerAesKey,
 	buildReplyXml,
-	findUniqueUpstreamTrigger,
-	isNodeOfType,
+	findPassiveTrigger,
+	getReplyBuilder,
+	notRespondedResult,
 	resolveTriggerValue,
+	sendPassiveReply,
 } from '../../../../utils/PassiveReply';
 import WechatCrypto from '../../../../utils/WechatCrypto';
 import { OperationExecute } from '../../WechatWork.type';
@@ -15,7 +19,6 @@ import * as respondVideo from './respondVideo.operation';
 import * as respondNews from './respondNews.operation';
 
 export { respondText, respondImage, respondVoice, respondVideo, respondNews };
-export { cdata } from '../../../../utils/PassiveReply';
 
 /** Wechat Work Trigger 的节点类型名，不含包名前缀。 */
 export const TRIGGER_NODE_TYPE = 'wechatWorkTrigger';
@@ -70,23 +73,14 @@ export const description: INodeProperties[] = [
 	...respondNews.description,
 ];
 
-/** 判断节点类型是否为 Wechat Work Trigger，兼容社区节点的包名前缀。 */
-export const isWechatWorkTrigger = (type: string) => isNodeOfType(type, TRIGGER_NODE_TYPE);
-
 /** 查找唯一的上游 Wechat Work Trigger 并校验其响应方式为被动回复，返回 Trigger 节点与求值后的 Token、EncodingAESKey。 */
 const getTriggerSettings = (ctx: IExecuteFunctions, itemIndex: number) => {
-	const node = ctx.getNode();
-	const trigger = findUniqueUpstreamTrigger(ctx, TRIGGER_NODE_TYPE, itemIndex, {
+	const trigger = findPassiveTrigger(ctx, TRIGGER_NODE_TYPE, itemIndex, {
 		triggerName: 'Wechat Work Trigger',
+		platformName: '企业微信',
+		defaultResponseMode: () => 'immediate',
 	});
-	const { token, aesKey, responseMode } = trigger.parameters as IDataObject;
-	const mode = resolveTriggerValue(ctx, responseMode, itemIndex) || 'immediate';
-	if (mode !== 'passive') {
-		throw new NodeOperationError(node, `请把 ${trigger.name} 的「响应方式」设为「被动回复」`, {
-			itemIndex,
-			description: '响应方式为「立即返回」时，Trigger 已经应答了企业微信，无法再发送被动回复',
-		});
-	}
+	const { token, aesKey } = trigger.parameters as IDataObject;
 	return {
 		trigger,
 		token: resolveTriggerValue(ctx, token, itemIndex),
@@ -97,35 +91,19 @@ const getTriggerSettings = (ctx: IExecuteFunctions, itemIndex: number) => {
 /** 被动回复的执行函数：只为第一个 item 生成加密 XML 并应答本次回调。 */
 export const execute: OperationExecute = async (ctx, itemIndex) => {
 	const { trigger, token, aesKey } = getTriggerSettings(ctx, itemIndex);
-	if (itemIndex > 0) {
-		return {
-			success: false,
-			responded: false,
-			reason: '被动回复只为第一个 item 应答，本 item 未发送',
-		};
-	}
-	const node = ctx.getNode();
+	if (itemIndex > 0) return notRespondedResult();
 	const operation = ctx.getNodeParameter('operation', itemIndex) as string;
-	const build = BUILDERS[operation];
-	if (!build) {
-		throw new NodeOperationError(node, `不支持的被动回复类型：${operation}`, { itemIndex });
-	}
+	const build = getReplyBuilder(ctx, BUILDERS, operation, itemIndex);
 	const toUserName = ctx.getNodeParameter('toUserName', itemIndex) as string;
 	const fromUserName = ctx.getNodeParameter('fromUserName', itemIndex) as string;
-	if (!toUserName || !fromUserName) {
-		throw new NodeOperationError(node, '「接收方(ToUserName)」与「发送方(FromUserName)」不能为空', {
-			itemIndex,
-		});
-	}
-	try {
-		WechatCrypto.parseAesKey(aesKey);
-	} catch (error) {
-		throw new NodeOperationError(node, `上游 Trigger ${trigger.name} 的${error.message}`, {
-			itemIndex,
-			description:
-				'请在 Trigger 的「消息加解密密钥(EncodingAESKey)」中填写与企业微信后台自建应用「接收消息」-「设置API接收」一致的值',
-		});
-	}
+	assertReplyParties(ctx, toUserName, fromUserName, itemIndex);
+	assertTriggerAesKey(
+		ctx,
+		trigger,
+		aesKey,
+		itemIndex,
+		'请在 Trigger 的「消息加解密密钥(EncodingAESKey)」中填写与企业微信后台自建应用「接收消息」-「设置API接收」一致的值',
+	);
 	const reply: IDataObject = {
 		ToUserName: toUserName,
 		FromUserName: fromUserName,
@@ -134,10 +112,5 @@ export const execute: OperationExecute = async (ctx, itemIndex) => {
 	};
 	const plaintext = buildReplyXml(reply);
 	const encrypted = WechatCrypto.encryptResponse(plaintext, aesKey, token, fromUserName);
-	ctx.sendResponse({
-		headers: { 'Content-Type': 'application/xml' },
-		statusCode: 200,
-		body: obj2xml({ xml: encrypted }),
-	});
-	return { ...reply, success: true, responded: true };
+	return sendPassiveReply(ctx, reply, obj2xml({ xml: encrypted }));
 };

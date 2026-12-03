@@ -7,9 +7,14 @@ import {
 } from 'n8n-workflow';
 import { getNodeParameters, obj2xml } from '../../../../utils/Helpers';
 import {
+	assertReplyParties,
+	assertTriggerAesKey,
 	buildReplyXml,
-	findUniqueUpstreamTrigger,
+	findPassiveTrigger,
+	getReplyBuilder,
+	notRespondedResult,
 	resolveTriggerValue,
+	sendPassiveReply,
 } from '../../../../utils/PassiveReply';
 import WechatCrypto from '../../../../utils/WechatCrypto';
 import { OFFICIAL_ACCOUNT_CREDENTIAL } from '../../GenericFunctions';
@@ -114,23 +119,12 @@ export const legacyExecute = async (ctx: IExecuteFunctions): Promise<INodeExecut
 
 /** 查找唯一的上游 Wechat OfficialAccount Trigger 并校验其响应方式为被动回复，返回求值后的加解密设置。 */
 const getTriggerSettings = (ctx: IExecuteFunctions, itemIndex: number) => {
-	const trigger = findUniqueUpstreamTrigger(ctx, TRIGGER_NODE_TYPE, itemIndex, {
+	const trigger = findPassiveTrigger(ctx, TRIGGER_NODE_TYPE, itemIndex, {
 		triggerName: 'Wechat OfficialAccount Trigger',
+		platformName: '微信',
+		defaultResponseMode: ({ typeVersion }) => (typeVersion < 2 ? 'passive' : 'immediate'),
 	});
-	const { token, encryptType, aesKey, responseMode } = trigger.parameters as IDataObject;
-	const mode =
-		resolveTriggerValue(ctx, responseMode, itemIndex) ||
-		(trigger.typeVersion < 2 ? 'passive' : 'immediate');
-	if (mode !== 'passive') {
-		throw new NodeOperationError(
-			ctx.getNode(),
-			`请把 ${trigger.name} 的「响应方式」设为「被动回复」`,
-			{
-				itemIndex,
-				description: '响应方式为「立即返回」时，Trigger 已经应答了微信，无法再发送被动回复',
-			},
-		);
-	}
+	const { token, encryptType, aesKey } = trigger.parameters as IDataObject;
 	return {
 		trigger,
 		token: resolveTriggerValue(ctx, token, itemIndex),
@@ -142,26 +136,12 @@ const getTriggerSettings = (ctx: IExecuteFunctions, itemIndex: number) => {
 /** v2 执行路径的被动回复：只为第一个 item 生成明文或加密 XML 并应答本次回调。 */
 export const execute: OperationExecute = async (ctx, itemIndex) => {
 	const { trigger, token, encryptType, aesKey } = getTriggerSettings(ctx, itemIndex);
-	if (itemIndex > 0) {
-		return {
-			success: false,
-			responded: false,
-			reason: '被动回复只为第一个 item 应答，本 item 未发送',
-		};
-	}
-	const node = ctx.getNode();
+	if (itemIndex > 0) return notRespondedResult();
 	const operation = ctx.getNodeParameter('operation', itemIndex, '') as string;
-	const build = BUILDERS[operation];
-	if (!build) {
-		throw new NodeOperationError(node, `不支持的被动回复类型：${operation}`, { itemIndex });
-	}
+	const build = getReplyBuilder(ctx, BUILDERS, operation, itemIndex);
 	const toUserName = ctx.getNodeParameter('ToUserName', itemIndex, '') as string;
 	const fromUserName = ctx.getNodeParameter('FromUserName', itemIndex, '') as string;
-	if (!toUserName || !fromUserName) {
-		throw new NodeOperationError(node, '「接收方(ToUserName)」与「发送方(FromUserName)」不能为空', {
-			itemIndex,
-		});
-	}
+	assertReplyParties(ctx, toUserName, fromUserName, itemIndex);
 	const reply: IDataObject = {
 		ToUserName: toUserName,
 		FromUserName: fromUserName,
@@ -170,18 +150,15 @@ export const execute: OperationExecute = async (ctx, itemIndex) => {
 	};
 	let body = buildReplyXml(reply);
 	if (encryptType === 'compatible' || encryptType === 'ciphertext') {
-		try {
-			WechatCrypto.parseAesKey(aesKey);
-		} catch (error) {
-			throw new NodeOperationError(node, `上游 Trigger ${trigger.name} 的${error.message}`, {
-				itemIndex,
-				description:
-					'请在 Trigger 的「消息加解密密钥(EncodingAESKey)」中填写与微信开发者平台「消息与事件推送」一致的值',
-			});
-		}
+		assertTriggerAesKey(
+			ctx,
+			trigger,
+			aesKey,
+			itemIndex,
+			'请在 Trigger 的「消息加解密密钥(EncodingAESKey)」中填写与微信开发者平台「消息与事件推送」一致的值',
+		);
 		const { appid } = await ctx.getCredentials(OFFICIAL_ACCOUNT_CREDENTIAL);
 		body = obj2xml({ xml: WechatCrypto.encryptResponse(body, aesKey, token, appid as string) });
 	}
-	ctx.sendResponse({ headers: { 'Content-Type': 'application/xml' }, statusCode: 200, body });
-	return { ...reply, success: true, responded: true };
+	return sendPassiveReply(ctx, reply, body);
 };

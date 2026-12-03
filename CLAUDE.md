@@ -44,9 +44,16 @@ nodes/<NodeName>/                   WechatOfficialAccount、WechatWork、WechatC
   actions/<resource>/index.ts       操作选项与 description 汇总
   actions/<resource>/<operation>.operation.ts
 utils/                              多组节点共用代码
-utils/WechatExecutor.ts             三组节点共用的执行器与通用接口校验
+utils/WechatExecutor.ts             三组节点共用的执行器，并重导出 ExecutorTypes、ExecutorRequest、ExecutorUpload、GenericApiRequest 中对外的类型与函数
+utils/ExecutorTypes.ts              执行器的操作、分页、errcode 提示与配置类型
+utils/ExecutorRequest.ts            执行器的请求构造、errcode 读取与响应解析基础函数，以及 isPlainObject、pruneEmpty
+utils/ExecutorUpload.ts             执行器的上传二进制字段校验与上传请求源的生成
+utils/ExecutorPagination.ts         执行器按分页声明翻页的辅助函数
+utils/GenericApiRequest.ts          通用接口的参数校验与请求构造
+utils/GenericApiOperation.ts        两组节点共用的「通用接口 - 调用接口」操作工厂
 utils/CallbackParser.ts             两组 Trigger 共用的回调 XML 解析
-utils/PassiveReply.ts               两组节点共用的被动回复 XML 构造与上游 Trigger 查找
+utils/CallbackWebhook.ts            两组 Trigger 共用的签名参数读取、拒绝、解密、收尾与激活校验
+utils/PassiveReply.ts               两组节点共用的被动回复 XML 构造、上游 Trigger 查找与应答步骤
 test/                               镜像源码目录
 docs/                               三组节点的参数、输出与限制说明
 ```

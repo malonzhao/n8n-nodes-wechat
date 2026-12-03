@@ -19,13 +19,7 @@ import {
 	WechatExecutorProtocol,
 } from '../../utils/WechatExecutor';
 
-export { CUSTOM_API_CALL_KEY, isPlainObject, pruneEmpty } from '../../utils/WechatExecutor';
-export type {
-	ErrcodeHint,
-	ErrcodeSource,
-	RequestContext,
-	RequestOptionsSource,
-} from '../../utils/WechatExecutor';
+export { CUSTOM_API_CALL_KEY, isPlainObject } from '../../utils/WechatExecutor';
 
 /** iLink Bot 接口的默认基础地址，登录接口固定使用该地址。 */
 export const DEFAULT_BASE_URL = 'https://ilinkai.weixin.qq.com';
@@ -261,21 +255,9 @@ const clawBot = createWechatExecutor({
 /** 接口响应无法解析为 JSON 时的错误信息。 */
 export const NON_JSON_RESPONSE_MESSAGE = clawBot.nonJsonResponseMessage;
 
-/** 返回资源对应的凭证类型。 */
-export const getCredentialType = (resource: string): string | undefined =>
-	clawBot.getCredentialType(resource);
-
 /** 返回错误码在指定来源下适用的提示，来源不匹配时返回 undefined。 */
 export const getErrcodeHint = (errcode: number, source: ErrcodeSource = {}): string | undefined =>
 	clawBot.getErrcodeHint(errcode, source);
-
-/** ret 或 errcode 存在且不为 0 时抛出 NodeApiError，按来源附上适用的提示。 */
-export const assertErrcode = (
-	ctx: IExecuteFunctions,
-	data: unknown,
-	itemIndex?: number,
-	source: ErrcodeSource = {},
-) => clawBot.assertErrcode(ctx, data, itemIndex, source);
 
 /** 以 ClawBot 凭证调用 iLink Bot 接口，返回输出 item，ret 或 errcode 不为 0 时抛错；传入函数时每次发送前重新构造请求选项。 */
 export const clawBotRequest = async (

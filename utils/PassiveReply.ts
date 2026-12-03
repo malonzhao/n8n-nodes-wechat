@@ -5,6 +5,7 @@ import {
 	NodeOperationError,
 	NodeTypeAndVersion,
 } from 'n8n-workflow';
+import WechatCrypto from './WechatCrypto';
 
 /** 上游 Trigger 查找报错中使用的显示文案。 */
 export interface TriggerLabels {
@@ -13,27 +14,6 @@ export interface TriggerLabels {
 
 /** 参数一定存在的上游 Trigger 节点信息。 */
 export type UpstreamTrigger = NodeTypeAndVersion & { parameters: INodeParameters };
-
-/** 把字符串拆成 xml-js 的 CDATA 片段，避免内容中的 ]]> 提前结束 CDATA。 */
-export const cdata = (value: string): { _cdata: string | string[] } => {
-	const parts = value.split(']]>');
-	if (parts.length === 1) return { _cdata: value };
-	return {
-		_cdata: parts.map(
-			(part, index) => `${index > 0 ? '>' : ''}${part}${index < parts.length - 1 ? ']]' : ''}`,
-		),
-	};
-};
-
-/** 把回复对象转换为 xml-js 结构：字符串包为 CDATA，数值保持原样。 */
-export const toXmlTree = (value: unknown): unknown => {
-	if (Array.isArray(value)) return value.map(toXmlTree);
-	if (typeof value === 'string') return cdata(value);
-	if (value !== null && typeof value === 'object') {
-		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, toXmlTree(v)]));
-	}
-	return value;
-};
 
 /** 把上游 Trigger 的原始参数值转为字符串，表达式在当前节点上下文中求值。 */
 export const resolveTriggerValue = (
@@ -86,6 +66,103 @@ export const findUniqueUpstreamTrigger = (
 		});
 	}
 	return trigger as UpstreamTrigger;
+};
+
+/** 查找被动回复上游 Trigger 时使用的显示文案与默认响应方式。 */
+export interface PassiveTriggerOptions extends TriggerLabels {
+	platformName: string;
+	defaultResponseMode: (trigger: UpstreamTrigger) => string;
+}
+
+/** 查找唯一的上游 Trigger 并校验其响应方式为被动回复，不是时抛出 NodeOperationError。 */
+export const findPassiveTrigger = (
+	ctx: IExecuteFunctions,
+	typeName: string,
+	itemIndex: number,
+	options: PassiveTriggerOptions,
+): UpstreamTrigger => {
+	const { triggerName, platformName, defaultResponseMode } = options;
+	const trigger = findUniqueUpstreamTrigger(ctx, typeName, itemIndex, { triggerName });
+	const { responseMode } = trigger.parameters as IDataObject;
+	const mode = resolveTriggerValue(ctx, responseMode, itemIndex) || defaultResponseMode(trigger);
+	if (mode !== 'passive') {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			`请把 ${trigger.name} 的「响应方式」设为「被动回复」`,
+			{
+				itemIndex,
+				description: `响应方式为「立即返回」时，Trigger 已经应答了${platformName}，无法再发送被动回复`,
+			},
+		);
+	}
+	return trigger;
+};
+
+/** 返回非第一个 item 的被动回复输出：不应答，只说明原因。 */
+export const notRespondedResult = (): IDataObject => ({
+	success: false,
+	responded: false,
+	reason: '被动回复只为第一个 item 应答，本 item 未发送',
+});
+
+/** 按操作取值返回构造回复消息字段的函数，没有对应函数时抛出 NodeOperationError。 */
+export const getReplyBuilder = <T>(
+	ctx: IExecuteFunctions,
+	builders: Record<string, T>,
+	operation: string,
+	itemIndex: number,
+): T => {
+	const build = builders[operation];
+	if (!build) {
+		throw new NodeOperationError(ctx.getNode(), `不支持的被动回复类型：${operation}`, {
+			itemIndex,
+		});
+	}
+	return build;
+};
+
+/** 校验接收方与发送方都已填写，任一为空时抛出 NodeOperationError。 */
+export const assertReplyParties = (
+	ctx: IExecuteFunctions,
+	toUserName: string,
+	fromUserName: string,
+	itemIndex: number,
+): void => {
+	if (!toUserName || !fromUserName) {
+		throw new NodeOperationError(
+			ctx.getNode(),
+			'「接收方(ToUserName)」与「发送方(FromUserName)」不能为空',
+			{ itemIndex },
+		);
+	}
+};
+
+/** 校验上游 Trigger 的 EncodingAESKey 格式，不合规时抛出带 Trigger 名与解决办法的 NodeOperationError。 */
+export const assertTriggerAesKey = (
+	ctx: IExecuteFunctions,
+	trigger: UpstreamTrigger,
+	aesKey: string,
+	itemIndex: number,
+	description: string,
+): void => {
+	try {
+		WechatCrypto.parseAesKey(aesKey);
+	} catch (error) {
+		throw new NodeOperationError(ctx.getNode(), `上游 Trigger ${trigger.name} 的${error.message}`, {
+			itemIndex,
+			description,
+		});
+	}
+};
+
+/** 以 XML 应答本次回调，返回附带成功标记的回复内容。 */
+export const sendPassiveReply = (
+	ctx: IExecuteFunctions,
+	reply: IDataObject,
+	body: string,
+): IDataObject => {
+	ctx.sendResponse({ headers: { 'Content-Type': 'application/xml' }, statusCode: 200, body });
+	return { ...reply, success: true, responded: true };
 };
 
 /** 把字符串写成元素文本：不含 ]]> 时用单段 CDATA，含 ]]> 时改用实体转义。 */

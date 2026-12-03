@@ -1,11 +1,5 @@
-import {
-	IDataObject,
-	INodeProperties,
-	INodePropertyOptions,
-	updateDisplayOptions,
-} from 'n8n-workflow';
-import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
-import { toIntegerFields } from '../../GenericFunctions';
+import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import { integerFieldsRequest } from '../../GenericFunctions';
 import { Pagination, RequestBuilder } from '../../WechatOfficialAccount.type';
 import { hideWhenReturnAll, returnAllProperty } from '../pagination';
 
@@ -84,15 +78,7 @@ export const pagination: Pagination = {
 };
 
 /** v2 按 routing 取参后把开始时间与结束时间转为整数。 */
-export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
-	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
-	return {
-		...options,
-		body: toIntegerFields(
-			ctx,
-			options.body as IDataObject,
-			{ starttime: '开始时间(starttime)', endtime: '结束时间(endtime)' },
-			itemIndex,
-		),
-	};
-};
+export const buildRequest: RequestBuilder = integerFieldsRequest(
+	{ option, description },
+	{ starttime: '开始时间(starttime)', endtime: '结束时间(endtime)' },
+);

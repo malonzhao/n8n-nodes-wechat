@@ -1,12 +1,12 @@
-import {
-	IDataObject,
-	INodeProperties,
-	INodePropertyOptions,
-	updateDisplayOptions,
-} from 'n8n-workflow';
-import { buildRoutingRequest } from '../../../../utils/WechatExecutor';
-import { toIntegerFields } from '../../GenericFunctions';
+import { INodeProperties, INodePropertyOptions, updateDisplayOptions } from 'n8n-workflow';
+import { integerFieldsRequest } from '../../GenericFunctions';
 import { RequestBuilder } from '../../WechatOfficialAccount.type';
+import {
+	commentIntegerLabels,
+	indexProperty,
+	msgDataIdProperty,
+	userCommentIdProperty,
+} from './fields';
 
 export const option: INodePropertyOptions = {
 	name: '回复留言',
@@ -28,29 +28,9 @@ export const option: INodePropertyOptions = {
 };
 
 const properties: INodeProperties[] = [
-	{
-		displayName: '消息数据ID(msg_data_id)',
-		name: 'msg_data_id',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: '群发消息接口返回的 msg_data_id',
-	},
-	{
-		displayName: '图文索引(index)',
-		name: 'index',
-		type: 'number',
-		default: 0,
-		hint: '多图文消息中要操作的文章序号，从 0 开始，0 表示第一篇',
-	},
-	{
-		displayName: '留言ID(user_comment_id)',
-		name: 'user_comment_id',
-		type: 'string',
-		required: true,
-		default: '',
-		hint: '「获取文章留言列表」输出的 comment 中的 user_comment_id',
-	},
+	msgDataIdProperty,
+	indexProperty,
+	userCommentIdProperty,
 	{
 		displayName: '回复内容(content)',
 		name: 'content',
@@ -67,19 +47,7 @@ export const description: INodeProperties[] = updateDisplayOptions(
 );
 
 /** v2 按 routing 取参后把数值字段转为整数。 */
-export const buildRequest: RequestBuilder = (ctx, itemIndex) => {
-	const options = buildRoutingRequest(ctx, { option, description }, itemIndex);
-	return {
-		...options,
-		body: toIntegerFields(
-			ctx,
-			options.body as IDataObject,
-			{
-				msg_data_id: '消息数据ID(msg_data_id)',
-				index: '图文索引(index)',
-				user_comment_id: '留言ID(user_comment_id)',
-			},
-			itemIndex,
-		),
-	};
-};
+export const buildRequest: RequestBuilder = integerFieldsRequest(
+	{ option, description },
+	commentIntegerLabels,
+);

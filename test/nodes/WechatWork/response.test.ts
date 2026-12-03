@@ -6,7 +6,6 @@ import {
 } from 'n8n-workflow';
 import { xml2js } from 'xml-js';
 import { WechatWork } from '../../../nodes/WechatWork/WechatWork.node';
-import { cdata } from '../../../nodes/WechatWork/actions/response';
 import { createFakeContext } from '../../helpers/fakeExecuteFunctions';
 import { AES_KEY, wecomDecrypt, wecomSign } from '../../helpers/wecomCrypto';
 
@@ -96,7 +95,6 @@ describe('被动回复', () => {
 		const { xml } = decryptResponse(sendResponse);
 		expect(xml.Content._cdata).toBeUndefined();
 		expect(xml.Content._text).toBe('a]]>b]]>c');
-		expect(cdata('plain')).toEqual({ _cdata: 'plain' });
 	});
 
 	it.each([
