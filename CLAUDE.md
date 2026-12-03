@@ -57,6 +57,7 @@ utils/GenericApiOperation.ts        两组节点共用的「通用接口 - 调�
 utils/CallbackParser.ts             两组 Trigger 共用的回调 XML 解析
 utils/CallbackWebhook.ts            两组 Trigger 共用的签名参数读取、拒绝、解密、收尾与激活校验
 utils/PassiveReply.ts               两组节点共用的被动回复 XML 构造、上游 Trigger 查找与应答步骤
+utils/CredentialProxy.ts            公众号与企业微信凭证共用的代理字段、代理选项构造与地址校验、代理失败提示
 test/                               镜像源码目录
 docs/                               三组节点的参数、输出与限制说明
 ```

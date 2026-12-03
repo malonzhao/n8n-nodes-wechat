@@ -4,13 +4,18 @@ import {
 	ICredentialTestRequest,
 	ICredentialType,
 	IHttpRequestHelper,
+	IHttpRequestOptions,
 	INodeProperties,
-	IAuthenticateGeneric,
 } from 'n8n-workflow';
 import {
 	IP_WHITELIST_HINT,
 	TOKEN_ERRCODE_HINTS,
 } from '../nodes/WechatOfficialAccount/GenericFunctions';
+import {
+	buildProxyOptions,
+	createProxyProperties,
+	toTokenRequestError,
+} from '../utils/CredentialProxy';
 
 export class WechatOfficialAccountApi implements ICredentialType {
 	displayName = 'Wechat OfficialAccount API';
@@ -41,6 +46,7 @@ export class WechatOfficialAccountApi implements ICredentialType {
 			default: '',
 			required: true,
 		},
+		...createProxyProperties('公众号的 IP 白名单'),
 		{
 			displayName: 'SessionToken',
 			name: 'sessionToken',
@@ -57,13 +63,20 @@ export class WechatOfficialAccountApi implements ICredentialType {
 	];
 	async preAuthentication(this: IHttpRequestHelper, credentials: ICredentialDataDecryptedObject) {
 		const { baseURL, appid, secret } = credentials as Record<string, string>;
-		const res = await this.helpers.httpRequest({
-			method: 'POST',
-			baseURL,
-			url: '/cgi-bin/stable_token',
-			body: { grant_type: 'client_credential', appid, secret },
-			json: true,
-		});
+		const proxy = buildProxyOptions(credentials);
+		let res;
+		try {
+			res = await this.helpers.httpRequest({
+				method: 'POST',
+				baseURL,
+				url: '/cgi-bin/stable_token',
+				body: { grant_type: 'client_credential', appid, secret },
+				json: true,
+				...(proxy && { proxy }),
+			});
+		} catch (error) {
+			throw toTokenRequestError(error, credentials);
+		}
 		if (res.errcode !== undefined && Number(res.errcode) !== 0) {
 			const hint = TOKEN_ERRCODE_HINTS[Number(res.errcode)];
 			throw new Error(
@@ -73,9 +86,17 @@ export class WechatOfficialAccountApi implements ICredentialType {
 		return { sessionToken: res.access_token, expiresAt: Date.now() + res.expires_in * 1000 };
 	}
 
-	authenticate: IAuthenticateGeneric = {
-		type: 'generic',
-		properties: { qs: { access_token: '={{$credentials.sessionToken}}' } },
+	/** 把 access_token 写入请求的 qs，启用代理时附加 proxy，返回新的请求选项。 */
+	authenticate = async (
+		credentials: ICredentialDataDecryptedObject,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> => {
+		const proxy = buildProxyOptions(credentials);
+		return {
+			...requestOptions,
+			qs: { ...requestOptions.qs, access_token: credentials.sessionToken },
+			...(proxy && { proxy }),
+		};
 	};
 
 	test: ICredentialTestRequest = {

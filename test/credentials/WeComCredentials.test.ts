@@ -1,9 +1,20 @@
-import { IHttpRequestHelper, IHttpRequestOptions } from 'n8n-workflow';
+import { IHttpRequestHelper, IHttpRequestOptions, JsonObject, NodeApiError } from 'n8n-workflow';
 import { WeComApi } from '../../credentials/WeComApi.credentials';
+import { PROXY_HINT } from '../../utils/CredentialProxy';
 import {
 	normalizeMessagePushKey,
 	WeComMessagePushApi,
 } from '../../credentials/WeComMessagePushApi.credentials';
+
+/** 包装凭证报错时使用的节点。 */
+const proxyNode = {
+	id: 'node-id',
+	name: 'Node',
+	type: 'n8n-nodes-wechat.weCom',
+	typeVersion: 1,
+	position: [0, 0] as [number, number],
+	parameters: {},
+};
 
 const visible = (props: { type: string; name: string }[]) =>
 	props.filter((p) => p.type !== 'hidden').map((p) => p.name);
@@ -17,7 +28,15 @@ describe('WeCom API 凭证', () => {
 	});
 
 	it('表单展示 corpid、corpsecret、agentid，corpsecret 为密码框，agentid 可留空', () => {
-		expect(visible(cred.properties)).toEqual(['corpid', 'corpsecret', 'agentid']);
+		expect(visible(cred.properties)).toEqual([
+			'corpid',
+			'corpsecret',
+			'agentid',
+			'proxyEnabled',
+			'proxyUrl',
+			'proxyUsername',
+			'proxyPassword',
+		]);
 		const byName = Object.fromEntries(cred.properties.map((p) => [p.name, p]));
 		expect(byName.corpid.required).toBe(true);
 		expect(byName.corpsecret.required).toBe(true);
@@ -122,13 +141,201 @@ describe('WeCom API 凭证', () => {
 		]);
 		const [rule] = cred.test.rules ?? [];
 		expect((rule.properties as { message: string }).message).toBe(
-			'凭证测试失败：errcode=60020；请求来源 IP 不在可信 IP 列表中：需在企业微信后台为应用配置可信 IP，把 n8n 服务器的出口 IP 加入其中',
+			'凭证测试失败：errcode=60020；请求来源 IP 不在可信 IP 列表中：需在企业微信后台为应用配置可信 IP，未启用代理时加入 n8n 服务器的出口 IP，启用代理时加入代理服务器的出口 IP',
 		);
 	});
 
-	it('以 qs.access_token 注入 sessionToken', () => {
-		expect(cred.authenticate.properties.qs).toEqual({
-			access_token: '={{$credentials.sessionToken}}',
+	it('代理字段排在可见字段之后、隐藏字段之前，启用代理默认关闭，另外三个字段受开关控制', () => {
+		expect(cred.properties.map((p) => p.name)).toEqual([
+			'baseURL',
+			'corpid',
+			'corpsecret',
+			'agentid',
+			'proxyEnabled',
+			'proxyUrl',
+			'proxyUsername',
+			'proxyPassword',
+			'sessionToken',
+			'expiresAt',
+		]);
+		const byName = Object.fromEntries(cred.properties.map((p) => [p.name, p]));
+		expect(byName.proxyEnabled.default).toBe(false);
+		expect(byName.proxyEnabled.displayOptions).toBeUndefined();
+		expect(byName.proxyEnabled.hint).toContain('应用的「企业可信IP」');
+		for (const name of ['proxyUrl', 'proxyUsername', 'proxyPassword']) {
+			expect(byName[name].displayOptions).toEqual({ show: { proxyEnabled: [true] } });
+		}
+		expect(byName.proxyUrl.required).toBe(true);
+		expect(byName.proxyPassword.typeOptions?.password).toBe(true);
+	});
+
+	describe('authenticate', () => {
+		const requestOptions: IHttpRequestOptions = {
+			method: 'POST',
+			url: '/cgi-bin/message/send',
+			qs: { debug: 1 },
+			body: { a: 1 },
+		};
+
+		it('未启用代理时只写入 qs.access_token，保留原有 qs，不修改传入对象，没有 proxy 键', async () => {
+			const snapshot = JSON.parse(JSON.stringify(requestOptions));
+			const result = await cred.authenticate(
+				{ sessionToken: 'T', proxyUrl: 'http://203.0.113.10:3128' },
+				requestOptions,
+			);
+			expect(result).toEqual({
+				method: 'POST',
+				url: '/cgi-bin/message/send',
+				qs: { debug: 1, access_token: 'T' },
+				body: { a: 1 },
+			});
+			expect(result).not.toHaveProperty('proxy');
+			expect(result).not.toBe(requestOptions);
+			expect(requestOptions).toEqual(snapshot);
+		});
+
+		it('原请求没有 qs 时也写入 access_token', async () => {
+			const result = await cred.authenticate({ sessionToken: 'T' }, { url: '/cgi-bin/x' });
+			expect(result).toEqual({ url: '/cgi-bin/x', qs: { access_token: 'T' } });
+		});
+
+		it('启用代理时附加 proxy', async () => {
+			const result = await cred.authenticate(
+				{
+					sessionToken: 'T',
+					proxyEnabled: true,
+					proxyUrl: 'http://203.0.113.10:3128',
+					proxyUsername: 'u',
+					proxyPassword: 'p',
+				},
+				requestOptions,
+			);
+			expect(result).toEqual({
+				...requestOptions,
+				qs: { debug: 1, access_token: 'T' },
+				proxy: {
+					host: '203.0.113.10',
+					port: 3128,
+					protocol: 'http',
+					auth: { username: 'u', password: 'p' },
+				},
+			});
+		});
+
+		it('代理地址非法时抛错', async () => {
+			await expect(
+				cred.authenticate(
+					{ sessionToken: 'T', proxyEnabled: true, proxyUrl: 'socks5://203.0.113.10:1080' },
+					requestOptions,
+				),
+			).rejects.toThrow('「代理地址」只支持 http:// 或 https:// 开头的地址，不支持 socks5:// 代理');
+		});
+	});
+
+	describe('preAuthentication 与代理', () => {
+		const base = { baseURL: 'https://qyapi.weixin.qq.com', corpid: 'ww1', corpsecret: 's1' };
+		const ok = () =>
+			jest.fn().mockResolvedValue({ errcode: 0, access_token: 'T', expires_in: 7200 });
+
+		it('未启用代理时请求选项与改动前一致，没有 proxy 键', async () => {
+			const httpRequest = ok();
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			await cred.preAuthentication.call(helper, {
+				...base,
+				proxyEnabled: false,
+				proxyUrl: 'http://203.0.113.10:3128',
+			});
+			expect(httpRequest.mock.calls[0][0]).toEqual({
+				method: 'GET',
+				baseURL: 'https://qyapi.weixin.qq.com',
+				url: '/cgi-bin/gettoken',
+				qs: { corpid: 'ww1', corpsecret: 's1' },
+			});
+		});
+
+		it('启用代理时 gettoken 请求带 proxy', async () => {
+			const httpRequest = ok();
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			await cred.preAuthentication.call(helper, {
+				...base,
+				proxyEnabled: true,
+				proxyUrl: 'https://proxy.example.com',
+			});
+			expect(httpRequest.mock.calls[0][0]).toEqual({
+				method: 'GET',
+				baseURL: 'https://qyapi.weixin.qq.com',
+				url: '/cgi-bin/gettoken',
+				qs: { corpid: 'ww1', corpsecret: 's1' },
+				proxy: { host: 'proxy.example.com', port: 443, protocol: 'https' },
+			});
+		});
+
+		it('代理地址非法时原样抛出校验错误，不加前缀，也不发出请求', async () => {
+			const httpRequest = ok();
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			const error = await cred.preAuthentication
+				.call(helper, { ...base, proxyEnabled: true, proxyUrl: '' })
+				.catch((e: Error) => e);
+			expect((error as Error).message).toBe(
+				'启用代理后「代理地址」必填：请填写代理服务器地址，如 http://203.0.113.10:3128，或关闭「启用代理」',
+			);
+			expect(httpRequest).not.toHaveBeenCalled();
+		});
+
+		it('启用代理且请求抛出网络错误时，以「获取 access_token 失败」开头，写明代理地址与中文原因，不含错误码原文', async () => {
+			const original = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:3128'), {
+				code: 'ECONNREFUSED',
+			});
+			const httpRequest = jest.fn().mockRejectedValue(original);
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			const error = await cred.preAuthentication
+				.call(helper, { ...base, proxyEnabled: true, proxyUrl: 'http://127.0.0.1:3128' })
+				.catch((e: Error) => e);
+			const { message, description } = error as Error & { description?: string };
+			expect(message).toBe(
+				`获取 access_token 失败：经代理服务器 127.0.0.1:3128 请求失败（连接被拒绝）；${PROXY_HINT}`,
+			);
+			expect(message).not.toContain('ECONNREFUSED');
+			expect(description).toBe('connect ECONNREFUSED 127.0.0.1:3128');
+			const wrapped = new NodeApiError(proxyNode, error as unknown as JsonObject);
+			expect(wrapped.message).toBe(message);
+			expect(wrapped.description).toBe('connect ECONNREFUSED 127.0.0.1:3128');
+		});
+
+		it('启用代理且代理返回 407 时保留原始错误信息', async () => {
+			const httpRequest = jest
+				.fn()
+				.mockRejectedValue(new Error('Request failed with status code 407'));
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			const error = await cred.preAuthentication
+				.call(helper, { ...base, proxyEnabled: true, proxyUrl: 'http://127.0.0.1:3128' })
+				.catch((e: Error) => e);
+			expect((error as Error).message).toBe(
+				`获取 access_token 失败：Request failed with status code 407；${PROXY_HINT}`,
+			);
+			const wrapped = new NodeApiError(proxyNode, error as unknown as JsonObject);
+			expect(wrapped.message).toBe((error as Error).message);
+		});
+
+		it('未启用代理时请求抛出的错误原样抛出', async () => {
+			const original = new Error('connect ECONNREFUSED');
+			const httpRequest = jest.fn().mockRejectedValue(original);
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			const error = await cred.preAuthentication.call(helper, base).catch((e: Error) => e);
+			expect(error).toBe(original);
+		});
+
+		it('启用代理且 gettoken 返回 errcode 不为 0 时不带代理提示', async () => {
+			const httpRequest = jest
+				.fn()
+				.mockResolvedValue({ errcode: 41004, errmsg: 'corpsecret missing' });
+			const helper = { helpers: { httpRequest } } as unknown as IHttpRequestHelper;
+			const error = await cred.preAuthentication
+				.call(helper, { ...base, proxyEnabled: true, proxyUrl: 'http://203.0.113.10:3128' })
+				.catch((e: Error) => e);
+			expect((error as Error).message).toBe(
+				'获取 access_token 失败：errcode=41004，errmsg=corpsecret missing',
+			);
 		});
 	});
 });

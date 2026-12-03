@@ -2,6 +2,7 @@ import {
 	IDataObject,
 	IExecuteFunctions,
 	IHttpRequestOptions,
+	JsonObject,
 	NodeApiError,
 	NodeOperationError,
 } from 'n8n-workflow';
@@ -11,9 +12,16 @@ import {
 	buildGenericApiRequest,
 	createWechatExecutor,
 	CUSTOM_API_CALL_KEY,
+	toUploadSource,
 	WechatExecutorConfig,
 } from '../../utils/WechatExecutor';
-import { binaryItem, createFakeContext, fullResponse } from '../helpers/fakeExecuteFunctions';
+import { PROXY_HINT, toTokenRequestError } from '../../utils/CredentialProxy';
+import {
+	binaryItem,
+	createFakeContext,
+	FakeContextOptions,
+	fullResponse,
+} from '../helpers/fakeExecuteFunctions';
 
 const freshCred = (baseURL: string) => ({
 	baseURL,
@@ -1135,5 +1143,284 @@ describe('共用执行器：上传前校验二进制字段', () => {
 		expect(error.message).toBe('「二进制字段」不能为空');
 		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
 		expect(httpRequest).not.toHaveBeenCalled();
+	});
+});
+
+describe('共用执行器：凭证启用代理时的报错', () => {
+	const proxyUrl = 'http://203.0.113.10:3128';
+	const proxyCred = (extra: IDataObject = {}) => ({
+		...freshCred('https://a.invalid'),
+		proxyEnabled: true,
+		proxyUrl,
+		...extra,
+	});
+	const proxyContext = (cred: IDataObject = proxyCred(), extra: Partial<FakeContextOptions> = {}) =>
+		createFakeContext({
+			parameters: { resource: 'demo', operation: 'send', msg: 'hi' },
+			credentials: { credA: cred },
+			...extra,
+		});
+	const requestContext = { credentialType: 'credA', resource: 'demo', itemIndex: 0 };
+	const businessOptions: IHttpRequestOptions = { method: 'POST', url: '/cgi-bin/demo', body: {} };
+
+	it('业务请求抛出网络错误时改抛 NodeApiError：message 不变，description 为代理提示，带 itemIndex', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		const original = new Error('connect ECONNREFUSED 203.0.113.10:3128');
+		httpRequestWithAuthentication.mockRejectedValue(original);
+		const error = await executorA.execute(ctx, resources).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error).not.toBe(original);
+		expect(error.message).toBe('connect ECONNREFUSED 203.0.113.10:3128');
+		expect(error.description).toBe(PROXY_HINT);
+		expect(error.context.itemIndex).toBe(0);
+	});
+
+	it('原错误已是带 description 的 NodeApiError 时保留原说明，代理提示附在其后，并沿用 httpCode', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		const original = new NodeApiError(
+			ctx.getNode(),
+			{ message: 'Bad gateway' },
+			{
+				message: 'Bad gateway - the service failed to handle your request',
+				description: '代理返回 502',
+				httpCode: '502',
+			},
+		);
+		httpRequestWithAuthentication.mockRejectedValue(original);
+		const error = await executorA.request(ctx, businessOptions, requestContext).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error).not.toBe(original);
+		expect(error.message).toBe('Bad gateway - the service failed to handle your request');
+		expect(error.description).toBe(`代理返回 502；${PROXY_HINT}`);
+		expect(error.httpCode).toBe('502');
+		expect(error.context.itemIndex).toBe(0);
+	});
+
+	it('createHttpClient 换取 access_token 时抛出网络错误同样附带代理提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext(
+			proxyCred({ sessionToken: '', expiresAt: 0 }),
+		);
+		httpRequestWithAuthentication.mockRejectedValue(new Error('socket hang up'));
+		const error = await executorA.request(ctx, businessOptions, requestContext).catch((e) => e);
+		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(1);
+		expect(httpRequestWithAuthentication.mock.calls[0][1]).toMatchObject({
+			url: '/cgi-bin/get_api_domain_ip',
+		});
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('socket hang up');
+		expect(error.description).toBe(PROXY_HINT);
+	});
+
+	it('token 失效后的重放抛出网络错误时附带代理提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		httpRequestWithAuthentication
+			.mockResolvedValueOnce(fullResponse({ errcode: 40014, errmsg: 'invalid' }))
+			.mockRejectedValueOnce(new Error('socket hang up'));
+		const error = await executorA.request(ctx, businessOptions, requestContext).catch((e) => e);
+		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(2);
+		expect(httpRequestWithAuthentication.mock.calls[1][2]).toMatchObject({
+			credentialsDecrypted: { data: { sessionToken: '' } },
+		});
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('socket hang up');
+		expect(error.description).toBe(PROXY_HINT);
+	});
+
+	it.each([
+		[
+			'socks5 协议',
+			'socks5://203.0.113.10:1080',
+			'「代理地址」只支持 http:// 或 https:// 开头的地址，不支持 socks5:// 代理',
+		],
+		[
+			'带路径',
+			'https://relay.example.com/wecom',
+			'「代理地址」只能包含协议、主机与端口：请去掉路径、查询参数与片段',
+		],
+		[
+			'为空',
+			'',
+			'启用代理后「代理地址」必填：请填写代理服务器地址，如 http://203.0.113.10:3128，或关闭「启用代理」',
+		],
+	])(
+		'代理地址%s时抛 NodeOperationError，信息与凭证校验一致，不发出请求',
+		async (_name, url, message) => {
+			const { ctx, httpRequestWithAuthentication, httpRequest } = proxyContext(
+				proxyCred({ proxyUrl: url, sessionToken: '', expiresAt: 0 }),
+			);
+			const error = await executorA.execute(ctx, resources).catch((e) => e);
+			expect(error).toBeInstanceOf(NodeOperationError);
+			expect(error.message).toBe(message);
+			expect(error.context.itemIndex).toBe(0);
+			expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+			expect(httpRequest).not.toHaveBeenCalled();
+		},
+	);
+
+	it('出错时继续时失败项输出 error 与带代理提示的 description，后续 item 继续执行', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext(proxyCred(), {
+			items: [{ json: {} }, { json: {} }],
+			continueOnFail: true,
+		});
+		httpRequestWithAuthentication
+			.mockRejectedValueOnce(new Error('socket hang up'))
+			.mockResolvedValueOnce(fullResponse({ errcode: 0, ok: true }));
+		const [output] = await executorA.execute(ctx, resources);
+		expect(output).toEqual([
+			{ json: { error: 'socket hang up', description: PROXY_HINT }, pairedItem: { item: 0 } },
+			{ json: { errcode: 0, ok: true }, pairedItem: { item: 1 } },
+		]);
+	});
+
+	it('未启用代理时请求抛出的错误原样抛出，与改动前一致', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext(proxyCred({ proxyEnabled: false }));
+		const original = new Error('socket hang up');
+		httpRequestWithAuthentication.mockRejectedValue(original);
+		await expect(executorA.request(ctx, businessOptions, requestContext)).rejects.toBe(original);
+
+		const apiError = new NodeApiError(ctx.getNode(), { message: 'x' }, { description: '原说明' });
+		httpRequestWithAuthentication.mockRejectedValue(apiError);
+		const error = await executorA.execute(ctx, resources).catch((e) => e);
+		expect(error).toBe(apiError);
+		expect(error.description).toBe('原说明');
+	});
+
+	it('未启用代理时网络错误经 execute 抛出，不出现代理提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = demoContext();
+		httpRequestWithAuthentication.mockRejectedValue(new Error('socket hang up'));
+		const error = await executorA.execute(ctx, resources).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe('socket hang up');
+		expect(String(error.description ?? '')).not.toContain(PROXY_HINT);
+	});
+
+	it('接口返回 errcode 不为 0 时按接口错误报错，没有代理提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		httpRequestWithAuthentication.mockResolvedValue(
+			fullResponse({ errcode: 50001, errmsg: 'bad' }),
+		);
+		const error = await executorA.execute(ctx, resources).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('产品甲接口返回错误：errcode=50001，errmsg=bad');
+		expect(error.description).toBe('甲的提示');
+	});
+
+	it.each([
+		['errcode', new Error('获取 access_token 失败：errcode=40001，errmsg=invalid credential')],
+		['已带代理提示', new Error(`获取 access_token 失败：socket hang up；${PROXY_HINT}`)],
+	])(
+		'以「获取 access_token 失败」开头的错误（%s）原样抛出，不附加提示',
+		async (_name, original) => {
+			const { ctx, httpRequestWithAuthentication } = proxyContext(
+				proxyCred({ sessionToken: '', expiresAt: 0 }),
+			);
+			httpRequestWithAuthentication.mockRejectedValue(original);
+			await expect(executorA.request(ctx, businessOptions, requestContext)).rejects.toBe(original);
+		},
+	);
+
+	it('原错误带 messages 时新错误保留它们，原错误的在前且去重', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		const original = Object.assign(
+			new Error('The service refused the connection - perhaps it is offline'),
+			{
+				messages: [
+					'connect ECONNREFUSED 127.0.0.1:3128',
+					'The service refused the connection - perhaps it is offline',
+					42,
+				],
+			},
+		);
+		httpRequestWithAuthentication.mockRejectedValue(original);
+		const error = await executorA.request(ctx, businessOptions, requestContext).catch((e) => e);
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error.message).toBe('The service refused the connection - perhaps it is offline');
+		expect(error.description).toBe(PROXY_HINT);
+		expect(error.messages).toEqual([
+			'connect ECONNREFUSED 127.0.0.1:3128',
+			'The service refused the connection - perhaps it is offline',
+		]);
+	});
+
+	it('原错误是带 messages 的 NodeApiError 时新错误同样保留', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		const original = new NodeApiError(ctx.getNode(), {
+			message: 'connect ECONNREFUSED 127.0.0.1:3128',
+		} as JsonObject);
+		expect(original.messages).toContain('connect ECONNREFUSED 127.0.0.1:3128');
+		httpRequestWithAuthentication.mockRejectedValue(original);
+		const error = await executorA.request(ctx, businessOptions, requestContext).catch((e) => e);
+		expect(error).not.toBe(original);
+		expect(error.message).toBe(original.message);
+		const kept = [...new Set(original.messages)];
+		expect(kept).toEqual(['connect ECONNREFUSED 127.0.0.1:3128']);
+		expect(error.messages.slice(0, kept.length)).toEqual(kept);
+		expect(new Set(error.messages).size).toBe(error.messages.length);
+	});
+
+	it('换取 access_token 阶段经 NodeApiError 包装的、新格式的网络错误原样抛出，不重复附加提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext(
+			proxyCred({ proxyUrl: 'http://127.0.0.1:3128', sessionToken: '', expiresAt: 0 }),
+		);
+		const tokenError = toTokenRequestError(
+			Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:3128'), { code: 'ECONNREFUSED' }),
+			{ proxyEnabled: true, proxyUrl: 'http://127.0.0.1:3128' },
+		);
+		const original = new NodeApiError(ctx.getNode(), tokenError as JsonObject);
+		expect(original.message).toBe(
+			`获取 access_token 失败：经代理服务器 127.0.0.1:3128 请求失败（连接被拒绝）；${PROXY_HINT}`,
+		);
+		httpRequestWithAuthentication.mockRejectedValue(original);
+		const error = await executorA.request(ctx, businessOptions, requestContext).catch((e) => e);
+		expect(error).toBe(original);
+		expect(error.description).toBe('connect ECONNREFUSED 127.0.0.1:3128');
+		expect(String(error.description)).not.toContain(PROXY_HINT);
+	});
+
+	it('说明中已带代理提示的错误原样抛出', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		const original = new NodeApiError(
+			ctx.getNode(),
+			{ message: 'x' },
+			{ message: 'socket hang up', description: PROXY_HINT },
+		);
+		httpRequestWithAuthentication.mockRejectedValue(original);
+		await expect(executorA.request(ctx, businessOptions, requestContext)).rejects.toBe(original);
+	});
+
+	it('构造请求选项时抛出的错误（二进制字段缺失）不附加提示', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		const upload: IHttpRequestOptions = {
+			method: 'POST',
+			url: '/cgi-bin/upload',
+			body: { mediaBINARY_PROPERTY_NAME: 'missing' },
+		};
+		const error = await executorA
+			.request(ctx, toUploadSource(ctx, upload, 0), requestContext)
+			.catch((e) => e);
+		expect(error.message).toBe('No binary data property "missing" exists on item!');
+		expect(String(error.description ?? '')).not.toContain(PROXY_HINT);
+		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+	});
+
+	it('构造请求选项时抛出的 NodeOperationError 原样抛出', async () => {
+		const { ctx } = proxyContext();
+		const original = new NodeOperationError(ctx.getNode(), '构造失败', { itemIndex: 0 });
+		await expect(
+			executorA.request(
+				ctx,
+				async () => {
+					throw original;
+				},
+				requestContext,
+			),
+		).rejects.toBe(original);
+	});
+
+	it('启用代理且请求成功时输出与未启用代理时一致', async () => {
+		const { ctx, httpRequestWithAuthentication } = proxyContext();
+		httpRequestWithAuthentication.mockResolvedValue(fullResponse({ errcode: 0, ok: true }));
+		const [output] = await executorA.execute(ctx, resources);
+		expect(output).toEqual([{ json: { errcode: 0, ok: true }, pairedItem: { item: 0 } }]);
 	});
 });
