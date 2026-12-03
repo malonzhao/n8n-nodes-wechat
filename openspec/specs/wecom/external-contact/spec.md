@@ -1,4 +1,4 @@
-# wechat-work/external-contact Specification
+# wecom/external-contact Specification
 
 ## Purpose
 
