@@ -28,6 +28,12 @@ import {
 } from './ExecutorRequest';
 import { assertUploadBinary, toUploadSource, withDeclaredBinaryKeys } from './ExecutorUpload';
 import {
+	buildProxyOptions,
+	isProxyEnabled,
+	PROXY_HINT,
+	TOKEN_ERROR_PREFIX,
+} from './CredentialProxy';
+import {
 	cursorParamOf,
 	firstPageCursor,
 	nextPageStep,
@@ -111,6 +117,71 @@ const readResponseText = (body: unknown): string | undefined => {
 		return Buffer.from(body.buffer, body.byteOffset, body.byteLength).toString('utf8');
 	}
 	return undefined;
+};
+
+/** 校验启用代理的凭证中的「代理地址」，不合法时抛出带 itemIndex 的 NodeOperationError。 */
+const assertProxyUrl = (
+	ctx: IExecuteFunctions,
+	credentials: ICredentialDataDecryptedObject,
+	itemIndex?: number,
+): void => {
+	try {
+		buildProxyOptions(credentials);
+	} catch (error) {
+		throw new NodeOperationError(ctx.getNode(), (error as Error).message, { itemIndex });
+	}
+};
+
+/** 判断错误是否已是换取 access_token 的报错或已带代理提示。 */
+const hasProxyContext = (message: unknown, description: unknown): boolean =>
+	(typeof message === 'string' && message.startsWith(TOKEN_ERROR_PREFIX)) ||
+	[message, description].some((text) => typeof text === 'string' && text.includes(PROXY_HINT));
+
+/** 把启用代理时发请求抛出的错误转换为说明中附带代理提示的 NodeApiError，不需要附加时返回原错误。 */
+const toProxyRequestError = (
+	ctx: IExecuteFunctions,
+	error: unknown,
+	itemIndex?: number,
+): unknown => {
+	const { message, description, httpCode, messages } = (error ?? {}) as {
+		message?: unknown;
+		description?: unknown;
+		httpCode?: unknown;
+		messages?: unknown;
+	};
+	if (hasProxyContext(message, description)) return error;
+	const text = typeof message === 'string' ? message : String(error);
+	const original = typeof description === 'string' ? description : undefined;
+	const code = typeof httpCode === 'string' && httpCode ? httpCode : undefined;
+	const wrapped = new NodeApiError(
+		ctx.getNode(),
+		{ message: text, description: original, httpCode: code } as JsonObject,
+		{
+			message: text,
+			description: [original, PROXY_HINT].filter(Boolean).join('；'),
+			itemIndex,
+			...(code && { httpCode: code }),
+		},
+	);
+	wrapped.message = text;
+	if (Array.isArray(messages)) {
+		const kept = messages.filter((entry): entry is string => typeof entry === 'string');
+		wrapped.messages = [...new Set([...kept, ...wrapped.messages])];
+	}
+	return wrapped;
+};
+
+/** 执行发请求的步骤，失败时改抛附带代理提示的错误。 */
+const withProxyHint = async <T>(
+	ctx: IExecuteFunctions,
+	step: () => Promise<T>,
+	itemIndex?: number,
+): Promise<T> => {
+	try {
+		return await step();
+	} catch (error) {
+		throw toProxyRequestError(ctx, error, itemIndex);
+	}
 };
 
 /** 按节点配置创建共用执行器实例。 */
@@ -214,19 +285,30 @@ export const createWechatExecutor = (config: WechatExecutorConfig): WechatExecut
 			});
 			result = { json: (body ?? {}) as IDataObject };
 		} else {
-			const { httpClient, credentials } = await createHttpClient(ctx, credentialType);
+			const tokenCredentials = await ctx.getCredentials(credentialType);
+			const proxyEnabled = isProxyEnabled(tokenCredentials);
+			if (proxyEnabled) assertProxyUrl(ctx, tokenCredentials, itemIndex);
+			const send = <T>(step: () => Promise<T>) =>
+				proxyEnabled ? withProxyHint(ctx, step, itemIndex) : step();
+			const { httpClient, credentials } = await send(async () =>
+				createHttpClient(ctx, credentialType),
+			);
+			const options = await buildOptions();
 			result = await parseFullResponse(
 				ctx,
-				await httpClient.request(ctx, await buildOptions()),
+				await send(async () => httpClient.request(ctx, options)),
 				nonJsonResponseMessage,
 				itemIndex,
 			);
 			const errcode = getErrcode(result.json);
 			if (errcode !== undefined && tokenInvalidErrcodes.includes(errcode)) {
-				const replayed = await httpClient.preAuthentication(
-					ctx,
-					credentials as ICredentialDataDecryptedObject,
-					await buildOptions(),
+				const replayOptions = await buildOptions();
+				const replayed = await send(async () =>
+					httpClient.preAuthentication(
+						ctx,
+						credentials as ICredentialDataDecryptedObject,
+						replayOptions,
+					),
 				);
 				result = await parseFullResponse(ctx, replayed, nonJsonResponseMessage, itemIndex);
 			}

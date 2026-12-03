@@ -4,10 +4,15 @@ import {
 	ICredentialTestRequest,
 	ICredentialType,
 	IHttpRequestHelper,
+	IHttpRequestOptions,
 	INodeProperties,
-	IAuthenticateGeneric,
 } from 'n8n-workflow';
 import { TOKEN_ERRCODE_HINTS, TRUSTED_IP_HINT } from '../nodes/WeCom/GenericFunctions';
+import {
+	buildProxyOptions,
+	createProxyProperties,
+	toTokenRequestError,
+} from '../utils/CredentialProxy';
 
 export class WeComApi implements ICredentialType {
 	displayName = 'WeCom API';
@@ -45,6 +50,7 @@ export class WeComApi implements ICredentialType {
 			type: 'string',
 			default: '',
 		},
+		...createProxyProperties('应用的「企业可信IP」'),
 		{
 			displayName: 'SessionToken',
 			name: 'sessionToken',
@@ -61,12 +67,19 @@ export class WeComApi implements ICredentialType {
 	];
 	async preAuthentication(this: IHttpRequestHelper, credentials: ICredentialDataDecryptedObject) {
 		const { baseURL, corpid, corpsecret } = credentials as Record<string, string>;
-		const res = await this.helpers.httpRequest({
-			method: 'GET',
-			baseURL,
-			url: '/cgi-bin/gettoken',
-			qs: { corpid, corpsecret },
-		});
+		const proxy = buildProxyOptions(credentials);
+		let res;
+		try {
+			res = await this.helpers.httpRequest({
+				method: 'GET',
+				baseURL,
+				url: '/cgi-bin/gettoken',
+				qs: { corpid, corpsecret },
+				...(proxy && { proxy }),
+			});
+		} catch (error) {
+			throw toTokenRequestError(error, credentials);
+		}
 		if (res.errcode !== undefined && Number(res.errcode) !== 0) {
 			const hint = TOKEN_ERRCODE_HINTS[Number(res.errcode)];
 			throw new Error(
@@ -76,9 +89,17 @@ export class WeComApi implements ICredentialType {
 		return { sessionToken: res.access_token, expiresAt: Date.now() + res.expires_in * 1000 };
 	}
 
-	authenticate: IAuthenticateGeneric = {
-		type: 'generic',
-		properties: { qs: { access_token: '={{$credentials.sessionToken}}' } },
+	/** 把 access_token 写入请求的 qs，启用代理时附加 proxy，返回新的请求选项。 */
+	authenticate = async (
+		credentials: ICredentialDataDecryptedObject,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> => {
+		const proxy = buildProxyOptions(credentials);
+		return {
+			...requestOptions,
+			qs: { ...requestOptions.qs, access_token: credentials.sessionToken },
+			...(proxy && { proxy }),
+		};
 	};
 
 	test: ICredentialTestRequest = {

@@ -43,7 +43,7 @@ const MATERIAL_EMPTY_HINT =
 
 /** 调用来源 IP 不在白名单中（40164）的排查提示，换取 access_token 与业务接口共用。 */
 export const IP_WHITELIST_HINT =
-	'调用来源 IP 不在白名单中：请在公众号后台的 IP 白名单中加入 n8n 服务器的出口 IP，保存后重试';
+	'调用来源 IP 不在白名单中：请在公众号后台的 IP 白名单中加入出口 IP，未启用代理时为 n8n 服务器的出口 IP，启用代理时为代理服务器的出口 IP，保存后重试';
 
 /** 常见 errcode 对应的排查提示，未限定资源的条目对所有资源生效。 */
 export const ERRCODE_HINTS: ErrcodeHints = {

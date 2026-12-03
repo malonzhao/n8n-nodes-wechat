@@ -74,11 +74,13 @@ Wechat OfficialAccount API 与 WeCom API 凭证会自动获取、缓存并刷新
 
 - 填写开发者ID(appid) 与开发者密码(secret)，即公众号的 AppID 与 AppSecret。
 - 需要把 n8n 服务器的出口 IP 加入公众号的 IP 白名单，否则接口返回 errcode 40164。
+- 出口 IP 不固定时，可以在凭证中启用代理（需要 n8n 2.0 及以上），让请求经出口 IP 固定的代理发出，白名单改为登记代理服务器的出口 IP，见[公众号凭证的代理](docs/official-account.md#代理)。
 
 **WeCom API**：用于 WeCom 节点的应用消息、素材管理、客户联系与通用接口，WeCom Trigger 可选。
 
 - 填写企业ID(corpid)、应用Secret(corpsecret) 与应用ID(agentid)；应用ID(agentid) 只在发送应用消息时必填。
 - 需要在自建应用的「企业可信IP」中加入 n8n 服务器的出口 IP，否则接口返回 errcode 60020。
+- 出口 IP 不固定时，可以在凭证中启用代理（需要 n8n 2.0 及以上），让请求经出口 IP 固定的代理发出，「企业可信IP」改为登记代理服务器的出口 IP，见[企业微信凭证的代理](docs/wecom.md#代理)。
 - 调用客户联系接口还需要「客户联系」的 Secret，或把自建应用设为可调用接口的应用，否则接口返回 errcode 48002。
 
 **WeCom Message Push API**：只用于「消息推送（原群机器人）」。

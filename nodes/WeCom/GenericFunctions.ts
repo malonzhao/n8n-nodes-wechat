@@ -29,7 +29,7 @@ export const TOKEN_INVALID_ERRCODES = [40014, 42001];
 
 /** 请求来源 IP 不在可信 IP 列表中（60020）的排查提示，业务接口与凭证测试共用。 */
 export const TRUSTED_IP_HINT =
-	'请求来源 IP 不在可信 IP 列表中：需在企业微信后台为应用配置可信 IP，把 n8n 服务器的出口 IP 加入其中';
+	'请求来源 IP 不在可信 IP 列表中：需在企业微信后台为应用配置可信 IP，未启用代理时加入 n8n 服务器的出口 IP，启用代理时加入代理服务器的出口 IP';
 
 /** 常见 errcode 对应的排查提示，只在匹配的凭证类型与资源下生效，同一 errcode 可按来源给出多条。 */
 export const ERRCODE_HINTS: ErrcodeHints = {
