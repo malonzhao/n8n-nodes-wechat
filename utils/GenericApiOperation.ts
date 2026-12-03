@@ -8,7 +8,7 @@ import {
 	NodeOperationError,
 	updateDisplayOptions,
 } from 'n8n-workflow';
-import { buildGenericApiRequest } from './WechatExecutor';
+import { buildGenericApiRequest } from './GenericApiRequest';
 
 /** 通用接口拒绝非 JSON 响应时的错误信息。 */
 const JSON_ONLY_MESSAGE = '通用接口只支持 JSON 响应';
