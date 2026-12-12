@@ -22,7 +22,7 @@
 - **THEN** 节点报错说明至少需要指定一种接收范围，且不调用企业微信接口
 
 ### Requirement: 应用 AgentId
-「发送应用消息」SHALL 使用 `WeCom API` 凭证中配置的 AgentId 作为发送应用；凭证未配置 AgentId 时 MUST 在本地报错并提示在凭证中补充。
+「发送应用消息」SHALL 使用 `Wechat WeCom API` 凭证中配置的 AgentId 作为发送应用；凭证未配置 AgentId 时 MUST 在本地报错并提示在凭证中补充。
 
 #### Scenario: 凭证已配置 AgentId
 - **WHEN** 凭证的 AgentId 为 `1000002`
