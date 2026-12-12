@@ -43,7 +43,7 @@
 - 专有名词与接口取值，如 GET、POST、Markdown、MarkdownV2、IOS、Android 与裁剪比例。
 
 #### Scenario: 节点说明
-- **WHEN** 用户在节点面板中搜索并查看 Wechat OfficialAccount 或 WeCom 节点
+- **WHEN** 用户在节点面板中搜索并查看 Wechat OfficialAccount 或 Wechat WeCom 节点
 - **THEN** 节点名称下方的说明为中文，概括该节点的用途
 
 #### Scenario: 选项名
@@ -89,7 +89,7 @@
 - 卡券消息，不再用卡券信息；
 - 链接，不再用 Url；
 - ClawBot，不再用 Clawbot、clawbot、龙虾、微信机器人；
-- WeCom（企业微信的英文名称），不再用 Wechat Work、WeChat Work、WechatWork；
+- WeCom（企业微信的英文名称），不再用 Wechat Work、WeChat Work、WechatWork；企业微信节点与凭证的名称以 Wechat WeCom 开头，与 Wechat OfficialAccount、Wechat ClawBot 一致；
 - 上下文令牌，不再用会话令牌、上下文 token。
 
 #### Scenario: 留言管理
@@ -106,7 +106,7 @@
 
 #### Scenario: 企业微信的英文名称
 - **WHEN** 用户查看企业微信节点、Trigger 与两种凭证的名称，以及说明和错误信息中对它们的引用
-- **THEN** 英文名称一律写作「WeCom」，如 WeCom、WeCom Trigger、WeCom API、WeCom Message Push API，不出现「Wechat Work」
+- **THEN** 节点与凭证的名称一律为 Wechat WeCom、Wechat WeCom Trigger、Wechat WeCom API、Wechat WeCom Message Push API，其中企业微信的英文名称写作「WeCom」，不出现「Wechat Work」，也不出现不带 Wechat 前缀的 WeCom 节点名或凭证名
 
 ### Requirement: 操作名与操作说明
 每个操作 SHALL 有名称、action 与说明：
@@ -126,7 +126,7 @@
 - **THEN** 每个操作都有中文说明，写明其限制条件或适用范围
 
 ### Requirement: 画布副标题
-各主节点（Wechat OfficialAccount、WeCom、Wechat ClawBot）在画布上的副标题 SHALL 显示为「资源名: 操作名」，资源名与操作名与当前选中项在下拉框中的显示一致。取值没有对应的显示名时，MUST 回退显示原始取值，不显示空白或 undefined。
+各主节点（Wechat OfficialAccount、Wechat WeCom、Wechat ClawBot）在画布上的副标题 SHALL 显示为「资源名: 操作名」，资源名与操作名与当前选中项在下拉框中的显示一致。取值没有对应的显示名时，MUST 回退显示原始取值，不显示空白或 undefined。
 
 #### Scenario: 公众号节点
 - **WHEN** 用户在公众号节点中选择资源「留言管理」与操作「获取文章留言列表」
