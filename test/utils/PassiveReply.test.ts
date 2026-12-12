@@ -15,8 +15,8 @@ import {
 } from '../../utils/PassiveReply';
 import { createFakeContext } from '../helpers/fakeExecuteFunctions';
 
-const TYPE = 'weComTrigger';
-const LABELS = { triggerName: 'WeCom Trigger' };
+const TYPE = 'wechatWeComTrigger';
+const LABELS = { triggerName: 'Wechat WeCom Trigger' };
 
 /** 构造上游节点信息。 */
 const parent = (
@@ -37,19 +37,22 @@ const catchError = (parentNodes: NodeTypeAndVersion[], itemIndex = 0) => {
 };
 
 describe('被动回复：判断节点类型（isNodeOfType）', () => {
-	it.each([TYPE, `n8n-nodes-wechat.${TYPE}`, `@scope/n8n-nodes-wechat.${TYPE}`])(
+	it.each([TYPE, `n8n-nodes-wechat.${TYPE}`, `@scope/n8n-nodes-wechat.${TYPE}`, `CUSTOM.${TYPE}`])(
 		'%s 视为匹配',
 		(type) => {
 			expect(isNodeOfType(type, TYPE)).toBe(true);
 		},
 	);
 
-	it.each([`${TYPE}X`, `n8n-nodes-wechat.${TYPE}X`, `x${TYPE}`, 'n8n-nodes-base.webhook'])(
-		'%s 视为不匹配',
-		(type) => {
-			expect(isNodeOfType(type, TYPE)).toBe(false);
-		},
-	);
+	it.each([
+		`${TYPE}X`,
+		`n8n-nodes-wechat.${TYPE}X`,
+		`x${TYPE}`,
+		'n8n-nodes-base.webhook',
+		'n8n-nodes-wechat.weComTrigger',
+	])('%s 视为不匹配', (type) => {
+		expect(isNodeOfType(type, TYPE)).toBe(false);
+	});
 });
 
 describe('被动回复：查找唯一的上游 Trigger（findUniqueUpstreamTrigger）', () => {
@@ -69,15 +72,15 @@ describe('被动回复：查找唯一的上游 Trigger（findUniqueUpstreamTrigg
 			2,
 		);
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('该操作需要由 WeCom Trigger 触发');
-		expect(error.description).toBe('请把「被动回复」放在以 WeCom Trigger 开始的工作流中');
+		expect(error.message).toBe('该操作需要由 Wechat WeCom Trigger 触发');
+		expect(error.description).toBe('请把「被动回复」放在以 Wechat WeCom Trigger 开始的工作流中');
 		expect(error.context.itemIndex).toBe(2);
 	});
 
 	it('有多个上游 Trigger 时报错列出名称并带 itemIndex', () => {
 		const error = catchError([parent('回调 A'), parent('回调 B', TYPE)], 1);
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error.message).toBe('上游有多个 WeCom Trigger：回调 A、回调 B');
+		expect(error.message).toBe('上游有多个 Wechat WeCom Trigger：回调 A、回调 B');
 		expect(error.description).toBe(
 			'无法确定使用哪个 Trigger 的「令牌(Token)」与「消息加解密密钥(EncodingAESKey)」，请把「被动回复」拆到各个 Trigger 各自的分支中',
 		);
@@ -190,7 +193,7 @@ describe('被动回复：生成回复 XML（buildReplyXml）', () => {
 
 /** findPassiveTrigger 的显示文案与默认响应方式。 */
 const PASSIVE_OPTIONS = {
-	triggerName: 'WeCom Trigger',
+	triggerName: 'Wechat WeCom Trigger',
 	platformName: '企业微信',
 	defaultResponseMode: () => 'immediate',
 };
@@ -266,7 +269,7 @@ describe('被动回复：查找响应方式为被动回复的上游 Trigger（fi
 	it('找不到上游 Trigger 时沿用 findUniqueUpstreamTrigger 的报错', () => {
 		const { ctx } = createFakeContext({ parentNodes: [] });
 		const error = catchThrown(() => findPassiveTrigger(ctx, TYPE, 0, PASSIVE_OPTIONS));
-		expect(error.message).toBe('该操作需要由 WeCom Trigger 触发');
+		expect(error.message).toBe('该操作需要由 Wechat WeCom Trigger 触发');
 	});
 });
 

@@ -33,8 +33,8 @@ export const createFakeContext = (options: FakeContextOptions = {}) => {
 		parentNodes = [],
 		expressionValues = {},
 		typeVersion = 1,
-		nodeName = 'WeCom',
-		nodeType = 'n8n-nodes-wechat.weCom',
+		nodeName = 'Wechat WeCom',
+		nodeType = 'n8n-nodes-wechat.wechatWeCom',
 	} = options;
 	const evaluateExpression = jest.fn((expression: string) => {
 		if (!(expression in expressionValues)) throw new Error(`未定义的表达式 ${expression}`);

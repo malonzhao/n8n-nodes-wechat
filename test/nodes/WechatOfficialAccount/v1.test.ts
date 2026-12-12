@@ -1,7 +1,7 @@
 import { IDataObject, INodeExecutionData } from 'n8n-workflow';
 import { WechatOfficialAccount } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccount.node';
 import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
-import { AES_KEY, weComDecrypt, weComSign } from '../../helpers/weComCrypto';
+import { AES_KEY, wechatWeComDecrypt, wechatWeComSign } from '../../helpers/wechatWeComCrypto';
 
 /** 公众号 v1 请求合并 HttpRequest 基础配置后的固定字段。 */
 const BASE_OPTIONS = {
@@ -355,8 +355,8 @@ describe('公众号 v1 表征：被动回复', () => {
 			);
 		expect(match).not.toBeNull();
 		const [, encrypt, signature] = match as RegExpExecArray;
-		expect(signature).toBe(weComSign('tk', '1700000000', '12345678', encrypt));
-		expect(weComDecrypt(encrypt)).toEqual({ message: plainXml, receiveId: 'wx1' });
+		expect(signature).toBe(wechatWeComSign('tk', '1700000000', '12345678', encrypt));
+		expect(wechatWeComDecrypt(encrypt)).toEqual({ message: plainXml, receiveId: 'wx1' });
 		expect(result).toEqual(expectedOutput);
 	});
 });

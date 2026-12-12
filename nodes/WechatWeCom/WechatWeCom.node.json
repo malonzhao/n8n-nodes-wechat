@@ -1,0 +1,15 @@
+{
+	"node": "n8n-nodes-wechat.wechatWeCom",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Communication"],
+	"resources": {
+		"primaryDocumentation": [
+			{ "url": "https://github.com/malonzhao/n8n-nodes-wechat/blob/main/docs/wecom.md" }
+		],
+		"credentialDocumentation": [
+			{ "url": "https://github.com/malonzhao/n8n-nodes-wechat/blob/main/docs/wecom.md" }
+		]
+	},
+	"alias": ["微信", "企业微信", "wecom", "weixin", "wechat"]
+}

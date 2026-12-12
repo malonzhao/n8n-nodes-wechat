@@ -48,15 +48,15 @@
     "strict": false,
     "credentials": [
       "dist/credentials/WechatOfficialAccountApi.credentials.js",
-      "dist/credentials/WeComApi.credentials.js",
-      "dist/credentials/WeComMessagePushApi.credentials.js",
+      "dist/credentials/WechatWeComApi.credentials.js",
+      "dist/credentials/WechatWeComMessagePushApi.credentials.js",
       "dist/credentials/WechatClawBotApi.credentials.js"
     ],
     "nodes": [
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccount.node.js",
       "dist/nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node.js",
-      "dist/nodes/WeCom/WeCom.node.js",
-      "dist/nodes/WeCom/WeComTrigger.node.js",
+      "dist/nodes/WechatWeCom/WechatWeCom.node.js",
+      "dist/nodes/WechatWeCom/WechatWeComTrigger.node.js",
       "dist/nodes/WechatClawBot/WechatClawBot.node.js",
       "dist/nodes/WechatClawBot/WechatClawBotTrigger.node.js"
     ]
