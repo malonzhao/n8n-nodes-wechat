@@ -7,7 +7,7 @@ import {
 	rejectCallback,
 } from '../../utils/CallbackWebhook';
 import { createFakeWebhookContext } from '../helpers/fakeWebhookFunctions';
-import { AES_KEY, weComEncrypt } from '../helpers/weComCrypto';
+import { AES_KEY, wechatWeComEncrypt } from '../helpers/wechatWeComCrypto';
 
 /** 执行函数并返回抛出的 NodeOperationError。 */
 const catchThrown = (fn: () => unknown) => {
@@ -39,10 +39,10 @@ describe('回调 webhook：读取查询参数（readQueryStrings）', () => {
 describe('回调 webhook：拒绝请求（rejectCallback）', () => {
 	it('记录带 Trigger 名的警告日志，以 403 空响应体应答，不触发工作流', () => {
 		const { ctx, response, logger } = createFakeWebhookContext();
-		expect(rejectCallback(ctx, 'WeCom Trigger', '缺少签名参数')).toEqual({
+		expect(rejectCallback(ctx, 'Wechat WeCom Trigger', '缺少签名参数')).toEqual({
 			noWebhookResponse: true,
 		});
-		expect(logger.warn).toHaveBeenCalledWith('WeCom Trigger 拒绝回调请求：缺少签名参数');
+		expect(logger.warn).toHaveBeenCalledWith('Wechat WeCom Trigger 拒绝回调请求：缺少签名参数');
 		expect(response.status).toHaveBeenCalledWith(403);
 		expect(response.end).toHaveBeenCalledWith();
 		expect(response.send).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ describe('回调 webhook：拒绝请求（rejectCallback）', () => {
 describe('回调 webhook：解密密文（decryptCallback）', () => {
 	it('解密成功时返回明文与 receiveId', () => {
 		const { ctx } = createFakeWebhookContext();
-		expect(decryptCallback(ctx, weComEncrypt('<xml/>', 'corp'), AES_KEY, '说明')).toEqual({
+		expect(decryptCallback(ctx, wechatWeComEncrypt('<xml/>', 'corp'), AES_KEY, '说明')).toEqual({
 			message: '<xml/>',
 			receiveId: 'corp',
 		});
@@ -101,7 +101,7 @@ describe('回调 webhook：以回调内容触发工作流（completeCallback）'
 
 describe('回调 webhook：生成 webhookMethods（createCallbackWebhookMethods）', () => {
 	const hook = { getNode: () => ({ name: 'Trigger' }) } as unknown as IHookFunctions;
-	const labels = { triggerName: 'WeCom Trigger', description: '请重新复制配置' };
+	const labels = { triggerName: 'Wechat WeCom Trigger', description: '请重新复制配置' };
 
 	it('只有 default 一组，checkExists 恒为 false，delete 恒为 true', async () => {
 		const methods = createCallbackWebhookMethods(() => undefined, labels);
@@ -121,7 +121,9 @@ describe('回调 webhook：生成 webhookMethods（createCallbackWebhookMethods�
 		const methods = createCallbackWebhookMethods(() => 'Token 不能为空', labels);
 		const error = await methods.default.create.call(hook).catch((caught: unknown) => caught);
 		expect(error).toBeInstanceOf(NodeOperationError);
-		expect((error as NodeOperationError).message).toBe('WeCom Trigger 配置无效：Token 不能为空');
+		expect((error as NodeOperationError).message).toBe(
+			'Wechat WeCom Trigger 配置无效：Token 不能为空',
+		);
 		expect((error as NodeOperationError).description).toBe('请重新复制配置');
 	});
 });

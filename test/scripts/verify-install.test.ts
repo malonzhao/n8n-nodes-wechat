@@ -22,14 +22,14 @@ const FLAG = '--no-experimental-require-module';
 const NODE_ENTRIES = [
 	'dist/nodes/WechatOfficialAccount/WechatOfficialAccount.node.js',
 	'dist/nodes/WechatOfficialAccount/WechatOfficialAccountTrigger.node.js',
-	'dist/nodes/WeCom/WeCom.node.js',
-	'dist/nodes/WeCom/WeComTrigger.node.js',
+	'dist/nodes/WechatWeCom/WechatWeCom.node.js',
+	'dist/nodes/WechatWeCom/WechatWeComTrigger.node.js',
 	'dist/nodes/WechatClawBot/WechatClawBot.node.js',
 	'dist/nodes/WechatClawBot/WechatClawBotTrigger.node.js',
 ];
 
 /** 假包目录中登记的凭证入口。 */
-const CREDENTIAL_ENTRIES = ['dist/credentials/WeComApi.credentials.js'];
+const CREDENTIAL_ENTRIES = ['dist/credentials/WechatWeComApi.credentials.js'];
 
 /** 合法的节点元数据内容。 */
 const VALID_CODEX = {

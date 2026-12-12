@@ -271,8 +271,8 @@ describe('凭证代理：换取 access_token 失败的错误', () => {
 	const proxyCredentials = enabled('http://127.0.0.1:3128');
 	const node = {
 		id: 'node-id',
-		name: 'WeCom',
-		type: 'n8n-nodes-wechat.weCom',
+		name: 'Wechat WeCom',
+		type: 'n8n-nodes-wechat.wechatWeCom',
 		typeVersion: 1,
 		position: [0, 0] as [number, number],
 		parameters: {},

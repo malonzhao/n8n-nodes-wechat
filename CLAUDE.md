@@ -31,7 +31,7 @@
 - 逐行豁免写 `// eslint-disable-next-line <rule>`，不加说明，只允许：
   - `n8n-nodes-base/*-type-unsorted-items`：中文选项按业务顺序排列。
   - `n8n-nodes-base/node-param-default-wrong-for-limit`：默认值受接口约束。
-  - `@n8n/community-nodes/credential-unnecessary-password`：仅 `WeComMessagePushApi` 的 `key`。
+  - `@n8n/community-nodes/credential-unnecessary-password`：仅 `WechatWeComMessagePushApi` 的 `key`。
   - `n8n-nodes-base/node-param-display-name-miscased-id`：仅括号中接口字段名恰为 `id` 的显示名，如 `菜单值(id)`。
 - 确需新增豁免时，同步更新本清单，并在提交信息说明理由。
 
@@ -39,7 +39,7 @@
 
 ```
 credentials/<Name>Api.credentials.ts
-nodes/<NodeName>/                   WechatOfficialAccount、WeCom、WechatClawBot
+nodes/<NodeName>/                   WechatOfficialAccount、WechatWeCom、WechatClawBot
   <NodeName>.node.ts / <NodeName>Trigger.node.ts
   <NodeName>.node.json              节点元数据：搜索别名、分类与文档链接
   <NodeName>.type.ts                资源到操作的 NodeMap
@@ -71,7 +71,7 @@ docs/                               三组节点的参数、输出与限制说�
 
 新代码一律按企业微信的模式写。
 
-- `option.routing.request` 只声明 method、url 和 qs/body 的键名。取参、发请求、errcode 判定和 token 重放（企业微信 40014/42001，公众号另含 40001）交给共用执行器（企业微信 `executeWeCom`、公众号 v2 `executeOfficialAccount`、ClawBot `executeClawBot`），不要改成纯 declarative。ClawBot 通过执行器的 `protocol` 扩展按 `ret`/`errcode` 判定错误，没有 token 重放。
+- `option.routing.request` 只声明 method、url 和 qs/body 的键名。取参、发请求、errcode 判定和 token 重放（企业微信 40014/42001，公众号另含 40001）交给共用执行器（企业微信 `executeWechatWeCom`、公众号 v2 `executeOfficialAccount`、ClawBot `executeClawBot`），不要改成纯 declarative。ClawBot 通过执行器的 `protocol` 扩展按 `ret`/`errcode` 判定错误，没有 token 重放。
 - 分发优先级为 `execute` > `buildRequest` > routing：
   - 简单请求只写 routing，参数 `name` 与接口字段同名；
   - 需要拆分列表、本地校验或组装嵌套 body 时，写 `buildRequest(ctx, itemIndex)`；
@@ -105,7 +105,7 @@ docs/                               三组节点的参数、输出与限制说�
 ## 凭证
 
 - 凭证 `name` 必须与节点 `credentials[].name` 一致；secret、key、token、EncodingAESKey 等敏感字段加 `typeOptions: { password: true }`。
-- 认证信息用 `authenticate` 注入；需要先换取 token 的，用 `preAuthentication` 加 `expirable` 隐藏字段，参照 `WeComApi`；令牌只能通过扫码取得时，由操作节点输出，用户自己填入凭证，参照 `WechatClawBotApi`。
+- 认证信息用 `authenticate` 注入；需要先换取 token 的，用 `preAuthentication` 加 `expirable` 隐藏字段，参照 `WechatWeComApi`；令牌只能通过扫码取得时，由操作节点输出，用户自己填入凭证，参照 `WechatClawBotApi`。
 - 凭证测试只用凭证上的声明式 `test`，按 errcode 判定成败时用 `rules` 的 `responseSuccessBody`；不要用节点 `testedBy` 加 `methods.credentialTest`。
 - 按资源切换凭证用 `credentials[].displayOptions.show.resource`，新增资源时同步更新 `RESOURCE_CREDENTIALS`。
 
@@ -160,7 +160,7 @@ docs/                               三组节点的参数、输出与限制说�
   - errcode 不为 0 时抛 `NodeApiError`；
   - 多个 item 逐项执行，且带 `pairedItem`；
   - 涉及分页、token 重放、`continueOnFail` 的，还要覆盖对应分支。
-- 加解密等算法用独立构造的样本验证，参照 `test/helpers/weComCrypto.ts`。
+- 加解密等算法用独立构造的样本验证，参照 `test/helpers/wechatWeComCrypto.ts`。
 
 ## 兼容与依赖
 

@@ -1,8 +1,8 @@
 import { IDataObject, NodeApiError } from 'n8n-workflow';
 import { getErrcodeHint as getOfficialAccountHint } from '../../../nodes/WechatOfficialAccount/GenericFunctions';
 import { WechatOfficialAccount } from '../../../nodes/WechatOfficialAccount/WechatOfficialAccount.node';
-import { getErrcodeHint as getWeComHint } from '../../../nodes/WeCom/GenericFunctions';
-import { WeCom } from '../../../nodes/WeCom/WeCom.node';
+import { getErrcodeHint as getWechatWeComHint } from '../../../nodes/WechatWeCom/GenericFunctions';
+import { WechatWeCom } from '../../../nodes/WechatWeCom/WechatWeCom.node';
 import { createFakeContext, fullResponse } from '../../helpers/fakeExecuteFunctions';
 
 /** 延迟一个宏任务后返回值，使两个节点的请求交错完成。 */
@@ -47,10 +47,10 @@ const messagePushContext = (errcode: number) => {
 			mentioned_list: '',
 			mentioned_mobile_list: '',
 		},
-		credentials: { weComMessagePushApi: { key: 'K' } },
+		credentials: { wechatWeComMessagePushApi: { key: 'K' } },
 		httpRequestWithAuthentication,
 	});
-	return { ...fake, execute: () => new WeCom().execute.call(fake.ctx) };
+	return { ...fake, execute: () => new WechatWeCom().execute.call(fake.ctx) };
 };
 
 /** 构造企业微信客户联系的伪造上下文，接口返回指定 errcode。 */
@@ -61,7 +61,7 @@ const customerContext = (errcode: number) => {
 	const fake = createFakeContext({
 		parameters: { resource: 'customer', operation: 'getFollowUserList' },
 		credentials: {
-			weComApi: {
+			wechatWeComApi: {
 				baseURL: 'https://qyapi.weixin.qq.com',
 				corpid: 'ww1',
 				corpsecret: 's1',
@@ -71,7 +71,7 @@ const customerContext = (errcode: number) => {
 		},
 		httpRequestWithAuthentication,
 	});
-	return { ...fake, execute: () => new WeCom().execute.call(fake.ctx) };
+	return { ...fake, execute: () => new WechatWeCom().execute.call(fake.ctx) };
 };
 
 /** 并发执行两个节点，返回各自抛出的错误。 */
@@ -112,7 +112,7 @@ describe('跨节点隔离：公众号 v2 与企业微信并发', () => {
 			string,
 			IDataObject,
 		];
-		expect(workType).toBe('weComMessagePushApi');
+		expect(workType).toBe('wechatWeComMessagePushApi');
 		expect(workOptions).toMatchObject({
 			baseURL: 'https://qyapi.weixin.qq.com',
 			url: '/cgi-bin/webhook/send',
@@ -120,7 +120,7 @@ describe('跨节点隔离：公众号 v2 与企业微信并发', () => {
 		expect(workError).toBeInstanceOf(NodeApiError);
 		expect(workError.message).toBe('企业微信接口返回错误：errcode=45009，errmsg=work error');
 		expect(workError.description).toBe(
-			getWeComHint(45009, { credentialType: 'weComMessagePushApi' }),
+			getWechatWeComHint(45009, { credentialType: 'wechatWeComMessagePushApi' }),
 		);
 		expect(workError.description).toContain('每个消息推送');
 		expect(workError.description).not.toBe(oaError.description);
@@ -146,7 +146,7 @@ describe('跨节点隔离：公众号 v2 与企业微信并发', () => {
 			});
 		}
 		for (const work of [work48001, work60020]) {
-			expect(work.httpRequestWithAuthentication.mock.calls[0][0]).toBe('weComApi');
+			expect(work.httpRequestWithAuthentication.mock.calls[0][0]).toBe('wechatWeComApi');
 			expect(work.httpRequestWithAuthentication.mock.calls[0][1]).toMatchObject({
 				baseURL: 'https://qyapi.weixin.qq.com',
 			});
